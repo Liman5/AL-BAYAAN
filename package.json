@@ -14,7 +14,8 @@
     "db:studio": "prisma studio",
     "db:apply": "node scripts/apply-sql.cjs",
     "db:sql": "node scripts/apply-file.cjs",
-    "db:create-admin": "node scripts/create-admin.cjs"
+    "db:create-admin": "node scripts/create-admin.cjs",
+    "release:mobile": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/release-mobile.ps1"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

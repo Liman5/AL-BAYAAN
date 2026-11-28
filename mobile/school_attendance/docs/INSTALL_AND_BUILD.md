@@ -229,7 +229,47 @@ Solutions Android, à activer manuellement sur l'appareil :
 
 ---
 
-## Intégration AL-BAYAAN (Phase 4)
+## Publier une version du terminal (une seule commande)
+
+```powershell
+cd C:\AL-BAYAAN
+npm run release:mobile
+```
+
+Le script `scripts/release-mobile.ps1` :
+
+1. lit la version dans `mobile/school_attendance/pubspec.yaml` et vérifie
+   qu'elle correspond à `AppConfig.appVersion` ;
+2. construit l'APK release (universel + split arm64) ;
+3. **crée la Release GitHub** `v<version>` et y **envoie l'APK arm64** ;
+4. affiche les deux variables à coller sur Vercel puis à redéployer.
+
+Il est **idempotent** : relancé, il réutilise la Release existante et n'envoie
+pas deux fois le même fichier.
+
+### Pourquoi la CI (GitHub Actions) n'est pas activée
+
+Un build sur les serveurs GitHub signe l'APK avec **une autre clé** que celle
+du poste. Android refuserait alors la mise à jour des téléphones déjà équipés
+(« Application non installée »). Pour activer une CI de bout en bout, il faut
+d'abord créer un **keystore de production** et le stocker dans les secrets
+GitHub (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`,
+`ANDROID_STORE_PASSWORD`). Tant que ce keystore n'existe pas, la publication
+reste locale (une commande) pour conserver la même signature.
+
+### Automatisation complète (sans aucune intervention)
+
+| Solution | Effet | Condition |
+|---|---|---|
+| **Google Play (test interne)** | Android installe la mise à jour **tout seul**, en arrière-plan | compte Play + APK signé avec un keystore stable |
+| **Shorebird** | patchs Dart livrés sans APK (équivalent Expo EAS Update) | service tiers, compte + quotas |
+| **Auto-hébergé (actuel)** | l'app détecte, télécharge, l'utilisateur confirme « Installer » | keystore stable |
+
+Flutter compile en natif (AOT) : contrairement à React Native/Expo, il n'existe
+pas de « bundle JS » remplaçable à chaud. Seul Shorebird (ou le Play Store)
+permet une mise à jour sans action de l'utilisateur.
+
+
 
 L'application synchronise désormais avec les routes serveur de la plateforme.
 
