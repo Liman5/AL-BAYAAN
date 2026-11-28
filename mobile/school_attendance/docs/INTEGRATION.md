@@ -464,7 +464,44 @@ Le même badge QR peut être émis pour **les adultes** de l'établissement.
 * l'événement local porte `personType = 'staff'` et part dans la même file de synchronisation ;
 * écran admin **Badges personnel** : filtres, sélection, génération, révocation, renouvellement, PDF.
 
-## 16. Ce qui reste volontairement hors périmètre
+## 17. Présences : compteurs, historique court et appel de l'enseignant
+
+### Une seule vérité par journée
+
+Deux sources coexistent :
+
+| Source | Table | Qui écrit |
+|---|---|---|
+| **Scanner d'entrée** | `terminal_attendance_events` | terminal Android (arrivée) |
+| **Appel de classe** | `attendance_records` | enseignant (présent/absent/retard/excusé) |
+
+Règle appliquée partout (dossier élève admin, espace élève) : **un appel
+enregistré par l'enseignant fait foi** pour la journée ; à défaut, le pointage
+du scanner détermine le statut. Les compteurs « Présents / Retards » reflètent
+donc les **deux** sources (plus de « 0 retard » alors que le scanner en a
+enregistré deux).
+
+Chaque ligne affiche sa provenance : `Scanner` ou `Appel`.
+
+### Historique court (5 journées)
+
+Les écrans élève et dossier admin n'affichent que les **5 dernières journées**.
+Le reste est **conservé en base** et signalé par la mention
+« N journée(s) archivée(s) », consultable côté administration.
+
+### Appel de l'enseignant avec les scans
+
+`components/teacher/attendance-module.tsx` + `GET /api/teacher/scan-attendance` :
+
+* la liste des élèves de la classe affiche un badge **« scanné à HH:mm »** ;
+* les statuts sont pré-remplis depuis les scans (present / late) ;
+* bouton **« Non scannés → absents »** : marque d'un clic tous les élèves qui ne
+  sont pas passés au scanner ;
+* l'enseignant ajuste ensuite individuellement (excusé, retard…) puis
+  **Enregistrer l'appel** → écriture dans `attendance_records`, qui devient la
+  référence pour la journée.
+
+## 18. Ce qui reste volontairement hors périmètre
 
 * Envoi effectif des notifications (fournisseur SMS/WhatsApp/push non choisi).
 * Téléchargement automatique des photos vers le terminal (`sync_photos`

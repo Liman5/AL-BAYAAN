@@ -432,6 +432,34 @@ export async function fetchAttendanceForClass(classId: string, date: string) {
   }
 }
 
+export async function fetchClassScans(classId: string, date: string) {
+  try {
+    const res = await fetch(
+      `/api/teacher/scan-attendance?classId=${encodeURIComponent(classId)}&date=${encodeURIComponent(date)}`,
+      { cache: 'no-store' },
+    );
+    const result = await res.json();
+    if (result.success && result.data) {
+      return result.data as {
+        scans: Array<{
+          studentId: string;
+          studentCode: string;
+          scannedAt: string;
+          status: 'present' | 'late';
+          session: string;
+        }>;
+        scannedCount: number;
+        lateCount: number;
+        studentIds: string[];
+      };
+    }
+    return null;
+  } catch (e) {
+    console.error('Erreur fetchClassScans:', e);
+    return null;
+  }
+}
+
 export async function upsertAttendanceRecords(
   records: Array<{
     student_id: string;

@@ -43,24 +43,45 @@ const statusLabels: Record<string, { label: string; color: string }> = {
   excused: { label: 'Excusé', color: 'bg-blue-100 text-blue-700' },
 };
 
-// Helper : transforme les enregistrements DB en summary de présence
-function summarizeAttendance(records: any[]) {
-  const arr = records || [];
+/**
+ * Fusionne les **appels de classe** (attendance_records) et les **pointages du
+ * scanner d'entrée** (terminal_attendance_events) en une seule journée par date.
+ *
+ * Règle : un appel enregistré par un enseignant fait foi ; à défaut, le
+ * pointage du scanner détermine le statut (présent / en retard). C'est ce qui
+ * permet aux compteurs « Présents / Retards » de refléter les deux sources.
+ */
+function mergeAttendance(records: any[], scans: any[]) {
+  const byDate = new Map<string, { date: string; status: string; source: 'appel' | 'scanner' }>();
+
+  for (const scan of scans || []) {
+    const date = scan.local_date || (scan.scanned_at ? String(scan.scanned_at).slice(0, 10) : '');
+    if (!date) continue;
+    byDate.set(date, { date, status: scan.status, source: 'scanner' });
+  }
+
+  for (const record of records || []) {
+    const date = record.date ? String(record.date).slice(0, 10) : '';
+    if (!date) continue;
+    // L'appel de l'enseignant remplace l'information du scanner pour ce jour.
+    byDate.set(date, { date, status: record.status, source: 'appel' });
+  }
+
+  const entries = Array.from(byDate.values()).sort((a, b) => b.date.localeCompare(a.date));
+
   return {
-    present: arr.filter((r) => r.status === 'present').length,
-    late: arr.filter((r) => r.status === 'late').length,
-    absent: arr.filter((r) => r.status === 'absent').length,
-    excused: arr.filter((r) => r.status === 'excused').length,
-    total: arr.length,
-    records: arr.map((r) => ({
-      id: r.id,
-      date: r.date,
-      status: r.status,
-      teacherName: r.teacher_id || 'Enseignant',
-      comment: r.comment || '',
-    })),
+    present: entries.filter((e) => e.status === 'present').length,
+    late: entries.filter((e) => e.status === 'late').length,
+    absent: entries.filter((e) => e.status === 'absent').length,
+    excused: entries.filter((e) => e.status === 'excused').length,
+    total: entries.length,
+    entries,
   };
 }
+
+/** Nombre de jours affichés dans l'onglet Présence (le reste est archivé). */
+const VISIBLE_ATTENDANCE_DAYS = 5;
+
 
 export default function StudentDossier({ student, onBack }: StudentDossierProps) {
   const [activeTab, setActiveTab] = useState<Tab>('info');
@@ -95,9 +116,9 @@ export default function StudentDossier({ student, onBack }: StudentDossierProps)
     teacherName: g.teacher_id || 'Enseignant',
     assignmentType: g.grade_type || 'note',
   }));
-  const attendance = summarizeAttendance(db?.attendance || []);
-  // Pointages enregistrés par le scanner d'entrée (terminal Android).
-  const terminalAttendance: any[] = db?.terminalAttendance || [];
+  const attendance = mergeAttendance(db?.attendance || [], db?.terminalAttendance || []);
+  const visibleAttendance = attendance.entries.slice(0, VISIBLE_ATTENDANCE_DAYS);
+  const archivedAttendance = Math.max(0, attendance.entries.length - VISIBLE_ATTENDANCE_DAYS);
   const homeworks = (db?.homeworks || []).map((h: any) => ({
     id: h.id,
     title: h.title,
@@ -309,14 +330,25 @@ export default function StudentDossier({ student, onBack }: StudentDossierProps)
               <div className="rounded-2xl bg-red-50 p-4 text-center"><p className="flex items-center justify-center gap-1 text-2xl font-bold text-red-700"><XCircle size={18} />{attendance.absent}</p><p className="text-xs font-medium text-red-800">Absences</p></div>
               <div className="rounded-2xl bg-blue-50 p-4 text-center"><p className="flex items-center justify-center gap-1 text-2xl font-bold text-blue-700"><AlertCircle size={18} />{attendance.excused}</p><p className="text-xs font-medium text-blue-800">Excusés</p></div>
             </div>
-            {attendance.records.length > 0 ? (
+            {visibleAttendance.length > 0 ? (
               <div className="space-y-2">
-                {attendance.records.sort((a: any, b: any) => b.date.localeCompare(a.date)).map((r: any) => {
+                {visibleAttendance.map((r) => {
                   const s = statusLabels[r.status] || statusLabels.present;
                   return (
-                    <div key={r.id} className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/40 px-4 py-2 text-sm">
-                      <span className="font-medium text-slate-700">{new Date(r.date).toLocaleDateString('fr-FR')}</span>
-                      <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${s.color}`}>{s.label}</span>
+                    <div
+                      key={`${r.date}-${r.source}`}
+                      className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/40 px-4 py-2 text-sm"
+                    >
+                      <span className="font-medium text-slate-700">
+                        {new Date(r.date).toLocaleDateString('fr-FR')}
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                        {r.source === 'scanner' ? <QrCode size={11} /> : null}
+                        {r.source === 'scanner' ? 'Scanner' : 'Appel'}
+                      </span>
+                      <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${s.color}`}>
+                        {s.label}
+                      </span>
                     </div>
                   );
                 })}
@@ -325,51 +357,12 @@ export default function StudentDossier({ student, onBack }: StudentDossierProps)
               <p className="py-8 text-center text-sm text-slate-500">Aucun enregistrement de présence.</p>
             )}
 
-            <div className="mt-6 border-t border-slate-100 pt-5">
-              <h4 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-900">
-                <QrCode size={16} className="text-emerald-600" />
-                Pointage à l’entrée (scanner QR)
-              </h4>
-              {terminalAttendance.length > 0 ? (
-                <div className="space-y-2">
-                  {terminalAttendance.map((e: any) => {
-                    const late = e.status === 'late';
-                    const at = e.scanned_at ? new Date(e.scanned_at) : null;
-                    return (
-                      <div
-                        key={e.id}
-                        className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/40 px-4 py-2 text-sm"
-                      >
-                        <span className="font-medium text-slate-700">
-                          {at ? at.toLocaleDateString('fr-FR') : e.local_date}
-                        </span>
-                        <span className="font-mono text-xs text-slate-600">
-                          {at
-                            ? at.toLocaleTimeString('fr-FR', {
-                                hour: '2-digit',
-                                minute: '2-digit',
-                              })
-                            : '—'}
-                        </span>
-                        <span
-                          className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${
-                            late
-                              ? 'bg-amber-100 text-amber-800'
-                              : 'bg-emerald-100 text-emerald-800'
-                          }`}
-                        >
-                          {late ? 'En retard' : 'Présent'}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <p className="py-4 text-center text-xs text-slate-500">
-                  Aucun pointage enregistré par le scanner d’entrée pour cet élève.
-                </p>
-              )}
-            </div>
+            {archivedAttendance > 0 && (
+              <p className="mt-3 rounded-xl bg-slate-50 px-4 py-2 text-center text-[11px] text-slate-500">
+                {archivedAttendance} journée(s) plus ancienne(s) archivée(s) : conservées en base,
+                non affichées ici.
+              </p>
+            )}
           </div>
         )}
 

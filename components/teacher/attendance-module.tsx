@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Save, UserCheck, UserX } from 'lucide-react';
+import { Calendar, CheckCircle2, Clock, XCircle, AlertCircle, Save, UserCheck, UserX, QrCode } from 'lucide-react';
 import {
   AttendanceStatus,
   getAttendanceForClass,
@@ -11,6 +11,7 @@ import { HAS_SUPABASE } from '@/lib/env';
 import {
   fetchTeacherClasses,
   fetchAttendanceForClass,
+  fetchClassScans,
   upsertAttendanceRecords,
 } from '@/services/db.service';
 
@@ -86,6 +87,12 @@ export default function AttendanceModule({
     academicYearId: string | null;
   }>({ ready: false, teacherProfileId: null, academicYearId: null });
 
+  // Pointages du scanner d'entrée pour la classe et la date choisies.
+  const [scans, setScans] = useState<
+    Record<string, { at: string; status: 'present' | 'late' }>
+  >({});
+  const [scanTotals, setScanTotals] = useState({ scanned: 0, late: 0 });
+
   // Résoudre le profil enseignant + academic_year_id pour Supabase
   useEffect(() => {
     async function resolveDbContext() {
@@ -116,18 +123,37 @@ export default function AttendanceModule({
     async function loadFromDb() {
       if (!dbState.ready || !dbState.teacherProfileId || !HAS_SUPABASE) return;
       try {
-        const records = await fetchAttendanceForClass(classId, date);
-        if (records && records.length > 0) {
-          const newEntries: Record<string, AttendanceStatus> = {};
-          const newComments: Record<string, string> = {};
-          students.forEach((student) => {
-            const record = records.find((r: any) => r.student_id === student.id);
-            newEntries[student.id] = record ? record.status : (entries[student.id] || 'present');
-            newComments[student.id] = record?.comment || '';
-          });
-          setEntries(newEntries);
-          setComments(newComments);
-        }
+        const [records, scanData] = await Promise.all([
+          fetchAttendanceForClass(classId, date),
+          fetchClassScans(classId, date),
+        ]);
+
+        // Pointages du scanner d'entrée (terminal Android)
+        const scanMap: Record<string, { at: string; status: 'present' | 'late' }> = {};
+        (scanData?.scans || []).forEach((scan) => {
+          scanMap[scan.studentId] = { at: scan.scannedAt, status: scan.status };
+        });
+        setScans(scanMap);
+        setScanTotals({
+          scanned: scanData?.scannedCount || 0,
+          late: scanData?.lateCount || 0,
+        });
+
+        // Priorité : appel déjà enregistré > pointage du scanner > présent
+        const newEntries: Record<string, AttendanceStatus> = {};
+        const newComments: Record<string, string> = {};
+        students.forEach((student) => {
+          const record = records?.find((r: any) => r.student_id === student.id);
+          const scan = scanMap[student.id];
+          newEntries[student.id] = record
+            ? record.status
+            : scan
+              ? scan.status
+              : (entries[student.id] || 'present');
+          newComments[student.id] = record?.comment || '';
+        });
+        setEntries(newEntries);
+        setComments(newComments);
       } catch {
         // Silencieux : on garde le localStorage
       }
@@ -138,6 +164,8 @@ export default function AttendanceModule({
 
   function handleDateChange(newDate: string) {
     setDate(newDate);
+    setScans({});
+    setScanTotals({ scanned: 0, late: 0 });
     const savedRecords = getAttendanceForClass(classId, newDate);
     const newEntries: Record<string, AttendanceStatus> = {};
     const newComments: Record<string, string> = {};
@@ -153,6 +181,21 @@ export default function AttendanceModule({
 
   function handleStatusChange(studentId: string, status: AttendanceStatus) {
     setEntries((prev) => ({ ...prev, [studentId]: status }));
+    setSaved(false);
+  }
+
+  /**
+   * Un clic : tous les élèves **non passés au scanner** sont marqués absents.
+   * L'enseignant peut ensuite ajuster individuellement (excuse, retard…).
+   */
+  function markUnscannedAbsent() {
+    setEntries((prev) => {
+      const next = { ...prev };
+      students.forEach((student) => {
+        if (!scans[student.id]) next[student.id] = 'absent';
+      });
+      return next;
+    });
     setSaved(false);
   }
 
@@ -232,8 +275,24 @@ export default function AttendanceModule({
             <Clock size={14} className="text-amber-600" />
             {lateCount} retard{lateCount > 1 ? 's' : ''}
           </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">
+            <QrCode size={14} />
+            {scanTotals.scanned} scanné{scanTotals.scanned > 1 ? 's' : ''}
+            {scanTotals.scanned > 0 ? ` (dont ${scanTotals.late} en retard)` : ''}
+          </span>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2">
+          {scanTotals.scanned > 0 && (
+            <button
+              onClick={markUnscannedAbsent}
+              className="inline-flex items-center justify-center gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 transition-colors hover:bg-red-100"
+              title="Marquer absents tous les élèves qui ne sont pas passés au scanner"
+            >
+              <UserX size={18} />
+              Non scannés → absents
+            </button>
+          )}
         <button
           onClick={handleSave}
           className={`inline-flex items-center justify-center gap-2 rounded-2xl px-6 py-3 text-sm font-semibold text-white shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl ${
@@ -245,6 +304,7 @@ export default function AttendanceModule({
           <Save size={18} />
           {saved ? 'Appel enregistré ✓' : 'Enregistrer l\'appel'}
         </button>
+        </div>
       </div>
 
       {/* Tableau des élèves */}
@@ -268,6 +328,15 @@ export default function AttendanceModule({
                         {student.name.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()}
                       </div>
                       <span className="font-semibold text-slate-900">{student.name}</span>
+                      {scans[student.id] && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                          <QrCode size={10} />
+                          {new Date(scans[student.id].at).toLocaleTimeString('fr-FR', {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </span>
+                      )}
                     </div>
                   </td>
                   <td className="whitespace-nowrap px-6 py-4 text-sm text-slate-600">

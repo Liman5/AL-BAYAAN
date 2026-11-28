@@ -6,7 +6,7 @@ import {
   LayoutDashboard, BookOpen, FileText, Users, Calendar, TrendingUp,
   GraduationCap, Bell, AlertCircle, Clock, Wallet, QrCode
 } from 'lucide-react';
-import { fetchStudentData, computeStudentAverage, computeAttendanceSummary } from '@/services/db.service';
+import { fetchStudentData, computeStudentAverage } from '@/services/db.service';
 
 const navItems = [
   { label: 'Tableau de bord', href: '/student/dashboard', icon: <LayoutDashboard size={20} /> },
@@ -97,8 +97,36 @@ export default function StudentDashboardPage() {
   // Calculer la moyenne réelle
   const avg = computeStudentAverage(grades);
 
-  // Résumé des présences réel
-  const attendance = computeAttendanceSummary(data.dbData?.attendance || []);
+  // Résumé des présences réel : appels de classe + pointages du scanner QR,
+  // fusionnés par jour (un appel de l'enseignant fait foi, sinon le scan).
+  const dailyAttendance = (() => {
+    const byDate = new Map<string, { date: string; status: string; source: 'scanner' | 'appel' }>();
+
+    for (const scan of data.dbData?.terminalAttendance || []) {
+      const date = scan.local_date || (scan.scanned_at ? String(scan.scanned_at).slice(0, 10) : '');
+      if (!date) continue;
+      byDate.set(date, { date, status: scan.status, source: 'scanner' });
+    }
+    for (const record of data.dbData?.attendance || []) {
+      const date = record.date ? String(record.date).slice(0, 10) : '';
+      if (!date) continue;
+      byDate.set(date, { date, status: record.status, source: 'appel' });
+    }
+
+    return Array.from(byDate.values()).sort((a, b) => b.date.localeCompare(a.date));
+  })();
+
+  const attendance = {
+    total: dailyAttendance.length,
+    present: dailyAttendance.filter((d) => d.status === 'present').length,
+    late: dailyAttendance.filter((d) => d.status === 'late').length,
+    absent: dailyAttendance.filter((d) => d.status === 'absent').length,
+    excused: dailyAttendance.filter((d) => d.status === 'excused').length,
+  };
+
+  // Seules les 5 dernières journées sont affichées (le reste est archivé).
+  const visibleAttendance = dailyAttendance.slice(0, 5);
+  const archivedDays = Math.max(0, dailyAttendance.length - 5);
 
   // Détails paiement
   const totalAmount = payment?.total_amount || 0;
@@ -261,8 +289,8 @@ export default function StudentDashboardPage() {
           </div>
           {(data.dbData?.attendance?.length || 0) === 0 && (
             <p className="mt-3 rounded-lg bg-slate-50 p-2.5 text-center text-xs text-slate-500">
-              Aucun appel enregistré pour vous{data.dbData?.classId ? ' dans votre classe' : ''}.<br/>
-              L'enseignant doit faire l'appel pour que votre présence apparaisse ici.
+              Aucune présence enregistrée pour vous{data.dbData?.classId ? ' dans votre classe' : ''}.<br/>
+              Passez votre badge au scanner d'entrée : votre arrivée apparaîtra ici.
             </p>
           )}
           {payment && (
@@ -277,14 +305,21 @@ export default function StudentDashboardPage() {
             </div>
           )}
 
-          {/* Détail des présences jour par jour */}
-          {data.dbData?.attendance?.length > 0 && (
+          {/* Dernières présences (5 jours) — appels et scanner QR fusionnés */}
+          {visibleAttendance.length > 0 && (
             <div className="mt-4">
               <div className="max-h-64 overflow-y-auto space-y-1.5">
-                {data.dbData.attendance.map((rec: any) => (
-                  <div key={rec.id} className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/40 px-3 py-2 text-xs">
+                {visibleAttendance.map((rec) => (
+                  <div
+                    key={`${rec.date}-${rec.source}`}
+                    className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/40 px-3 py-2 text-xs"
+                  >
                     <span className="font-medium text-slate-700">
-                      {rec.date ? new Date(rec.date).toLocaleDateString('fr-FR') : '—'}
+                      {new Date(rec.date).toLocaleDateString('fr-FR')}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                      {rec.source === 'scanner' ? <QrCode size={11} /> : null}
+                      {rec.source === 'scanner' ? 'Scanner' : 'Appel'}
                     </span>
                     <span className={`inline-flex rounded-full px-2 py-0.5 font-semibold ${
                       rec.status === 'present' ? 'bg-emerald-100 text-emerald-700'
@@ -297,49 +332,11 @@ export default function StudentDashboardPage() {
                   </div>
                 ))}
               </div>
-            </div>
-          )}
-
-          {/* Pointages du scanner d'entrée (badge QR) */}
-          {(data.dbData?.terminalAttendance?.length || 0) > 0 && (
-            <div className="mt-4">
-              <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-slate-700">
-                <QrCode size={14} className="text-emerald-600" />
-                Arrivées enregistrées à l’entrée (badge QR)
-              </p>
-              <div className="max-h-56 overflow-y-auto space-y-1.5">
-                {data.dbData.terminalAttendance.map((e: any) => {
-                  const at = e.scanned_at ? new Date(e.scanned_at) : null;
-                  const late = e.status === 'late';
-                  return (
-                    <div
-                      key={e.id}
-                      className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/40 px-3 py-2 text-xs"
-                    >
-                      <span className="font-medium text-slate-700">
-                        {at ? at.toLocaleDateString('fr-FR') : e.local_date}
-                      </span>
-                      <span className="font-mono text-slate-600">
-                        {at
-                          ? at.toLocaleTimeString('fr-FR', {
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            })
-                          : '—'}
-                      </span>
-                      <span
-                        className={`inline-flex rounded-full px-2 py-0.5 font-semibold ${
-                          late
-                            ? 'bg-amber-100 text-amber-700'
-                            : 'bg-emerald-100 text-emerald-700'
-                        }`}
-                      >
-                        {late ? 'En retard' : 'Présent'}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
+              {archivedDays > 0 && (
+                <p className="mt-2 text-center text-[10.5px] text-slate-400">
+                  {archivedDays} journée(s) archivée(s) — consultables auprès de l’administration.
+                </p>
+              )}
             </div>
           )}
         </div>
