@@ -1,0 +1,218 @@
+[
+  {
+    "first_name": "ABDOULFATAOU",
+    "last_name": "MOUMOUNI SEYBOU",
+    "dob": "01/01/2000",
+    "gender": "Male",
+    "profession": "Arabic Teacher",
+    "address": "Togo\\Lome\\ Ablogamé",
+    "mobile": "+228 93 56 51 46",
+    "id_number": "ALBYN/TCHR/25/02",
+    "role": "teacher",
+    "photo": "photos/ALBYN-TCHR-25-02.jpeg",
+    "photo_box": [
+      156.1,
+      52.6,
+      76.7,
+      98.7
+    ]
+  },
+  {
+    "first_name": "SEIDOU",
+    "last_name": "LIMAN",
+    "dob": "28/12/2002",
+    "gender": "Male",
+    "profession": "Headmaster",
+    "address": "Togo\\ Adetikopé",
+    "mobile": "+228 71 78 36 23",
+    "id_number": "ALBYN/TCHR/25/01",
+    "role": "headmaster",
+    "photo": "photos/ALBYN-TCHR-25-01.jpeg",
+    "photo_box": [
+      156.3,
+      52.1,
+      68.3,
+      85.6
+    ]
+  },
+  {
+    "first_name": "TCHEDRE",
+    "last_name": "KAMALOU N'DINE",
+    "dob": "23/12/1995",
+    "gender": "Male",
+    "profession": "Arabic/French  Teacher",
+    "address": "Attiégou",
+    "mobile": "+228 92 91 57 86",
+    "id_number": "ALBYN/TCHR/25/03",
+    "role": "teacher",
+    "photo": "photos/ALBYN-TCHR-25-03.jpeg",
+    "photo_box": [
+      152.9,
+      53.8,
+      71.7,
+      87.2
+    ]
+  },
+  {
+    "first_name": "HAMZA",
+    "last_name": "BINKAGNI",
+    "dob": "23/11/1992",
+    "gender": "Male",
+    "profession": "Arabic Teacher",
+    "address": "Kodjoviakopé",
+    "mobile": "+228 93 99 32 20",
+    "id_number": "ALBYN/TCHR/25/04",
+    "role": "teacher",
+    "photo": "photos/ALBYN-TCHR-25-04.jpeg",
+    "photo_box": [
+      156.3,
+      52.2,
+      68.3,
+      91.5
+    ]
+  },
+  {
+    "first_name": "ISSA",
+    "last_name": "SADOU",
+    "dob": "25/05/2001",
+    "gender": "Male",
+    "profession": "Arabic Teacher",
+    "address": "Aflaou-Duta",
+    "mobile": "+228 70 39 31 01",
+    "id_number": "ALBYN/TCHR/25/05",
+    "role": "teacher",
+    "photo": "photos/ALBYN-TCHR-25-05.jpeg",
+    "photo_box": [
+      156.3,
+      52.8,
+      68.3,
+      83.7
+    ]
+  },
+  {
+    "first_name": "ATOPANI",
+    "last_name": "BETTA",
+    "dob": "20/10/2000",
+    "gender": "Female",
+    "profession": "English eacher",
+    "address": "Demadikofe",
+    "mobile": "0592638178",
+    "id_number": "ALBYN/TCHR/25/06",
+    "role": "teacher",
+    "photo": "photos/ALBYN-TCHR-25-06.jpeg",
+    "photo_box": [
+      95.2,
+      54.2,
+      190.4,
+      74.1
+    ]
+  },
+  {
+    "first_name": "IBRAHIM",
+    "last_name": "AMEDENUDI",
+    "dob": "08/10/1998",
+    "gender": "Male",
+    "profession": "English Teacher",
+    "address": "Aflao - Beat 9",
+    "mobile": "+233245773844",
+    "id_number": "ALBYN/TCHR/25/07",
+    "role": "teacher",
+    "photo": "photos/ALBYN-TCHR-25-07.jpeg",
+    "photo_box": [
+      156.3,
+      51.8,
+      68.3,
+      88.3
+    ]
+  },
+  {
+    "first_name": "RUKAYA",
+    "last_name": "ABDULHAMID",
+    "dob": "01/01/1992",
+    "gender": "Female",
+    "profession": "Arabic Teacher",
+    "address": "Aflao-Duta",
+    "mobile": "+228 90 75 67 96",
+    "id_number": "ALBYN/TCHR/25/08",
+    "role": "teacher",
+    "photo": "photos/ALBYN-TCHR-25-08.jpeg",
+    "photo_box": [
+      156.3,
+      49.8,
+      68.3,
+      93.6
+    ]
+  },
+  {
+    "first_name": "SIGGINI",
+    "last_name": "MAWUENA VICTOIRE",
+    "dob": "31/12/1992",
+    "gender": "Female",
+    "profession": "French Teacher",
+    "address": "Togo\\Akato",
+    "mobile": "+228 91 33 83 01",
+    "id_number": "ALBYN/TCHR/25/09",
+    "role": "teacher",
+    "photo": "photos/ALBYN-TCHR-25-09.jpeg",
+    "photo_box": [
+      95.2,
+      54.2,
+      190.4,
+      74.1
+    ]
+  },
+  {
+    "first_name": "ALHASSAN",
+    "last_name": "MOHAMMED",
+    "dob": "01/01/1994",
+    "gender": "Male",
+    "profession": "English Teacher",
+    "address": "Aflao-Ziorme",
+    "mobile": "0540363057",
+    "id_number": "ALBYN/TCHR/25/10",
+    "role": "teacher",
+    "photo": "photos/ALBYN-TCHR-25-10.png",
+    "photo_box": [
+      138.1,
+      43.9,
+      107.8,
+      109.6
+    ]
+  },
+  {
+    "first_name": "K.EMMANUEL",
+    "last_name": "DEGBE",
+    "dob": "18/03/1994",
+    "gender": "Male",
+    "profession": "French Teacher",
+    "address": "Djagblé",
+    "mobile": "+228 71 57 14 40",
+    "id_number": "ALBYN/TCHR/25/11",
+    "role": "teacher",
+    "photo": "photos/ALBYN-TCHR-25-11.jpeg",
+    "photo_box": [
+      156.6,
+      45.3,
+      67.6,
+      95.6
+    ]
+  },
+  {
+    "first_name": "KOMLAN",
+    "last_name": "DEGBE",
+    "dob": "07/08/1994",
+    "gender": "Male",
+    "profession": "French Teacher",
+    "address": "Adidogomé",
+    "mobile": "+228 91 03 34 04",
+    "id_number": "ALBYN/TCHR/25/12",
+    "role": "teacher",
+    "photo": "photos/ALBYN-TCHR-25-12.jpeg",
+    "photo_box": [
+      156.6,
+      46.5,
+      67.6,
+      93.2
+    ]
+  }
+]

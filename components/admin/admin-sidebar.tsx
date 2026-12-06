@@ -9,6 +9,7 @@ import {
   CreditCard,
   FileText,
   GraduationCap,
+  IdCard,
   Image as ImageIcon,
   LayoutDashboard,
   LogOut,
@@ -34,6 +35,7 @@ export type AdminPage =
   | 'academic-years'
   | 'badges'
   | 'badges-staff'
+  | 'id-cards'
   | 'terminals';
 
 interface NavItem {
@@ -61,6 +63,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { id: 'students', label: 'Élèves', icon: Users, badgeKey: 'students' },
       { id: 'teachers', label: 'Enseignants', icon: GraduationCap, badgeKey: 'teachers' },
+      { id: 'id-cards', label: 'Cartes d’identité', icon: IdCard },
       { id: 'classes', label: 'Classes', icon: BookOpen, badgeKey: 'classes' },
       { id: 'passages', label: 'Passage d’année', icon: ArrowUpRight },
     ],

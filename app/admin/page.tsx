@@ -24,6 +24,7 @@ import SiteImagesManager from '@/components/admin/site-images-manager';
 import AcademicYearsManager from '@/components/admin/academic-years-manager';
 import BadgesModule from '@/components/admin/badges-module';
 import StaffBadgesModule from '@/components/admin/staff-badges-module';
+import StaffIdCardsModule from '@/components/admin/staff-id-cards-module';
 import TerminalsModule from '@/components/admin/terminals-module';
 import ScannerSettingsPanel from '@/components/admin/scanner-settings-panel';
 import AcademicYearSelector from '@/components/ui/academic-year-selector';
@@ -164,6 +165,10 @@ export default function AdminDashboard() {
           'passages',
           'images',
           'academic-years',
+          'badges',
+          'badges-staff',
+          'id-cards',
+          'terminals',
         ].includes(requestedPage)
       ) {
         setCurrentPage(requestedPage);
@@ -568,6 +573,7 @@ export default function AdminDashboard() {
     'academic-years': 'Années scolaires',
     badges: 'Badges QR & présence',
     'badges-staff': 'Badges du personnel',
+    'id-cards': 'Cartes d’identité',
     terminals: 'Terminaux & paramètres scanner',
   };
 
@@ -914,6 +920,9 @@ export default function AdminDashboard() {
 
           {/* Page Badges du personnel (enseignants + administration) */}
           {currentPage === 'badges-staff' && <StaffBadgesModule />}
+
+          {/* Page Cartes d'identité du personnel (recto/verso CR80) */}
+          {currentPage === 'id-cards' && <StaffIdCardsModule />}
 
           {/* Page Terminaux scanners + paramètres */}
           {currentPage === 'terminals' && (

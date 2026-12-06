@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import Card from '@/components/ui/card';
 import AppShell from '@/components/ui/app-shell';
 import { ClassSelector } from '@/components/teacher/class-selector';
-import { Home, Users, FileText, BarChart3, Calendar, Download, TrendingUp, TrendingDown, Minus } from 'lucide-react';
+import { Home, Users, FileText, BarChart3, Calendar, Download, TrendingUp, TrendingDown, Minus, IdCard } from 'lucide-react';
 import { getAuthUserIdFromCookie } from '@/lib/authClient';
 import { fetchTeacherClasses, fetchTeacherGrades, fetchTeacherHomeworks } from '@/services/db.service';
 import { getTeacherRoleLabel } from '@/lib/teacher';
@@ -14,7 +14,8 @@ const navItems = [
   { label: 'Élèves', href: '/teacher/students', icon: <Users size={20} /> },
   { label: 'Exercices', href: '/teacher/exercises', icon: <FileText size={20} /> },
   { label: 'Notes', href: '/teacher/grades', icon: <BarChart3 size={20} /> },
-  { label: 'Plan', href: '/teacher/planning', icon: <Calendar size={20} /> }
+  { label: 'Plan', href: '/teacher/planning', icon: <Calendar size={20} /> },
+  { label: 'Ma carte', href: '/teacher/id-card', icon: <IdCard size={20} /> }
 ];
 
 function getInitials(name: string) {

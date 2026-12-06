@@ -4,7 +4,7 @@ import Card from '@/components/ui/card';
 import AppShell from '@/components/ui/app-shell';
 import AcademicYearSelector from '@/components/ui/academic-year-selector';
 import { ClassSelector } from '@/components/teacher/class-selector';
-import { Home, Users, FileText, BarChart3, Calendar, Plus, CheckCircle2, TrendingUp, BookOpen } from 'lucide-react';
+import { Home, Users, FileText, BarChart3, Calendar, Plus, CheckCircle2, TrendingUp, BookOpen, IdCard } from 'lucide-react';
 import { getAuthUserIdFromCookie } from '@/lib/authClient';
 import { fetchTeacherDashboardSummary, computeStudentAverage, computeAttendanceSummary } from '@/services/db.service';
 import { getTeacherRoleLabel } from '@/lib/teacher';
@@ -15,7 +15,8 @@ const navItems = [
   { label: 'Élèves', href: '/teacher/students', icon: <Users size={20} /> },
   { label: 'Exercices', href: '/teacher/exercises', icon: <FileText size={20} /> },
   { label: 'Notes', href: '/teacher/grades', icon: <BarChart3 size={20} /> },
-  { label: 'Plan', href: '/teacher/planning', icon: <Calendar size={20} /> }
+  { label: 'Plan', href: '/teacher/planning', icon: <Calendar size={20} /> },
+  { label: 'Ma carte', href: '/teacher/id-card', icon: <IdCard size={20} /> }
 ];
 
 export default function TeacherDashboardPage() {

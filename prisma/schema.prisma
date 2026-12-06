@@ -244,6 +244,8 @@ model ClassAssignment {
 }
 
 // ——— PROFIL ENSEIGNANT ———
+// Les champs `idNumber` → `photoBox` alimentent la carte d'identité du
+// personnel (module « Cartes d'identité », migration prisma/sql/32-staff-id-cards.sql).
 model TeacherProfile {
   id          String   @id @default(cuid())
   matricule   String   @unique
@@ -253,6 +255,15 @@ model TeacherProfile {
   subjects    String[]
   specializations String[]
   notes       String?
+
+  // — Carte d'identité du personnel —
+  idNumber    String?  @unique // ex. « ALBYN/TCHR/25/02 » — clé unique de l'import
+  dateOfBirth DateTime? @db.Date
+  profession  String?
+  address     String?
+  staffRole   String   @default("teacher") // "teacher" | "headmaster"
+  photoUrl    String?
+  photoBox    Json? // [x, y, largeur, hauteur] en points du design d'origine
 
   userId String  @unique
   user   User    @relation(fields: [userId], references: [id])

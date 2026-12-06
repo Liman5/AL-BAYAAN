@@ -26,3 +26,179 @@ select,
 textarea {
   font: inherit;
 }
+
+/* ============================================================
+   POLICES DE LA CARTE D'IDENTITÉ (hébergées localement)
+   Remplacement des polices Canva d'origine : Alfa Slab One,
+   Poppins et League Spartan (Google Fonts, licence OFL).
+   Fichiers : public/fonts/*.woff2 (aucun appel réseau).
+   ============================================================ */
+@font-face {
+  font-family: 'Alfa Slab One';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/alfa-slab-one-400.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/poppins-400.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/poppins-500.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'League Spartan';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/league-spartan-700.woff2') format('woff2');
+}
+
+/* ============================================================
+   CARTE D'IDENTITÉ — CR80 (85,6 × 54 mm)
+   Reprise exacte de cartes-al-bayaan/cards.html :
+   1 unité de design = 1 pt du document d'origine.
+   ============================================================ */
+.id-card {
+  --u: calc(85.6mm / 242.88);
+  position: relative;
+  width: 85.6mm;
+  height: 54mm;
+  overflow: hidden;
+  background-color: #ffffff;
+  background-position: center;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  border: 0.1mm solid #bbb;
+  border-radius: 3mm;
+}
+
+.id-card > * {
+  position: absolute;
+  white-space: nowrap;
+  line-height: 1;
+}
+
+.id-card .id-field {
+  font-family: 'Poppins', system-ui, sans-serif;
+  font-weight: 500;
+  font-size: calc(5.3 * var(--u));
+  color: #000000;
+}
+
+.id-card .id-field--name {
+  font-family: 'Alfa Slab One', Georgia, serif;
+  font-weight: 400;
+  font-size: calc(4.8 * var(--u));
+}
+
+.id-card .id-field--number {
+  font-family: 'League Spartan', Arial, sans-serif;
+  font-weight: 700;
+  font-size: calc(8 * var(--u));
+}
+
+.id-card .id-photo {
+  object-fit: cover;
+  object-position: center top;
+}
+
+.id-card .id-qr-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0.2mm dashed #888888;
+  color: #888888;
+  font-family: system-ui, sans-serif;
+  font-size: calc(5 * var(--u));
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.id-card .id-qr-slot svg,
+.id-card .id-qr-slot img {
+  width: 100%;
+  height: 100%;
+}
+
+/* Feuille A4 d'impression : 4 personnes par page (recto + verso). */
+.id-sheet {
+  width: 210mm;
+  background: #ffffff;
+  padding: 10mm 11mm;
+  display: flex;
+  flex-direction: column;
+  gap: 5mm;
+  break-after: page;
+  page-break-after: always;
+}
+
+.id-sheet:last-child {
+  break-after: auto;
+  page-break-after: auto;
+}
+
+.id-sheet-row {
+  display: flex;
+  gap: 4mm;
+}
+
+/* Le portail d'impression n'apparaît jamais à l'écran : uniquement
+   sur le papier (sinon les feuilles A4 s'afficheraient sous l'application). */
+.id-cards-print-portal {
+  display: none;
+}
+
+/* ============================================================
+   IMPRESSION — A4 sans marge, couleurs exactes
+   ============================================================ */
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  html,
+  body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+
+  /* Mode « impression des cartes » : seul le portail d'impression reste
+     visible, le reste de l'application est masqué. */
+  body[data-print-staff-cards='1'] > *:not(.id-cards-print-portal) {
+    display: none !important;
+  }
+
+  body[data-print-staff-cards='1'] .id-cards-print-portal {
+    display: block !important;
+    position: static !important;
+  }
+
+  body[data-print-staff-cards='1'] .id-sheet {
+    margin: 0 !important;
+    box-shadow: none !important;
+  }
+
+  body[data-print-staff-cards='1'] .id-card {
+    border-color: #dddddd;
+  }
+}
+
