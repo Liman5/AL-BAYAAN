@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
+import { nextStaffIdNumber } from '@/lib/staffIdNumbers';
 
 // ============================================================
 // API d'inscription sécurisée avec clé service_role
@@ -128,19 +129,33 @@ export async function POST(request: Request) {
     }
 
     if (role === 'teacher') {
-      const matricule = `ALB-T-${Date.now().toString().slice(-6)}`;
       const gender = data.gender === 'M' || data.gender === 'F' ? data.gender : null;
-      // ⚠️ L'enseignant est créé avec status='pending' → doit être approuvé par l'admin
-      const { error } = await supabaseAdmin.from('teacher_profiles').insert({
+
+      // Carte d'identité : numéro attribué automatiquement (ALBYN/TCHR/25/13).
+      let idNumber: string | null = null;
+      try {
+        idNumber = await nextStaffIdNumber(supabaseAdmin);
+      } catch {
+        idNumber = null; // repli : l'admin pourra l'attribuer depuis le module Cartes
+      }
+
+      const profileRow: Record<string, unknown> = {
         id: makeId('teacher'), // ← ID explicite obligatoire
-        matricule,
+        matricule: idNumber || `ALB-T-${Date.now().toString().slice(-6)}`,
         hire_date: new Date().toISOString(),
-        status: 'pending',
+        status: 'pending', // ⚠️ doit être approuvé par l'admin
         gender,
         subjects: data.subjects || [],
         user_id: userId,
         school_id: data.school_id || null,
-      });
+      };
+
+      if (idNumber) {
+        profileRow.id_number = idNumber;
+        profileRow.staff_role = 'teacher';
+      }
+
+      const { error } = await supabaseAdmin.from('teacher_profiles').insert(profileRow);
       profileError = error;
     } else if (role === 'parent') {
       const { error } = await supabaseAdmin.from('parents').insert({

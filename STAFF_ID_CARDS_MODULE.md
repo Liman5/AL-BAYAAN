@@ -5,13 +5,14 @@ recto/verso côte à côte, impression A4 (4 personnes par page).
 
 ## 1. Base de données
 
-Migration à exécuter une seule fois (script rejouable) :
+Migrations à exécuter une seule fois (scripts rejouables) :
 
 ```bash
-npm run db:sql prisma/sql/32-staff-id-cards.sql
+npm run db:sql prisma/sql/32-staff-id-cards.sql        # colonnes de la carte
+npm run db:sql prisma/sql/34-staff-card-settings.sql   # réglages du verso (année, expiration)
 ```
 
-Elle ajoute à `teacher_profiles` :
+La migration 32 ajoute à `teacher_profiles` :
 
 | Colonne         | Type          | Rôle                                                          |
 | --------------- | ------------- | ------------------------------------------------------------- |
@@ -88,17 +89,56 @@ de mot de passe / inscription), sans créer de doublon : le profil est déjà ra
 | `public/staff-cards/templates/recto_teacher.png`   | fond recto enseignant            |
 | `public/staff-cards/templates/recto_headmaster.png`| fond recto direction             |
 | `public/staff-cards/templates/verso.png`           | fond verso (identique à tous)    |
-| `public/fonts/*.woff2`                    | Alfa Slab One, Poppins, League Spartan (hébergées localement) |
+| `public/fonts/*.woff2`                    | Alfa Slab One, Poppins (400/500/700), League Spartan (hébergées localement) |
 | `data/staff-photos/`                      | photos du personnel (stockage)           |
+| `data/staff-cards/verso-avec-textes.png`  | ancien verso **avec** les deux textes (sauvegarde) |
+
+## 3 bis. Numéro d'ID automatique
+
+Format : **`ALBYN/TCHR/<AA>/<NN>`**
+
+- `<AA>` = année de la série (2 chiffres, « 25 »). Elle est déduite de la série déjà utilisée
+  (le plus grand suffixe existant) et peut être changée dans les réglages du module
+  (« Série des numéros d'ID »).
+- `<NN>` = **premier numéro libre** sur 2 chiffres (`01`…`12` existent → le prochain est `13`).
+- Attribué automatiquement :
+  - à l'inscription d'un enseignant (`/api/auth/register`) ;
+  - à la création d'un membre du personnel par l'administration
+    (`POST /api/admin/staff-cards`, utilisé par « Ajouter Enseignant ») ;
+  - à l'ouverture du module / de sa carte, pour tout profil encore sans numéro
+    (`POST /api/admin/staff-cards/assign-ids`, idempotent).
+- **Jamais de doublon** : index unique `uq_teacher_profiles_id_number` + nouvelle tentative
+  avec le numéro suivant en cas de collision.
+- Le numéro reste **modifiable à la main** dans le formulaire d'édition (administration).
+
+## 3 ter. Textes du verso (année scolaire + expiration)
+
+Les mentions « Academic Year: … » et « Expires on: … » ont été **retirées de l'image**
+(`verso.png` nettoyé) et sont désormais rendues par la carte à partir des réglages :
+
+1. exécuter `npm run db:sql prisma/sql/34-staff-card-settings.sql` ;
+2. dans **Administration → Cartes d'identité → Réglages du verso**, saisir
+   l'année scolaire (ex. `2026–2027`), la date d'expiration (ex. `2027-09-30`) et la série
+   d'ID (ex. `25`).
+
+Sans réglage enregistré, les valeurs sont **déduites automatiquement** de l'année scolaire
+active (libellé `2026–2027`, expiration au 30 septembre de la 2ᵉ année).
 
 ## 4. Interface
 
+
 - **Administration** : menu « Cartes d'identité » (`/admin?page=id-cards`).
   Voit toutes les cartes, peut tout modifier (nom, date de naissance, sexe, profession,
-  adresse, téléphone, numéro d'ID, rôle, photo, cadre de la photo).
+  adresse, téléphone, numéro d'ID, rôle, photo). Un panneau « Réglages du verso » permet de
+  changer l'année scolaire, la date d'expiration et la série d'ID sans refaire l'image.
+- **Ajout d'un membre** : « Enseignants → Ajouter Enseignant » crée réellement le profil
+  (API `POST /api/admin/staff-cards`) ; sa carte apparaît immédiatement avec un numéro d'ID
+  généré. Les inscriptions d'enseignants (`/auth/register/teacher`) font de même.
 - **Enseignant** : menu « Ma carte » (`/teacher/id-card`).
   Voit uniquement sa carte, peut corriger ses informations et sa photo. Le numéro d'ID
   et le rôle restent réservés à l'administration.
+- **Modèle selon le rôle** : `staff_role = 'headmaster'` → `recto_headmaster.png`,
+  tout autre rôle → `recto_teacher.png` (règle appliquée par `cardTemplateFor`).
 
 ## 5. Impression
 
@@ -114,9 +154,13 @@ de mot de passe / inscription), sans créer de doublon : le profil est déjà ra
 
 | Méthode | Route                              | Accès                         |
 | ------- | ---------------------------------- | ----------------------------- |
-| GET     | `/api/admin/staff-cards`           | administration                |
+| GET     | `/api/admin/staff-cards`           | administration (liste + réglages) |
+| POST    | `/api/admin/staff-cards`           | administration (création + ID auto) |
 | PATCH   | `/api/admin/staff-cards`           | administration (tous champs)  |
-| GET     | `/api/teacher/id-card`             | enseignant (sa carte)         |
+| POST    | `/api/admin/staff-cards/assign-ids`| administration (numéros manquants) |
+| GET     | `/api/admin/staff-cards/settings`  | administration (réglages verso) |
+| PATCH   | `/api/admin/staff-cards/settings`  | administration (enregistrement) |
+| GET     | `/api/teacher/id-card`             | enseignant (sa carte + réglages) |
 | PATCH   | `/api/teacher/id-card`             | enseignant (ses informations) |
 | POST    | `/api/staff-cards/photo/upload`    | administration ou enseignant  |
 | GET     | `/api/staff-cards/photo/[file]`    | lecture des photos            |

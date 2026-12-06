@@ -463,21 +463,46 @@ export default function AdminDashboard() {
     setShowTeacherForm(true);
   };
 
-  const handleSubmitTeacher = (teacher: Teacher) => {
+  const handleSubmitTeacher = async (teacher: Teacher) => {
     if (selectedTeacher) {
+      // Les informations de carte (date de naissance, profession, photo…)
+      // se modifient dans le module « Cartes d'identité ».
       setTeachers(teachers.map((t) => (t.id === teacher.id ? teacher : t)));
-    } else {
-      setTeachers([
-        ...teachers,
-        {
-          ...teacher,
-          id: `teacher-${Date.now()}`,
-          hireDate: new Date(),
-          classAssignments: [],
-        },
-      ]);
+      setShowTeacherForm(false);
+      return;
     }
-    setShowTeacherForm(false);
+
+    // Création réelle : la carte d'identité est générée automatiquement
+    // (numéro d'ID ALBYN/TCHR/… attribué côté serveur).
+    try {
+      const response = await fetch('/api/admin/staff-cards', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          firstName: teacher.firstName,
+          lastName: teacher.lastName,
+          email: teacher.email || undefined,
+          phone: teacher.phone || undefined,
+          status: teacher.status,
+        }),
+      });
+      const payload = await response.json();
+
+      if (!response.ok || !payload?.success) {
+        alert(payload?.message || "Création de l'enseignant impossible.");
+        return;
+      }
+
+      setShowTeacherForm(false);
+      await loadTeachersFromDb();
+      setRefreshKey((key) => key + 1);
+      alert(
+        payload.message ||
+          "Enseignant créé. Sa carte d'identité est disponible dans le module Cartes d'identité.",
+      );
+    } catch (error: any) {
+      alert(error?.message || "Création de l'enseignant impossible.");
+    }
   };
 
   const handleDeleteTeacher = (teacherId: string) => {

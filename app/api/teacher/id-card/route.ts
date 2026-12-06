@@ -2,6 +2,8 @@ import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { getAdminClient, hasSupabaseAdminConfig } from '@/lib/terminalAuth';
 import { applyStaffCardUpdates } from '@/lib/staffCardUpdates';
+import { ensureStaffIdNumber } from '@/lib/staffIdNumbers';
+import { resolveStaffCardSettings } from '@/lib/staffCardSettings';
 import {
   STAFF_CARD_COLUMNS,
   mapStaffCardRow,
@@ -73,14 +75,24 @@ async function resolveOwnProfile() {
     };
   }
 
-  return { supabase, person: mapStaffCardRow(data), userId };
+  // Une carte sans numéro d'ID ne serait pas valable : on l'attribue
+  // automatiquement (idempotent) à la première ouverture.
+  const row = data as any;
+  const ensured = await ensureStaffIdNumber(supabase, row.id);
+  if (ensured.assigned && ensured.idNumber) {
+    row.id_number = ensured.idNumber;
+  }
+
+  return { supabase, person: mapStaffCardRow(row), userId };
 }
 
 export async function GET() {
   const result = await resolveOwnProfile();
   if ('error' in result) return result.error;
 
-  return NextResponse.json({ success: true, data: { person: result.person } });
+  const settings = await resolveStaffCardSettings(result.supabase);
+
+  return NextResponse.json({ success: true, data: { person: result.person, settings } });
 }
 
 export async function PATCH(request: Request) {

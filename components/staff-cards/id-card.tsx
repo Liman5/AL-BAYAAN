@@ -10,6 +10,11 @@ import {
   type LegacyCardPerson,
   type StaffCardPerson,
 } from '@/lib/staffCards';
+import {
+  EMPTY_STAFF_CARD_SETTINGS,
+  formatExpiryLabel,
+  type StaffCardSettings,
+} from '@/lib/staffCardSettings';
 
 // ============================================================
 // AL-BAYAAN — Rendu de la carte d'identité (recto / verso)
@@ -129,33 +134,68 @@ function IdCardQrSlot({ person }: { person: StaffCardPerson }) {
   );
 }
 
-export function IdCardBack({ person }: { person: StaffCardPerson }) {
+export function IdCardBack({
+  person,
+  settings = EMPTY_STAFF_CARD_SETTINGS,
+}: {
+  person: StaffCardPerson;
+  settings?: StaffCardSettings;
+}) {
+  const expiryLabel = formatExpiryLabel(settings.expiresOn);
+
   return (
     <div
       className="id-card id-card--back"
       style={{ backgroundImage: `url('${CARD_BACK_TEMPLATE}')` }}
     >
+      {/* Textes du verso : rendus depuis les réglages de la plateforme. */}
+      {settings.academicYearLabel ? (
+        <div className="id-verso-line id-verso-line--year">
+          Academic Year: {settings.academicYearLabel}
+        </div>
+      ) : null}
+
+      {expiryLabel ? (
+        <div className="id-verso-line id-verso-line--expiry">Expires on: {expiryLabel}</div>
+      ) : null}
+
       <IdCardQrSlot person={person} />
     </div>
   );
 }
 
 /** Une ligne d'impression : recto + verso côte à côte. */
-export function IdCardRow({ person }: { person: StaffCardPerson }) {
+export function IdCardRow({
+  person,
+  settings,
+}: {
+  person: StaffCardPerson;
+  settings?: StaffCardSettings;
+}) {
   return (
     <div className="id-sheet-row">
       <IdCardFront person={person} />
-      <IdCardBack person={person} />
+      <IdCardBack person={person} settings={settings} />
     </div>
   );
 }
 
 /** Feuille A4 : 4 personnes maximum (une ligne = recto + verso). */
-export function IdCardSheet({ people }: { people: StaffCardPerson[] }) {
+export function IdCardSheet({
+  people,
+  settings,
+}: {
+  people: StaffCardPerson[];
+  settings?: StaffCardSettings;
+}) {
   return (
     <div className="id-sheet">
       {people.map((person) => (
-        <IdCardRow key={person.profileId || person.userId || person.idNumber || person.lastName} person={person} />
+        <IdCardRow
+          key={person.profileId || person.userId || person.idNumber || person.lastName}
+          person={person}
+          settings={settings}
+        />
       ))}
     </div>
   );

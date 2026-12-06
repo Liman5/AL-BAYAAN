@@ -58,6 +58,14 @@ textarea {
 }
 
 @font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/poppins-700.woff2') format('woff2');
+}
+
+@font-face {
   font-family: 'League Spartan';
   font-style: normal;
   font-weight: 700;
@@ -162,6 +170,43 @@ textarea {
 .id-card .id-qr-slot img {
   width: 100%;
   height: 100%;
+}
+
+/* ------------------------------------------------------------
+   Textes du verso rendus depuis les réglages de la plateforme
+   (l'image du verso ne les contient plus). Positions mesurées sur
+   l'ancien modèle 1215 × 765 px, converties en pourcentages.
+   ------------------------------------------------------------ */
+.id-card .id-verso-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: #000000;
+  overflow: hidden;
+}
+
+/* Zone blanche du verso : la boîte est un peu plus large que l'ancien
+   texte (effacé) pour que le libellé ne soit jamais rogné, tout en
+   restant centré au même endroit (centre mesuré : 48,7 %). */
+.id-card .id-verso-line--year {
+  left: 18%;
+  top: 3.4%;
+  width: 61.5%;
+  height: 5.8%;
+  font-family: 'Poppins', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: calc(9.4 * var(--u));
+}
+
+.id-card .id-verso-line--expiry {
+  left: 18%;
+  top: 68.3%;
+  width: 61.6%;
+  height: 6.8%;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 500;
+  font-size: calc(8.6 * var(--u));
 }
 
 /* Feuille A4 d'impression : 4 personnes par page (recto + verso). */
