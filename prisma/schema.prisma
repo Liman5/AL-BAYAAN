@@ -244,8 +244,10 @@ model ClassAssignment {
 }
 
 // ——— PROFIL ENSEIGNANT ———
-// Les champs `idNumber` → `photoBox` alimentent la carte d'identité du
+// Les champs `idNumber` → `photoUrl` alimentent la carte d'identité du
 // personnel (module « Cartes d'identité », migration prisma/sql/32-staff-id-cards.sql).
+// La photo est placée dans une fenêtre fixe (pourcentages de la carte) :
+// aucune géométrie n'est stockée en base.
 model TeacherProfile {
   id          String   @id @default(cuid())
   matricule   String   @unique
@@ -263,7 +265,6 @@ model TeacherProfile {
   address     String?
   staffRole   String   @default("teacher") // "teacher" | "headmaster"
   photoUrl    String?
-  photoBox    Json? // [x, y, largeur, hauteur] en points du design d'origine
 
   userId String  @unique
   user   User    @relation(fields: [userId], references: [id])

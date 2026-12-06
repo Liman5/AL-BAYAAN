@@ -109,9 +109,41 @@ textarea {
   font-size: calc(8 * var(--u));
 }
 
-.id-card .id-photo {
+/* Fenêtre photo : identique pour TOUTES les cartes (enseignant et
+   directeur). Elle épouse le cadre vert du fond fourni et reste
+   alignée à toutes les tailles (écran comme impression) car elle est
+   exprimée en pourcentages de la carte.
+
+   Mesure du cadre vert des fonds (recto_teacher.png /
+   recto_headmaster.png, 1215 × 765 px) :
+     x de 63,13 % à 93,58 %   ·   y de 32,68 % à 86,41 %
+   La fenêtre est donc calée à 63,2 / 32,8 avec 30,3 × 53,5 % : elle
+   reste strictement À L'INTÉRIEUR du cadre (≈ 1 px de vert visible
+   sur les quatre côtés, soit ~0,07 mm), au lieu de déborder d'1,5 px
+   à droite avec les 30,5 × 53,7 % d'origine.
+   Équivalent en points du design d'origine (242,88 × 153 pt) :
+   left 153,5 / top 50,2 / width 73,6 / height 81,9. */
+.id-card .card-photo {
+  position: absolute;
+  left: 63.2%;
+  top: 32.8%;
+  width: 30.3%;
+  height: 53.5%;
+  overflow: hidden; /* la photo ne dépasse JAMAIS du cadre */
+  border-radius: 4% / 3.5%; /* coins arrondis comme le cadre */
+}
+
+/* object-fit: cover uniquement : jamais d'étirement.
+   Les variables permettent un futur recadrage manuel (zoom/déplacement)
+   sans toucher au modèle de données. */
+.id-card .card-photo img {
+  width: 100%;
+  height: 100%;
   object-fit: cover;
-  object-position: center top;
+  object-position: var(--photo-x, center) var(--photo-y, top);
+  transform: scale(var(--photo-zoom, 1));
+  transform-origin: var(--photo-origin, center top);
+  display: block;
 }
 
 .id-card .id-qr-slot {

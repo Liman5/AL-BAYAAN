@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { normaliseGender, normalisePhotoBox, normaliseRole } from '@/lib/staffCards';
+import { normaliseGender, normaliseRole } from '@/lib/staffCards';
 
 // ============================================================
 // AL-BAYAAN — Mise à jour d'une carte d'identité du personnel
@@ -77,22 +77,6 @@ export async function applyStaffCardUpdates({
   if ('gender' in body) profileUpdates.gender = normaliseGender(body.gender);
   if ('profession' in body) profileUpdates.profession = text(body.profession) || null;
   if ('address' in body) profileUpdates.address = text(body.address) || null;
-
-  if ('photoBox' in body) {
-    if (body.photoBox === null) {
-      profileUpdates.photo_box = null;
-    } else {
-      const box = normalisePhotoBox(body.photoBox);
-      if (!box) {
-        return {
-          ok: false,
-          status: 400,
-          message: 'Cadre de la photo invalide (4 nombres attendus).',
-        };
-      }
-      profileUpdates.photo_box = box;
-    }
-  }
 
   if (allowIdentity) {
     // L'e-mail sert d'identifiant de connexion : réservé à l'administration

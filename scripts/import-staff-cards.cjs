@@ -108,7 +108,7 @@ async function applyMigration() {
 async function checkCardColumns(supabase) {
   const { error } = await supabase
     .from('teacher_profiles')
-    .select('id_number, date_of_birth, profession, address, staff_role, photo_url, photo_box')
+    .select('id_number, date_of_birth, profession, address, staff_role, photo_url')
     .limit(1);
   return { ok: !error, message: error?.message || null };
 }
@@ -172,9 +172,6 @@ function analyseSource(people) {
     if (!person.address) anomalies.push(`${id} : adresse absente`);
     if (!person.profession) anomalies.push(`${id} : profession absente`);
     if (!person.email) anomalies.push(`${id} : e-mail absent de la source`);
-    if (!Array.isArray(person.photo_box) || person.photo_box.length !== 4) {
-      anomalies.push(`${id} : cadre de photo absent ou invalide`);
-    }
 
     const profession = String(person.profession || '');
     if (/\s{2,}/.test(profession)) {
@@ -204,7 +201,7 @@ function analyseSource(people) {
   return anomalies;
 }
 
-/** Valeurs cibles pour un profil (photo_box conservé tel quel). */
+/** Valeurs cibles pour un profil (photo_box ignoré : fenêtre fixe). */
 function buildTarget(person, photoUrl) {
   return {
     first_name: String(person.first_name || '').trim(),
@@ -216,7 +213,6 @@ function buildTarget(person, photoUrl) {
     address: String(person.address || '').trim() || null,
     staff_role: mapRole(person.role),
     photo_url: photoUrl,
-    photo_box: Array.isArray(person.photo_box) ? person.photo_box : null,
   };
 }
 
@@ -242,7 +238,7 @@ async function importPeople(supabase, people, schoolId) {
     // 1. Profil déjà importé ? (clé unique = id_number)
     const selectProfile =
       'id, user_id, matricule, gender, date_of_birth, profession, address, staff_role, photo_url, ' +
-      'photo_box, users (first_name, last_name, phone, avatar_url)';
+      'users (first_name, last_name, phone, avatar_url)';
 
     const { data: byIdNumber } = await supabase
       .from('teacher_profiles')
@@ -268,7 +264,6 @@ async function importPeople(supabase, people, schoolId) {
         'address',
         'staff_role',
         'photo_url',
-        'photo_box',
       ];
       const user = Array.isArray(existing.users) ? existing.users[0] : existing.users;
       const profileUpdates = {};
@@ -387,7 +382,6 @@ async function importPeople(supabase, people, schoolId) {
         address: target.address,
         staff_role: target.staff_role,
         photo_url: target.photo_url,
-        photo_box: target.photo_box,
       });
 
       if (error) {

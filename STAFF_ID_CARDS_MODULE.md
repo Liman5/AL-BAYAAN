@@ -21,10 +21,30 @@ Elle ajoute à `teacher_profiles` :
 | `address`       | TEXT          | adresse imprimée                                              |
 | `staff_role`    | TEXT          | `teacher` (fond `recto_teacher.png`) ou `headmaster`           |
 | `photo_url`     | TEXT          | photo servie par `/api/staff-cards/photo/<fichier>`           |
-| `photo_box`     | JSONB         | `[x, y, largeur, hauteur]` en points du design d'origine      |
 
 Le sexe utilise la colonne existante `teacher_profiles.gender` (`M` / `F`) et le téléphone
 la colonne `users.phone`.
+
+### Cadre photo (fenêtre fixe, aucune donnée en base)
+
+La photo n'est **plus** positionnée à partir de `photo_box` (valeurs du PDF d'origine,
+fausses pour le modèle : la photo débordait à droite et en bas). Elle est placée dans une
+fenêtre **fixe, identique pour toutes les cartes**, exprimée en pourcentages de la carte
+(`.card-photo` dans `app/globals.css`) :
+
+```css
+left: 63.2%; top: 32.8%; width: 30.3%; height: 53.5%;
+overflow: hidden; border-radius: 4% / 3.5%;
+```
+
+Cadre vert mesuré sur `recto_teacher.png` et `recto_headmaster.png` (1215 × 765 px) :
+x de **63,13 % à 93,58 %**, y de **32,68 % à 86,41 %**. La fenêtre reste strictement à
+l'intérieur : ≈ 1 px de vert visible sur les quatre côtés (~0,07 mm), plus les coins
+arrondis qui laissent apparaître le fond. La photo est toujours `object-fit: cover`
+(jamais étirée) et `object-position: center top`.
+
+Un recadrage manuel (zoom / déplacement) pourra être ajouté sans toucher aux données via
+les variables CSS `--photo-zoom`, `--photo-x`, `--photo-y`, `--photo-origin`.
 
 ## 2. Import du personnel (rejouable, sans doublon)
 
@@ -110,7 +130,7 @@ sur le verso : `x = 130,7` / `y = 53,4` / `44,2 × 44,1` pt. Pour brancher le vr
 // une fois dans le navigateur (avant l'affichage des cartes)
 window.generateQR = (person) => {
   // person contient : first_name, last_name, dob, gender, profession, address,
-  //                   mobile, id_number, role, photo, photo_box
+  //                   mobile, id_number, role, photo
   return '<svg>…</svg>'; // doit retourner du HTML (svg ou <img>)
 };
 ```

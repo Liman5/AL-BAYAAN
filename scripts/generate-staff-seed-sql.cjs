@@ -56,11 +56,6 @@ function quote(value) {
   return `'${String(value).replace(/'/g, "''")}'`;
 }
 
-function jsonb(value) {
-  if (!Array.isArray(value) || value.length === 0) return 'NULL';
-  return `${quote(JSON.stringify(value))}::jsonb`;
-}
-
 function main() {
   const people = JSON.parse(fs.readFileSync(SOURCE_JSON, 'utf8'));
 
@@ -88,14 +83,14 @@ function main() {
       ``,
       `INSERT INTO teacher_profiles (`,
       `  id, matricule, hire_date, status, subjects, specializations, notes, user_id, school_id,`,
-      `  id_number, gender, date_of_birth, profession, address, staff_role, photo_url, photo_box`,
+      `  id_number, gender, date_of_birth, profession, address, staff_role, photo_url`,
       `) VALUES (`,
       `  ${quote(profileId)}, ${quote(idNumber)}, now(), 'active', '{}', '{}',`,
       `  'Importé depuis cartes-al-bayaan — informations à vérifier par l’administration.',`,
       `  ${quote(userId)}, (SELECT id FROM schools ORDER BY created_at ASC LIMIT 1),`,
       `  ${quote(idNumber)}, ${quote(gender)}, ${dob ? `DATE ${quote(dob)}` : 'NULL'},`,
       `  ${quote(String(person.profession || '').trim())}, ${quote(String(person.address || '').trim())},`,
-      `  ${quote(mapRole(person.role))}, ${quote(photoUrl)}, ${jsonb(person.photo_box)}`,
+      `  ${quote(mapRole(person.role))}, ${quote(photoUrl)}`,
       `)`,
       `ON CONFLICT (id) DO UPDATE SET`,
       `  id_number = EXCLUDED.id_number,`,
@@ -104,7 +99,6 @@ function main() {
       `  profession = COALESCE(teacher_profiles.profession, EXCLUDED.profession),`,
       `  address = COALESCE(teacher_profiles.address, EXCLUDED.address),`,
       `  photo_url = COALESCE(teacher_profiles.photo_url, EXCLUDED.photo_url),`,
-      `  photo_box = COALESCE(teacher_profiles.photo_box, EXCLUDED.photo_box),`,
       `  staff_role = COALESCE(NULLIF(teacher_profiles.staff_role, ''), EXCLUDED.staff_role),`,
       `  updated_at = now();`,
       ``,

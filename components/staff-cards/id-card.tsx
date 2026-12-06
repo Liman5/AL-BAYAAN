@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react';
 import {
   CARD_BACK_TEMPLATE,
-  DEFAULT_PHOTO_BOX,
   cardTemplateFor,
   formatCardDate,
   genderCardLabel,
@@ -62,8 +61,6 @@ function fieldValue(person: StaffCardPerson, key: (typeof CARD_FIELDS)[number]['
 }
 
 export function IdCardFront({ person }: { person: StaffCardPerson }) {
-  const box = person.photoBox ?? DEFAULT_PHOTO_BOX;
-
   return (
     <div
       className="id-card id-card--front"
@@ -83,20 +80,17 @@ export function IdCardFront({ person }: { person: StaffCardPerson }) {
         {person.idNumber ?? ''}
       </div>
 
-      {person.photoUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          className="id-photo"
-          src={person.photoUrl}
-          alt={`Photo de ${person.firstName} ${person.lastName}`.trim()}
-          style={{
-            left: u(box[0]),
-            top: u(box[1]),
-            width: u(box[2]),
-            height: u(box[3]),
-          }}
-        />
-      ) : null}
+      {/* Fenêtre photo fixe (pourcentages de la carte) : elle épouse le
+          cadre vert du fond, quel que soit le modèle. */}
+      <div className="card-photo">
+        {person.photoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={person.photoUrl}
+            alt={`Photo de ${person.firstName} ${person.lastName}`.trim()}
+          />
+        ) : null}
+      </div>
     </div>
   );
 }

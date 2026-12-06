@@ -7,8 +7,11 @@
 --   * numéro d'ID du personnel (clé unique de l'import)
 --   * date de naissance, sexe (déjà présent), profession, adresse
 --   * rôle carte (enseignant / directeur)
---   * photo (URL servie par la plateforme) + cadre de la photo
---     (photo_box, en points du design d'origine)
+--   * photo (URL servie par la plateforme)
+--
+-- La photo est placée dans une fenêtre FIXE (en pourcentages de la
+-- carte, voir `.card-photo` dans app/globals.css) : aucune géométrie
+-- de photo n'est donc stockée en base.
 --
 -- Script re-exécutable (IF NOT EXISTS / DROP CONSTRAINT IF EXISTS).
 -- À exécuter avec : npm run db:sql prisma/sql/32-staff-id-cards.sql
@@ -23,7 +26,11 @@ ALTER TABLE teacher_profiles ADD COLUMN IF NOT EXISTS profession TEXT;
 ALTER TABLE teacher_profiles ADD COLUMN IF NOT EXISTS address TEXT;
 ALTER TABLE teacher_profiles ADD COLUMN IF NOT EXISTS staff_role TEXT NOT NULL DEFAULT 'teacher';
 ALTER TABLE teacher_profiles ADD COLUMN IF NOT EXISTS photo_url TEXT;
-ALTER TABLE teacher_profiles ADD COLUMN IF NOT EXISTS photo_box JSONB;
+
+-- Nettoyage : la fenêtre photo est désormais fixe (pourcentages de la
+-- carte). La colonne photo_box n'est plus utilisée ; on la supprime si
+-- une version précédente de cette migration l'a créée.
+ALTER TABLE teacher_profiles DROP COLUMN IF EXISTS photo_box;
 
 -- ------------------------------------------------------------
 -- 2. CONTRAINTES
@@ -36,14 +43,6 @@ BEGIN
     ALTER TABLE teacher_profiles
       ADD CONSTRAINT teacher_profiles_staff_role_check
       CHECK (staff_role IN ('teacher', 'headmaster'));
-  END IF;
-
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint WHERE conname = 'teacher_profiles_photo_box_check'
-  ) THEN
-    ALTER TABLE teacher_profiles
-      ADD CONSTRAINT teacher_profiles_photo_box_check
-      CHECK (photo_box IS NULL OR jsonb_typeof(photo_box) = 'array');
   END IF;
 END
 $$;

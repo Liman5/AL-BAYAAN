@@ -1,13 +1,8 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { Loader2, RefreshCw, Save, Upload, X } from 'lucide-react';
-import {
-  DEFAULT_PHOTO_BOX,
-  formatCardDate,
-  type PhotoBox,
-  type StaffCardPerson,
-} from '@/lib/staffCards';
+import { Loader2, Save, Upload, X } from 'lucide-react';
+import { CARD_PHOTO_WINDOW, formatCardDate, type StaffCardPerson } from '@/lib/staffCards';
 
 // ============================================================
 // AL-BAYAAN — Formulaire de modification d'une carte d'identité
@@ -36,7 +31,6 @@ interface FormState {
   idNumber: string;
   role: string;
   photoUrl: string;
-  photoBox: PhotoBox;
 }
 
 function toFormState(person: StaffCardPerson): FormState {
@@ -52,7 +46,6 @@ function toFormState(person: StaffCardPerson): FormState {
     idNumber: person.idNumber ?? '',
     role: person.role,
     photoUrl: person.photoUrl ?? '',
-    photoBox: person.photoBox ?? DEFAULT_PHOTO_BOX,
   };
 }
 
@@ -73,12 +66,6 @@ export default function StaffCardEditor({ person, mode, onCancel, onSaved }: Sta
 
   const update = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
-  };
-
-  const updateBox = (index: number, value: string) => {
-    const next = [...form.photoBox] as PhotoBox;
-    next[index] = Number(value);
-    update('photoBox', next);
   };
 
   const handleUpload = async (file: File) => {
@@ -120,7 +107,6 @@ export default function StaffCardEditor({ person, mode, onCancel, onSaved }: Sta
         profession: form.profession,
         address: form.address,
         photoUrl: form.photoUrl,
-        photoBox: form.photoBox.every((value) => Number.isFinite(value)) ? form.photoBox : null,
       };
 
       if (isAdmin) {
@@ -367,35 +353,13 @@ export default function StaffCardEditor({ person, mode, onCancel, onSaved }: Sta
           </div>
         </div>
 
-        <div className="mt-4">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-              Cadre de la photo (points du design d’origine)
-            </p>
-            <button
-              type="button"
-              onClick={() => update('photoBox', DEFAULT_PHOTO_BOX)}
-              className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:text-emerald-800"
-            >
-              <RefreshCw size={12} />
-              Cadre par défaut
-            </button>
-          </div>
-          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {(['X', 'Y', 'Largeur', 'Hauteur'] as const).map((label, index) => (
-              <label key={label} className="text-[11px] font-medium text-slate-500">
-                {label}
-                <input
-                  type="number"
-                  step="0.1"
-                  className={`${inputClass} mt-1`}
-                  value={Number.isFinite(form.photoBox[index]) ? form.photoBox[index] : 0}
-                  onChange={(event) => updateBox(index, event.target.value)}
-                />
-              </label>
-            ))}
-          </div>
-        </div>
+        <p className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] leading-relaxed text-emerald-800">
+          La photo est automatiquement placée dans la fenêtre du cadre vert du modèle
+          (gauche {CARD_PHOTO_WINDOW.left} %, haut {CARD_PHOTO_WINDOW.top} %,{' '}
+          {CARD_PHOTO_WINDOW.width} × {CARD_PHOTO_WINDOW.height} % de la carte) : elle remplit le
+          cadre sans déformation et est rognée si nécessaire. Le cadre reste visible sur les
+          quatre côtés.
+        </p>
       </div>
 
       {error && (

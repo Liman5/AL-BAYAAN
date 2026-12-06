@@ -12,13 +12,22 @@
 
 export type StaffCardRole = 'teacher' | 'headmaster';
 
-export type PhotoBox = [number, number, number, number];
-
-/** Cadre photo par défaut (celui de cards.html quand photo_box est absent). */
-export const DEFAULT_PHOTO_BOX: PhotoBox = [153, 52, 72, 90];
-
-/** Largeur du design d'origine en points (voir --u dans cards.html). */
-export const DESIGN_WIDTH_PT = 242.88;
+/**
+ * Fenêtre photo : identique pour toutes les cartes, en pourcentages de la
+ * carte (voir `.card-photo` dans app/globals.css). Elle épouse le cadre vert
+ * du fond fourni ; la photo est rognée (object-fit: cover), jamais étirée.
+ *
+ * Cadre vert mesuré sur les fonds : x 63,13 % → 93,58 % · y 32,68 % → 86,41 %.
+ * La fenêtre garde ~1 px de vert visible sur les quatre côtés.
+ * Équivalent en points du design d'origine (242,88 × 153 pt) :
+ * left 153,5 / top 50,2 / width 73,6 / height 81,9.
+ */
+export const CARD_PHOTO_WINDOW = {
+  left: 63.2,
+  top: 32.8,
+  width: 30.3,
+  height: 53.5,
+} as const;
 
 export interface StaffCardPerson {
   profileId: string; // teacher_profiles.id
@@ -34,7 +43,6 @@ export interface StaffCardPerson {
   idNumber: string | null;
   role: StaffCardRole;
   photoUrl: string | null;
-  photoBox: PhotoBox | null;
   status: string;
   matricule: string;
 }
@@ -55,28 +63,12 @@ export interface LegacyCardPerson {
   id_number: string;
   role: StaffCardRole;
   photo: string;
-  photo_box: PhotoBox;
 }
 
 /** Colonnes Supabase utiles au module (avec le profil utilisateur lié). */
 export const STAFF_CARD_COLUMNS =
   'id, user_id, matricule, status, gender, id_number, date_of_birth, profession, address, ' +
-  'staff_role, photo_url, photo_box, school_id, users (first_name, last_name, email, phone, avatar_url)';
-
-export function normalisePhotoBox(value: unknown): PhotoBox | null {
-  let candidate = value;
-  if (typeof candidate === 'string') {
-    try {
-      candidate = JSON.parse(candidate);
-    } catch {
-      return null;
-    }
-  }
-  if (!Array.isArray(candidate) || candidate.length !== 4) return null;
-  const numbers = candidate.map((item) => Number(item));
-  if (numbers.some((number) => !Number.isFinite(number))) return null;
-  return numbers as PhotoBox;
-}
+  'staff_role, photo_url, school_id, users (first_name, last_name, email, phone, avatar_url)';
 
 export function normaliseGender(value: unknown): 'M' | 'F' | null {
   const raw = String(value ?? '').trim().toLowerCase();
@@ -112,7 +104,6 @@ export function mapStaffCardRow(row: any): StaffCardPerson {
       : user?.avatar_url
         ? String(user.avatar_url)
         : null,
-    photoBox: normalisePhotoBox(row?.photo_box),
     status: String(row?.status ?? 'active'),
     matricule: String(row?.matricule ?? ''),
   };
@@ -149,7 +140,6 @@ export function toLegacyCardPerson(person: StaffCardPerson): LegacyCardPerson {
     id_number: person.idNumber ?? '',
     role: person.role,
     photo: person.photoUrl ?? '',
-    photo_box: person.photoBox ?? DEFAULT_PHOTO_BOX,
   };
 }
 

@@ -25,14 +25,14 @@ ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO teacher_profiles (
   id, matricule, hire_date, status, subjects, specializations, notes, user_id, school_id,
-  id_number, gender, date_of_birth, profession, address, staff_role, photo_url, photo_box
+  id_number, gender, date_of_birth, profession, address, staff_role, photo_url
 ) VALUES (
   'tp-albyn-tchr-25-02', 'ALBYN/TCHR/25/02', now(), 'active', '{}', '{}',
   'Importé depuis cartes-al-bayaan — informations à vérifier par l’administration.',
   'user-albyn-tchr-25-02', (SELECT id FROM schools ORDER BY created_at ASC LIMIT 1),
   'ALBYN/TCHR/25/02', 'M', DATE '2000-01-01',
   'Arabic Teacher', 'Togo\Lome\ Ablogamé',
-  'teacher', '/api/staff-cards/photo/ALBYN-TCHR-25-02.jpeg', '[156.1,52.6,76.7,98.7]'::jsonb
+  'teacher', '/api/staff-cards/photo/ALBYN-TCHR-25-02.jpeg'
 )
 ON CONFLICT (id) DO UPDATE SET
   id_number = EXCLUDED.id_number,
@@ -41,7 +41,6 @@ ON CONFLICT (id) DO UPDATE SET
   profession = COALESCE(teacher_profiles.profession, EXCLUDED.profession),
   address = COALESCE(teacher_profiles.address, EXCLUDED.address),
   photo_url = COALESCE(teacher_profiles.photo_url, EXCLUDED.photo_url),
-  photo_box = COALESCE(teacher_profiles.photo_box, EXCLUDED.photo_box),
   staff_role = COALESCE(NULLIF(teacher_profiles.staff_role, ''), EXCLUDED.staff_role),
   updated_at = now();
 
@@ -57,14 +56,14 @@ ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO teacher_profiles (
   id, matricule, hire_date, status, subjects, specializations, notes, user_id, school_id,
-  id_number, gender, date_of_birth, profession, address, staff_role, photo_url, photo_box
+  id_number, gender, date_of_birth, profession, address, staff_role, photo_url
 ) VALUES (
   'tp-albyn-tchr-25-01', 'ALBYN/TCHR/25/01', now(), 'active', '{}', '{}',
   'Importé depuis cartes-al-bayaan — informations à vérifier par l’administration.',
   'user-albyn-tchr-25-01', (SELECT id FROM schools ORDER BY created_at ASC LIMIT 1),
   'ALBYN/TCHR/25/01', 'M', DATE '2002-12-28',
   'Headmaster', 'Togo\ Adetikopé',
-  'headmaster', '/api/staff-cards/photo/ALBYN-TCHR-25-01.jpeg', '[156.3,52.1,68.3,85.6]'::jsonb
+  'headmaster', '/api/staff-cards/photo/ALBYN-TCHR-25-01.jpeg'
 )
 ON CONFLICT (id) DO UPDATE SET
   id_number = EXCLUDED.id_number,
@@ -73,7 +72,6 @@ ON CONFLICT (id) DO UPDATE SET
   profession = COALESCE(teacher_profiles.profession, EXCLUDED.profession),
   address = COALESCE(teacher_profiles.address, EXCLUDED.address),
   photo_url = COALESCE(teacher_profiles.photo_url, EXCLUDED.photo_url),
-  photo_box = COALESCE(teacher_profiles.photo_box, EXCLUDED.photo_box),
   staff_role = COALESCE(NULLIF(teacher_profiles.staff_role, ''), EXCLUDED.staff_role),
   updated_at = now();
 
@@ -89,14 +87,14 @@ ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO teacher_profiles (
   id, matricule, hire_date, status, subjects, specializations, notes, user_id, school_id,
-  id_number, gender, date_of_birth, profession, address, staff_role, photo_url, photo_box
+  id_number, gender, date_of_birth, profession, address, staff_role, photo_url
 ) VALUES (
   'tp-albyn-tchr-25-03', 'ALBYN/TCHR/25/03', now(), 'active', '{}', '{}',
   'Importé depuis cartes-al-bayaan — informations à vérifier par l’administration.',
   'user-albyn-tchr-25-03', (SELECT id FROM schools ORDER BY created_at ASC LIMIT 1),
   'ALBYN/TCHR/25/03', 'M', DATE '1995-12-23',
   'Arabic/French  Teacher', 'Attiégou',
-  'teacher', '/api/staff-cards/photo/ALBYN-TCHR-25-03.jpeg', '[152.9,53.8,71.7,87.2]'::jsonb
+  'teacher', '/api/staff-cards/photo/ALBYN-TCHR-25-03.jpeg'
 )
 ON CONFLICT (id) DO UPDATE SET
   id_number = EXCLUDED.id_number,
@@ -105,7 +103,6 @@ ON CONFLICT (id) DO UPDATE SET
   profession = COALESCE(teacher_profiles.profession, EXCLUDED.profession),
   address = COALESCE(teacher_profiles.address, EXCLUDED.address),
   photo_url = COALESCE(teacher_profiles.photo_url, EXCLUDED.photo_url),
-  photo_box = COALESCE(teacher_profiles.photo_box, EXCLUDED.photo_box),
   staff_role = COALESCE(NULLIF(teacher_profiles.staff_role, ''), EXCLUDED.staff_role),
   updated_at = now();
 
@@ -121,14 +118,14 @@ ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO teacher_profiles (
   id, matricule, hire_date, status, subjects, specializations, notes, user_id, school_id,
-  id_number, gender, date_of_birth, profession, address, staff_role, photo_url, photo_box
+  id_number, gender, date_of_birth, profession, address, staff_role, photo_url
 ) VALUES (
   'tp-albyn-tchr-25-04', 'ALBYN/TCHR/25/04', now(), 'active', '{}', '{}',
   'Importé depuis cartes-al-bayaan — informations à vérifier par l’administration.',
   'user-albyn-tchr-25-04', (SELECT id FROM schools ORDER BY created_at ASC LIMIT 1),
   'ALBYN/TCHR/25/04', 'M', DATE '1992-11-23',
   'Arabic Teacher', 'Kodjoviakopé',
-  'teacher', '/api/staff-cards/photo/ALBYN-TCHR-25-04.jpeg', '[156.3,52.2,68.3,91.5]'::jsonb
+  'teacher', '/api/staff-cards/photo/ALBYN-TCHR-25-04.jpeg'
 )
 ON CONFLICT (id) DO UPDATE SET
   id_number = EXCLUDED.id_number,
@@ -137,7 +134,6 @@ ON CONFLICT (id) DO UPDATE SET
   profession = COALESCE(teacher_profiles.profession, EXCLUDED.profession),
   address = COALESCE(teacher_profiles.address, EXCLUDED.address),
   photo_url = COALESCE(teacher_profiles.photo_url, EXCLUDED.photo_url),
-  photo_box = COALESCE(teacher_profiles.photo_box, EXCLUDED.photo_box),
   staff_role = COALESCE(NULLIF(teacher_profiles.staff_role, ''), EXCLUDED.staff_role),
   updated_at = now();
 
@@ -153,14 +149,14 @@ ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO teacher_profiles (
   id, matricule, hire_date, status, subjects, specializations, notes, user_id, school_id,
-  id_number, gender, date_of_birth, profession, address, staff_role, photo_url, photo_box
+  id_number, gender, date_of_birth, profession, address, staff_role, photo_url
 ) VALUES (
   'tp-albyn-tchr-25-05', 'ALBYN/TCHR/25/05', now(), 'active', '{}', '{}',
   'Importé depuis cartes-al-bayaan — informations à vérifier par l’administration.',
   'user-albyn-tchr-25-05', (SELECT id FROM schools ORDER BY created_at ASC LIMIT 1),
   'ALBYN/TCHR/25/05', 'M', DATE '2001-05-25',
   'Arabic Teacher', 'Aflaou-Duta',
-  'teacher', '/api/staff-cards/photo/ALBYN-TCHR-25-05.jpeg', '[156.3,52.8,68.3,83.7]'::jsonb
+  'teacher', '/api/staff-cards/photo/ALBYN-TCHR-25-05.jpeg'
 )
 ON CONFLICT (id) DO UPDATE SET
   id_number = EXCLUDED.id_number,
@@ -169,7 +165,6 @@ ON CONFLICT (id) DO UPDATE SET
   profession = COALESCE(teacher_profiles.profession, EXCLUDED.profession),
   address = COALESCE(teacher_profiles.address, EXCLUDED.address),
   photo_url = COALESCE(teacher_profiles.photo_url, EXCLUDED.photo_url),
-  photo_box = COALESCE(teacher_profiles.photo_box, EXCLUDED.photo_box),
   staff_role = COALESCE(NULLIF(teacher_profiles.staff_role, ''), EXCLUDED.staff_role),
   updated_at = now();
 
@@ -185,14 +180,14 @@ ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO teacher_profiles (
   id, matricule, hire_date, status, subjects, specializations, notes, user_id, school_id,
-  id_number, gender, date_of_birth, profession, address, staff_role, photo_url, photo_box
+  id_number, gender, date_of_birth, profession, address, staff_role, photo_url
 ) VALUES (
   'tp-albyn-tchr-25-06', 'ALBYN/TCHR/25/06', now(), 'active', '{}', '{}',
   'Importé depuis cartes-al-bayaan — informations à vérifier par l’administration.',
   'user-albyn-tchr-25-06', (SELECT id FROM schools ORDER BY created_at ASC LIMIT 1),
   'ALBYN/TCHR/25/06', 'F', DATE '2000-10-20',
   'English eacher', 'Demadikofe',
-  'teacher', '/api/staff-cards/photo/ALBYN-TCHR-25-06.jpeg', '[95.2,54.2,190.4,74.1]'::jsonb
+  'teacher', '/api/staff-cards/photo/ALBYN-TCHR-25-06.jpeg'
 )
 ON CONFLICT (id) DO UPDATE SET
   id_number = EXCLUDED.id_number,
@@ -201,7 +196,6 @@ ON CONFLICT (id) DO UPDATE SET
   profession = COALESCE(teacher_profiles.profession, EXCLUDED.profession),
   address = COALESCE(teacher_profiles.address, EXCLUDED.address),
   photo_url = COALESCE(teacher_profiles.photo_url, EXCLUDED.photo_url),
-  photo_box = COALESCE(teacher_profiles.photo_box, EXCLUDED.photo_box),
   staff_role = COALESCE(NULLIF(teacher_profiles.staff_role, ''), EXCLUDED.staff_role),
   updated_at = now();
 
@@ -217,14 +211,14 @@ ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO teacher_profiles (
   id, matricule, hire_date, status, subjects, specializations, notes, user_id, school_id,
-  id_number, gender, date_of_birth, profession, address, staff_role, photo_url, photo_box
+  id_number, gender, date_of_birth, profession, address, staff_role, photo_url
 ) VALUES (
   'tp-albyn-tchr-25-07', 'ALBYN/TCHR/25/07', now(), 'active', '{}', '{}',
   'Importé depuis cartes-al-bayaan — informations à vérifier par l’administration.',
   'user-albyn-tchr-25-07', (SELECT id FROM schools ORDER BY created_at ASC LIMIT 1),
   'ALBYN/TCHR/25/07', 'M', DATE '1998-10-08',
   'English Teacher', 'Aflao - Beat 9',
-  'teacher', '/api/staff-cards/photo/ALBYN-TCHR-25-07.jpeg', '[156.3,51.8,68.3,88.3]'::jsonb
+  'teacher', '/api/staff-cards/photo/ALBYN-TCHR-25-07.jpeg'
 )
 ON CONFLICT (id) DO UPDATE SET
   id_number = EXCLUDED.id_number,
@@ -233,7 +227,6 @@ ON CONFLICT (id) DO UPDATE SET
   profession = COALESCE(teacher_profiles.profession, EXCLUDED.profession),
   address = COALESCE(teacher_profiles.address, EXCLUDED.address),
   photo_url = COALESCE(teacher_profiles.photo_url, EXCLUDED.photo_url),
-  photo_box = COALESCE(teacher_profiles.photo_box, EXCLUDED.photo_box),
   staff_role = COALESCE(NULLIF(teacher_profiles.staff_role, ''), EXCLUDED.staff_role),
   updated_at = now();
 
@@ -249,14 +242,14 @@ ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO teacher_profiles (
   id, matricule, hire_date, status, subjects, specializations, notes, user_id, school_id,
-  id_number, gender, date_of_birth, profession, address, staff_role, photo_url, photo_box
+  id_number, gender, date_of_birth, profession, address, staff_role, photo_url
 ) VALUES (
   'tp-albyn-tchr-25-08', 'ALBYN/TCHR/25/08', now(), 'active', '{}', '{}',
   'Importé depuis cartes-al-bayaan — informations à vérifier par l’administration.',
   'user-albyn-tchr-25-08', (SELECT id FROM schools ORDER BY created_at ASC LIMIT 1),
   'ALBYN/TCHR/25/08', 'F', DATE '1992-01-01',
   'Arabic Teacher', 'Aflao-Duta',
-  'teacher', '/api/staff-cards/photo/ALBYN-TCHR-25-08.jpeg', '[156.3,49.8,68.3,93.6]'::jsonb
+  'teacher', '/api/staff-cards/photo/ALBYN-TCHR-25-08.jpeg'
 )
 ON CONFLICT (id) DO UPDATE SET
   id_number = EXCLUDED.id_number,
@@ -265,7 +258,6 @@ ON CONFLICT (id) DO UPDATE SET
   profession = COALESCE(teacher_profiles.profession, EXCLUDED.profession),
   address = COALESCE(teacher_profiles.address, EXCLUDED.address),
   photo_url = COALESCE(teacher_profiles.photo_url, EXCLUDED.photo_url),
-  photo_box = COALESCE(teacher_profiles.photo_box, EXCLUDED.photo_box),
   staff_role = COALESCE(NULLIF(teacher_profiles.staff_role, ''), EXCLUDED.staff_role),
   updated_at = now();
 
@@ -281,14 +273,14 @@ ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO teacher_profiles (
   id, matricule, hire_date, status, subjects, specializations, notes, user_id, school_id,
-  id_number, gender, date_of_birth, profession, address, staff_role, photo_url, photo_box
+  id_number, gender, date_of_birth, profession, address, staff_role, photo_url
 ) VALUES (
   'tp-albyn-tchr-25-09', 'ALBYN/TCHR/25/09', now(), 'active', '{}', '{}',
   'Importé depuis cartes-al-bayaan — informations à vérifier par l’administration.',
   'user-albyn-tchr-25-09', (SELECT id FROM schools ORDER BY created_at ASC LIMIT 1),
   'ALBYN/TCHR/25/09', 'F', DATE '1992-12-31',
   'French Teacher', 'Togo\Akato',
-  'teacher', '/api/staff-cards/photo/ALBYN-TCHR-25-09.jpeg', '[95.2,54.2,190.4,74.1]'::jsonb
+  'teacher', '/api/staff-cards/photo/ALBYN-TCHR-25-09.jpeg'
 )
 ON CONFLICT (id) DO UPDATE SET
   id_number = EXCLUDED.id_number,
@@ -297,7 +289,6 @@ ON CONFLICT (id) DO UPDATE SET
   profession = COALESCE(teacher_profiles.profession, EXCLUDED.profession),
   address = COALESCE(teacher_profiles.address, EXCLUDED.address),
   photo_url = COALESCE(teacher_profiles.photo_url, EXCLUDED.photo_url),
-  photo_box = COALESCE(teacher_profiles.photo_box, EXCLUDED.photo_box),
   staff_role = COALESCE(NULLIF(teacher_profiles.staff_role, ''), EXCLUDED.staff_role),
   updated_at = now();
 
@@ -313,14 +304,14 @@ ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO teacher_profiles (
   id, matricule, hire_date, status, subjects, specializations, notes, user_id, school_id,
-  id_number, gender, date_of_birth, profession, address, staff_role, photo_url, photo_box
+  id_number, gender, date_of_birth, profession, address, staff_role, photo_url
 ) VALUES (
   'tp-albyn-tchr-25-10', 'ALBYN/TCHR/25/10', now(), 'active', '{}', '{}',
   'Importé depuis cartes-al-bayaan — informations à vérifier par l’administration.',
   'user-albyn-tchr-25-10', (SELECT id FROM schools ORDER BY created_at ASC LIMIT 1),
   'ALBYN/TCHR/25/10', 'M', DATE '1994-01-01',
   'English Teacher', 'Aflao-Ziorme',
-  'teacher', '/api/staff-cards/photo/ALBYN-TCHR-25-10.png', '[138.1,43.9,107.8,109.6]'::jsonb
+  'teacher', '/api/staff-cards/photo/ALBYN-TCHR-25-10.png'
 )
 ON CONFLICT (id) DO UPDATE SET
   id_number = EXCLUDED.id_number,
@@ -329,7 +320,6 @@ ON CONFLICT (id) DO UPDATE SET
   profession = COALESCE(teacher_profiles.profession, EXCLUDED.profession),
   address = COALESCE(teacher_profiles.address, EXCLUDED.address),
   photo_url = COALESCE(teacher_profiles.photo_url, EXCLUDED.photo_url),
-  photo_box = COALESCE(teacher_profiles.photo_box, EXCLUDED.photo_box),
   staff_role = COALESCE(NULLIF(teacher_profiles.staff_role, ''), EXCLUDED.staff_role),
   updated_at = now();
 
@@ -345,14 +335,14 @@ ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO teacher_profiles (
   id, matricule, hire_date, status, subjects, specializations, notes, user_id, school_id,
-  id_number, gender, date_of_birth, profession, address, staff_role, photo_url, photo_box
+  id_number, gender, date_of_birth, profession, address, staff_role, photo_url
 ) VALUES (
   'tp-albyn-tchr-25-11', 'ALBYN/TCHR/25/11', now(), 'active', '{}', '{}',
   'Importé depuis cartes-al-bayaan — informations à vérifier par l’administration.',
   'user-albyn-tchr-25-11', (SELECT id FROM schools ORDER BY created_at ASC LIMIT 1),
   'ALBYN/TCHR/25/11', 'M', DATE '1994-03-18',
   'French Teacher', 'Djagblé',
-  'teacher', '/api/staff-cards/photo/ALBYN-TCHR-25-11.jpeg', '[156.6,45.3,67.6,95.6]'::jsonb
+  'teacher', '/api/staff-cards/photo/ALBYN-TCHR-25-11.jpeg'
 )
 ON CONFLICT (id) DO UPDATE SET
   id_number = EXCLUDED.id_number,
@@ -361,7 +351,6 @@ ON CONFLICT (id) DO UPDATE SET
   profession = COALESCE(teacher_profiles.profession, EXCLUDED.profession),
   address = COALESCE(teacher_profiles.address, EXCLUDED.address),
   photo_url = COALESCE(teacher_profiles.photo_url, EXCLUDED.photo_url),
-  photo_box = COALESCE(teacher_profiles.photo_box, EXCLUDED.photo_box),
   staff_role = COALESCE(NULLIF(teacher_profiles.staff_role, ''), EXCLUDED.staff_role),
   updated_at = now();
 
@@ -377,14 +366,14 @@ ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO teacher_profiles (
   id, matricule, hire_date, status, subjects, specializations, notes, user_id, school_id,
-  id_number, gender, date_of_birth, profession, address, staff_role, photo_url, photo_box
+  id_number, gender, date_of_birth, profession, address, staff_role, photo_url
 ) VALUES (
   'tp-albyn-tchr-25-12', 'ALBYN/TCHR/25/12', now(), 'active', '{}', '{}',
   'Importé depuis cartes-al-bayaan — informations à vérifier par l’administration.',
   'user-albyn-tchr-25-12', (SELECT id FROM schools ORDER BY created_at ASC LIMIT 1),
   'ALBYN/TCHR/25/12', 'M', DATE '1994-08-07',
   'French Teacher', 'Adidogomé',
-  'teacher', '/api/staff-cards/photo/ALBYN-TCHR-25-12.jpeg', '[156.6,46.5,67.6,93.2]'::jsonb
+  'teacher', '/api/staff-cards/photo/ALBYN-TCHR-25-12.jpeg'
 )
 ON CONFLICT (id) DO UPDATE SET
   id_number = EXCLUDED.id_number,
@@ -393,7 +382,6 @@ ON CONFLICT (id) DO UPDATE SET
   profession = COALESCE(teacher_profiles.profession, EXCLUDED.profession),
   address = COALESCE(teacher_profiles.address, EXCLUDED.address),
   photo_url = COALESCE(teacher_profiles.photo_url, EXCLUDED.photo_url),
-  photo_box = COALESCE(teacher_profiles.photo_box, EXCLUDED.photo_box),
   staff_role = COALESCE(NULLIF(teacher_profiles.staff_role, ''), EXCLUDED.staff_role),
   updated_at = now();
 COMMIT;
