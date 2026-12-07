@@ -156,18 +156,17 @@ textarea {
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 0.2mm dashed #888888;
-  color: #888888;
-  font-family: system-ui, sans-serif;
-  font-size: calc(5 * var(--u));
+  /* Fond blanc = zone de silence autour du QR (aucun contour, aucun texte). */
   background: #ffffff;
   overflow: hidden;
 }
 
 .id-card .id-qr-slot svg,
 .id-card .id-qr-slot img {
-  width: 100%;
-  height: 100%;
+  display: block;
+  width: 92%;
+  height: 92%;
+  object-fit: contain;
 }
 
 /* Feuille A4 d'impression : 4 personnes par page (recto + verso). */

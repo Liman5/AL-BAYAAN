@@ -34,7 +34,13 @@ function preloadImages(urls: string[]): Promise<void> {
   ).then(() => undefined);
 }
 
-export function IdCardPrintPortal({ people }: { people: StaffCardPerson[] }) {
+export function IdCardPrintPortal({
+  people,
+  qrByProfile,
+}: {
+  people: StaffCardPerson[];
+  qrByProfile?: Record<string, string>;
+}) {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -50,7 +56,7 @@ export function IdCardPrintPortal({ people }: { people: StaffCardPerson[] }) {
   return createPortal(
     <div className="id-cards-print-portal">
       {chunkStaffForPrint(people).map((page, index) => (
-        <IdCardSheet key={index} people={page} />
+        <IdCardSheet key={index} people={page} qrByProfile={qrByProfile} />
       ))}
     </div>,
     document.body,
@@ -62,7 +68,7 @@ export function IdCardPrintPortal({ people }: { people: StaffCardPerson[] }) {
  * `printCards(toutesLesPersonnes)` pour tout le personnel
  * (4 personnes par page A4, recto + verso sur chaque ligne).
  */
-export function useIdCardPrint() {
+export function useIdCardPrint(qrByProfile?: Record<string, string>) {
   const [printList, setPrintList] = useState<StaffCardPerson[] | null>(null);
 
   const printCards = useCallback((people: StaffCardPerson[]) => {
@@ -107,6 +113,8 @@ export function useIdCardPrint() {
   return {
     printing: Boolean(printList),
     printCards,
-    printPortal: printList ? <IdCardPrintPortal people={printList} /> : null,
+    printPortal: printList ? (
+      <IdCardPrintPortal people={printList} qrByProfile={qrByProfile} />
+    ) : null,
   };
 }

@@ -3,29 +3,43 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Ban,
-  RefreshCw,
+  Briefcase,
+  Eye,
+  GraduationCap,
+  IdCard,
   Loader2,
   Printer,
   QrCode,
+  RefreshCw,
   Search,
   ShieldCheck,
   X,
-  Eye,
-  GraduationCap,
-  Briefcase,
 } from 'lucide-react';
+import { IdCardBack, IdCardFront } from '@/components/staff-cards/id-card';
+import { useIdCardPrint } from '@/components/staff-cards/id-card-print';
 import {
   buildBadgesPdf,
+  qrCardDataUrl,
   qrPreviewDataUrl,
   type BadgePdfEntry,
 } from '@/components/admin/badge-pdf';
+import type { StaffCardPerson } from '@/lib/staffCards';
 
 // ============================================================
-// AL-BAYAAN — Module « Badges personnel »
+// AL-BAYAAN — Module « Badge personnel »
 //
-// Enseignants et administration : mêmes règles que les élèves
-// (token opaque, génération idempotente, révocation, renouvellement,
-// impression PDF). Aucun badge n'est créé automatiquement.
+// Le badge n'est plus un document séparé : pour tout membre du
+// personnel qui possède une **carte d'identité**, le QR réel du
+// badge (token opaque, inchangé) est imprimé dans l'emplacement
+// prévu au VERSO de la carte. Le recto et le verso sont donc la
+// carte d'identité existante (aucune modification de design).
+//
+// Les profils sans carte d'identité (comptes administration sans
+// fiche, etc.) conservent temporairement l'ancien badge et
+// affichent un message explicite.
+//
+// Impression : réutilise l'impression des cartes (A4, 4 personnes
+// par page, une ligne = recto + verso).
 // ============================================================
 
 interface StaffBadgeRow {
@@ -60,10 +74,17 @@ interface StaffBadgesResponse {
   schoolName: string;
 }
 
+interface BadgePreview {
+  dataUrl: string;
+  entry: BadgePdfEntry;
+}
+
 type Notice = { type: 'success' | 'error' | 'info'; text: string } | null;
 
 export default function StaffBadgesModule() {
   const [rows, setRows] = useState<StaffBadgeRow[]>([]);
+  const [cards, setCards] = useState<StaffCardPerson[]>([]);
+  const [qrByProfile, setQrByProfile] = useState<Record<string, string>>({});
   const [stats, setStats] = useState<StaffBadgesResponse['stats']>({
     total: 0,
     teachers: 0,
@@ -82,7 +103,42 @@ export default function StaffBadgesModule() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
-  const [preview, setPreview] = useState<{ dataUrl: string; entry: BadgePdfEntry } | null>(null);
+  const [preview, setPreview] = useState<BadgePreview | null>(null);
+  const [cardPreviewUserId, setCardPreviewUserId] = useState<string | null>(null);
+
+  const { printCards, printPortal } = useIdCardPrint(qrByProfile);
+
+  /** Carte d'identité par utilisateur (uniquement si elle a un numéro d'ID). */
+  const cardByUser = useMemo(() => {
+    const map = new Map<string, StaffCardPerson>();
+    for (const person of cards) {
+      if (!person.userId || !person.idNumber) continue;
+      map.set(person.userId, person);
+    }
+    return map;
+  }, [cards]);
+
+  const rowByUser = useMemo(() => {
+    const map = new Map<string, StaffBadgeRow>();
+    for (const row of rows) map.set(row.userId, row);
+    return map;
+  }, [rows]);
+
+  /** Membres avec carte + badge actif → imprimables en carte d'identité. */
+  const printableCards = useMemo(
+    () =>
+      rows
+        .filter((row) => row.badge?.status === 'active' && Boolean(row.badge.token))
+        .map((row) => cardByUser.get(row.userId))
+        .filter((person): person is StaffCardPerson => Boolean(person)),
+    [rows, cardByUser],
+  );
+
+  /** Membres sans carte d'identité → conservent l'ancien badge. */
+  const legacyRows = useMemo(
+    () => rows.filter((row) => !cardByUser.has(row.userId)),
+    [rows, cardByUser],
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -90,22 +146,49 @@ export default function StaffBadgesModule() {
       const params = new URLSearchParams({ staffType: typeFilter, status: statusFilter });
       if (search.trim()) params.set('search', search.trim());
 
-      const response = await fetch(`/api/admin/staff-badges?${params.toString()}`, {
-        cache: 'no-store',
-      });
-      const payload = await response.json();
+      const [badgesResponse, cardsResponse] = await Promise.all([
+        fetch(`/api/admin/staff-badges?${params.toString()}`, { cache: 'no-store' }),
+        fetch('/api/admin/staff-cards', { cache: 'no-store' }),
+      ]);
 
-      if (!response.ok || !payload?.success) {
-        setNotice({ type: 'error', text: payload?.message || 'Chargement impossible.' });
+      const badgesPayload = await badgesResponse.json();
+      if (!badgesResponse.ok || !badgesPayload?.success) {
+        setNotice({ type: 'error', text: badgesPayload?.message || 'Chargement impossible.' });
         setRows([]);
         return;
       }
 
-      const data = payload.data as StaffBadgesResponse;
-      setRows(data.staff);
+      const data = badgesPayload.data as StaffBadgesResponse;
+      const staffRows = data.staff || [];
+      setRows(staffRows);
       setStats(data.stats);
       setSchoolName(data.schoolName || 'AL-BAYAAN');
       setAcademicYearName(data.academicYearName);
+
+      const cardsPayload = await cardsResponse.json();
+      const people: StaffCardPerson[] = cardsPayload?.success
+        ? (cardsPayload.data.people as StaffCardPerson[])
+        : [];
+      setCards(people);
+
+      const byUser = new Map<string, StaffCardPerson>();
+      for (const person of people) {
+        if (person.userId && person.idNumber) byUser.set(person.userId, person);
+      }
+
+      // Le QR réel du badge (même token, même contenu) est rendu pour le verso.
+      const qrMap: Record<string, string> = {};
+      for (const row of staffRows) {
+        const person = byUser.get(row.userId);
+        const token = row.badge?.status === 'active' ? row.badge.token : null;
+        if (!person || !token) continue;
+        try {
+          qrMap[person.profileId] = await qrCardDataUrl(token);
+        } catch {
+          // Un QR illisible n'empêche pas l'affichage de la carte.
+        }
+      }
+      setQrByProfile(qrMap);
     } catch (error) {
       setNotice({
         type: 'error',
@@ -120,11 +203,6 @@ export default function StaffBadgesModule() {
     void load();
   }, [load]);
 
-  const printableRows = useMemo(
-    () => rows.filter((row) => row.badge?.status === 'active' && row.badge.token),
-    [rows],
-  );
-
   const toggleRow = (userId: string) => {
     setSelected((current) => {
       const next = new Set(current);
@@ -133,6 +211,16 @@ export default function StaffBadgesModule() {
       return next;
     });
   };
+
+
+  const markPrinted = useCallback(async (badgeIds: string[]) => {
+    if (badgeIds.length === 0) return;
+    await fetch('/api/admin/staff-badges', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'mark-printed', badgeIds }),
+    }).catch(() => undefined);
+  }, []);
 
   const handleGenerate = useCallback(async () => {
     if (busy || selected.size === 0) return;
@@ -150,7 +238,7 @@ export default function StaffBadgesModule() {
         return;
       }
       setSelected(new Set());
-      setNotice({ type: 'success', text: payload.message || 'Badges générés.' });
+      setNotice({ type: 'success', text: payload.message || 'QR généré.' });
       await load();
     } catch (error) {
       setNotice({
@@ -167,7 +255,7 @@ export default function StaffBadgesModule() {
       if (!row.badge || busy) return;
       if (
         !window.confirm(
-          `Révoquer le badge de ${row.firstName} ${row.lastName} ?\n\n` +
+          `Révoquer le QR de ${row.firstName} ${row.lastName} ?\n\n` +
             'Le QR ne sera plus accepté par les terminaux après leur prochaine synchronisation.',
         )
       ) {
@@ -193,17 +281,19 @@ export default function StaffBadgesModule() {
     [busy, load],
   );
 
+
   const handleRenew = useCallback(
     async (row: StaffBadgeRow) => {
       if (busy) return;
-      if (
-        !window.confirm(
-          `Générer un NOUVEAU badge pour ${row.firstName} ${row.lastName} ?\n\n` +
-            'L’ancien badge sera remplacé et ne fonctionnera plus.',
-        )
-      ) {
-        return;
-      }
+      const hasCard = cardByUser.has(row.userId);
+      const message = hasCard
+        ? `Régénérer le QR de ${row.firstName} ${row.lastName} ?\n\n` +
+          'Un nouveau QR remplacera l’ancien au verso de sa carte d’identité. ' +
+          'Les informations et la photo de la carte restent inchangées.'
+        : `Générer un NOUVEAU badge pour ${row.firstName} ${row.lastName} ?\n\n` +
+          'L’ancien badge sera remplacé et ne fonctionnera plus.';
+      if (!window.confirm(message)) return;
+
       setBusy(true);
       try {
         const response = await fetch('/api/admin/staff-badges', {
@@ -221,19 +311,64 @@ export default function StaffBadgesModule() {
         setBusy(false);
       }
     },
-    [busy, load],
+    [busy, cardByUser, load],
   );
 
-  const handleExportPdf = useCallback(async () => {
+  /** Impression des cartes d'identité (recto + verso avec le QR). */
+  const printCardList = useCallback(
+    (people: StaffCardPerson[]) => {
+      if (people.length === 0) {
+        setNotice({
+          type: 'info',
+          text: 'Aucune carte à imprimer : choisissez des personnes ayant un QR actif.',
+        });
+        return;
+      }
+      printCards(people);
+      void markPrinted(
+        people
+          .map((person) => rowByUser.get(person.userId)?.badge?.id)
+          .filter((id): id is string => Boolean(id)),
+      );
+    },
+    [markPrinted, printCards, rowByUser],
+  );
+
+  const selectedCards = useMemo(
+    () =>
+      Array.from(selected)
+        .map((userId) => cardByUser.get(userId))
+        .filter((person): person is StaffCardPerson => Boolean(person)),
+    [selected, cardByUser],
+  );
+
+  const handlePrintSelectedCard = () => {
+    if (selectedCards.length === 0) {
+      setNotice({
+        type: 'info',
+        text: 'Sélectionnez une personne disposant d’une carte d’identité.',
+      });
+      return;
+    }
+    printCardList(selectedCards);
+  };
+
+  const handlePrintAllCards = () => printCardList(printableCards);
+
+
+  const handleExportLegacyPdf = useCallback(async () => {
     if (busy) return;
-    const source = rows.filter(
+    const source = legacyRows.filter(
       (row) =>
         row.badge?.status === 'active' &&
         Boolean(row.badge.token) &&
         (selected.size === 0 || selected.has(row.userId)),
     );
     if (source.length === 0) {
-      setNotice({ type: 'info', text: 'Aucun badge actif à imprimer.' });
+      setNotice({
+        type: 'info',
+        text: 'Aucun profil sans carte d’identité à imprimer en ancien badge.',
+      });
       return;
     }
 
@@ -259,20 +394,12 @@ export default function StaffBadgesModule() {
         return;
       }
 
-      pdf.save(`badges-personnel-${new Date().toISOString().slice(0, 10)}.pdf`);
+      pdf.save(`badges-personnel-sans-carte-${new Date().toISOString().slice(0, 10)}.pdf`);
       setNotice({
         type: 'success',
-        text: `${printed} badge(s) du personnel exporté(s)${skipped > 0 ? `, ${skipped} ignoré(s)` : ''}.`,
+        text: `${printed} ancien(s) badge(s) exporté(s)${skipped > 0 ? `, ${skipped} ignoré(s)` : ''}.`,
       });
-
-      await fetch('/api/admin/staff-badges', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'mark-printed',
-          badgeIds: source.map((row) => row.badge?.id).filter(Boolean),
-        }),
-      }).catch(() => undefined);
+      await markPrinted(source.map((row) => row.badge?.id).filter(Boolean) as string[]);
     } catch (error) {
       setNotice({
         type: 'error',
@@ -281,7 +408,7 @@ export default function StaffBadgesModule() {
     } finally {
       setBusy(false);
     }
-  }, [academicYearName, busy, rows, schoolName, selected]);
+  }, [academicYearName, busy, legacyRows, markPrinted, schoolName, selected]);
 
   const openPreview = useCallback(async (row: StaffBadgeRow) => {
     const token = row.badge?.token;
@@ -303,6 +430,8 @@ export default function StaffBadgesModule() {
     }
   }, []);
 
+  const cardPreview = cardPreviewUserId ? cardByUser.get(cardPreviewUserId) || null : null;
+
 
   return (
     <div className="space-y-4 sm:space-y-6">
@@ -310,11 +439,12 @@ export default function StaffBadgesModule() {
         <div className="flex items-start gap-3">
           <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
           <div className="text-sm text-emerald-950">
-            <p className="font-semibold">Badges du personnel</p>
+            <p className="font-semibold">Badge personnel = carte d’identité</p>
             <p className="mt-1 text-emerald-900/80">
-              Enseignants et administration : le QR ne contient <strong>aucune donnée
-              personnelle</strong> (token opaque uniquement). Aucun badge n’est créé
-              automatiquement : vous choisissez qui en reçoit un.
+              Pour les membres du personnel qui ont une carte d’identité, le QR du badge
+              (token opaque, <strong>aucune donnée personnelle</strong>) est imprimé au
+              <strong> verso de la carte</strong>. Les profils sans carte conservent
+              temporairement l’ancien badge.
             </p>
           </div>
         </div>
@@ -322,10 +452,10 @@ export default function StaffBadgesModule() {
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
-          { label: 'Enseignants', value: stats.teachers, tone: 'bg-blue-100 text-blue-700' },
-          { label: 'Administration', value: stats.admins, tone: 'bg-slate-100 text-slate-700' },
-          { label: 'Badges actifs', value: stats.withActiveBadge, tone: 'bg-emerald-100 text-emerald-700' },
-          { label: 'Sans badge', value: stats.withoutBadge, tone: 'bg-amber-100 text-amber-700' },
+          { label: 'Cartes d’identité', value: printableCards.length, tone: 'bg-emerald-100 text-emerald-700' },
+          { label: 'Anciens badges', value: legacyRows.length, tone: 'bg-slate-100 text-slate-700' },
+          { label: 'QR actifs', value: stats.withActiveBadge, tone: 'bg-blue-100 text-blue-700' },
+          { label: 'Sans QR', value: stats.withoutBadge, tone: 'bg-amber-100 text-amber-700' },
         ].map((card) => (
           <div key={card.label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <span className={`inline-flex rounded-xl px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider ${card.tone}`}>
@@ -364,9 +494,9 @@ export default function StaffBadgesModule() {
             className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
           >
             <option value="all">Tous les statuts</option>
-            <option value="active">Badge actif</option>
-            <option value="revoked">Badge révoqué</option>
-            <option value="none">Sans badge</option>
+            <option value="active">QR actif</option>
+            <option value="revoked">QR révoqué</option>
+            <option value="none">Sans QR</option>
           </select>
 
           <button
@@ -398,6 +528,7 @@ export default function StaffBadgesModule() {
         </div>
       )}
 
+
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
@@ -408,15 +539,38 @@ export default function StaffBadgesModule() {
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <QrCode className="h-4 w-4" />}
           Générer pour la sélection ({selected.size})
         </button>
+
         <button
           type="button"
-          onClick={() => void handleExportPdf()}
-          disabled={busy || printableRows.length === 0}
+          onClick={handlePrintSelectedCard}
+          disabled={busy || selectedCards.length === 0}
           className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 disabled:opacity-40"
         >
           <Printer className="h-4 w-4" />
-          Imprimer {selected.size > 0 ? 'la sélection' : 'tout'} ({selected.size > 0 ? selected.size : printableRows.length})
+          {selectedCards.length > 1 ? 'Imprimer les cartes sélectionnées' : 'Imprimer cette carte'}
         </button>
+
+        <button
+          type="button"
+          onClick={handlePrintAllCards}
+          disabled={busy || printableCards.length === 0}
+          className="inline-flex items-center gap-2 rounded-xl border border-emerald-700 px-4 py-2.5 text-sm font-semibold text-emerald-800 transition-colors hover:bg-emerald-50 disabled:opacity-40"
+        >
+          <Printer className="h-4 w-4" />
+          Imprimer tout le personnel ({printableCards.length})
+        </button>
+
+        {legacyRows.length > 0 && (
+          <button
+            type="button"
+            onClick={() => void handleExportLegacyPdf()}
+            disabled={busy}
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-40"
+          >
+            <Printer className="h-4 w-4" />
+            Ancien badge PDF (sans carte)
+          </button>
+        )}
       </div>
 
 
@@ -437,6 +591,7 @@ export default function StaffBadgesModule() {
         {!loading &&
           rows.map((row) => {
             const active = row.badge?.status === 'active';
+            const card = cardByUser.get(row.userId) || null;
             return (
               <div
                 key={row.userId}
@@ -451,19 +606,34 @@ export default function StaffBadgesModule() {
                     className="mt-1.5 h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
                   />
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600">
-                    {row.staffType === 'teacher' ? <GraduationCap size={16} /> : <Briefcase size={16} />}
+                    {card ? (
+                      <IdCard size={16} />
+                    ) : row.staffType === 'teacher' ? (
+                      <GraduationCap size={16} />
+                    ) : (
+                      <Briefcase size={16} />
+                    )}
                   </div>
                   <div className="min-w-0">
                     <p className="truncate font-semibold text-slate-900">
                       {row.firstName} {row.lastName}
                     </p>
                     <p className="truncate text-xs text-slate-500">
-                      {row.matricule} · {row.roleLabel}
+                      {card?.idNumber || row.matricule} · {row.roleLabel}
                     </p>
                     <div className="mt-1 flex flex-wrap items-center gap-2">
-                      {row.badge?.status === 'active' && (
+                      {card ? (
+                        <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                          Carte d’identité
+                        </span>
+                      ) : (
+                        <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-700">
+                          Carte d’identité non disponible pour ce profil
+                        </span>
+                      )}
+                      {active && (
                         <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                          Badge actif
+                          QR actif
                         </span>
                       )}
                       {row.badge?.status === 'revoked' && (
@@ -478,7 +648,7 @@ export default function StaffBadgesModule() {
                       )}
                       {!row.badge && (
                         <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
-                          Aucun badge
+                          Aucun QR
                         </span>
                       )}
                       {row.badge?.tokenPrefix && (
@@ -495,33 +665,48 @@ export default function StaffBadgesModule() {
                   </div>
                 </div>
 
+
                 <div className="flex flex-wrap items-center gap-1.5 pl-7 sm:pl-0">
+                  {card && active && (
+                    <button
+                      type="button"
+                      onClick={() => printCardList([card])}
+                      title="Imprimer la carte d’identité (recto + verso)"
+                      className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-emerald-700"
+                    >
+                      <Printer className="h-4 w-4" />
+                    </button>
+                  )}
                   {active && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => void openPreview(row)}
-                        title="Prévisualiser le QR"
-                        className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800"
-                      >
-                        <Eye className="h-4 w-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleRevoke(row)}
-                        disabled={busy}
-                        title="Révoquer le badge"
-                        className="rounded-lg p-2 text-rose-500 transition-colors hover:bg-rose-50 hover:text-rose-700"
-                      >
-                        <Ban className="h-4 w-4" />
-                      </button>
-                    </>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        card ? setCardPreviewUserId(row.userId) : void openPreview(row)
+                      }
+                      title={card ? 'Aperçu de la carte (recto + verso)' : 'Prévisualiser le QR'}
+                      className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800"
+                    >
+                      <Eye className="h-4 w-4" />
+                    </button>
+                  )}
+                  {active && (
+                    <button
+                      type="button"
+                      onClick={() => void handleRevoke(row)}
+                      disabled={busy}
+                      title="Révoquer le QR"
+                      className="rounded-lg p-2 text-rose-500 transition-colors hover:bg-rose-50 hover:text-rose-700"
+                    >
+                      <Ban className="h-4 w-4" />
+                    </button>
                   )}
                   <button
                     type="button"
                     onClick={() => void handleRenew(row)}
                     disabled={busy}
-                    title="Générer un nouveau badge"
+                    title={
+                      card ? 'Régénérer le QR (au verso de la carte)' : 'Générer un nouveau badge'
+                    }
                     className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-emerald-700"
                   >
                     <RefreshCw className="h-4 w-4" />
@@ -533,6 +718,80 @@ export default function StaffBadgesModule() {
       </div>
 
 
+      {/* Aperçu carte d'identité : recto + verso avec le QR réel. */}
+      {cardPreview && (
+        <div
+          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/60 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="my-6 w-full max-w-4xl rounded-3xl bg-white p-5 shadow-2xl sm:p-6">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-700">
+                  Carte d’identité (recto + verso)
+                </p>
+                <h3 className="mt-1 text-lg font-bold text-slate-900">
+                  {cardPreview.firstName} {cardPreview.lastName}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  {cardPreview.idNumber} · {cardPreview.profession || 'Profession non renseignée'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCardPreviewUserId(null)}
+                aria-label="Fermer l’aperçu"
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 overflow-x-auto rounded-2xl border border-slate-200 bg-slate-50 p-3">
+              <div className="id-sheet-row">
+                <IdCardFront person={cardPreview} />
+                <IdCardBack
+                  person={cardPreview}
+                  qrImageUrl={qrByProfile[cardPreview.profileId] ?? null}
+                />
+              </div>
+            </div>
+
+            {!qrByProfile[cardPreview.profileId] && (
+              <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                Aucun QR actif pour cette personne : le verso est imprimé sans QR. Utilisez
+                « Générer » ou « Régénérer le QR ».
+              </p>
+            )}
+
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const row = rowByUser.get(cardPreview.userId);
+                  if (row) void handleRenew(row);
+                }}
+                disabled={busy}
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-40"
+              >
+                <RefreshCw className="h-4 w-4" />
+                Régénérer le QR
+              </button>
+              <button
+                type="button"
+                onClick={() => printCardList([cardPreview])}
+                className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-slate-800"
+              >
+                <Printer className="h-4 w-4" />
+                Imprimer cette carte
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Ancien badge (profils sans carte d'identité uniquement). */}
       {preview && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
@@ -542,8 +801,8 @@ export default function StaffBadgesModule() {
           <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl">
             <div className="flex items-start justify-between">
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-700">
-                  Aperçu du badge
+                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">
+                  Ancien badge (profil sans carte)
                 </p>
                 <h3 className="mt-1 text-lg font-bold text-slate-900">
                   {preview.entry.firstName} {preview.entry.lastName}
@@ -564,9 +823,14 @@ export default function StaffBadgesModule() {
               <p className="mt-3 font-mono text-xs text-slate-500">{preview.entry.matricule}</p>
               <p className="text-xs text-slate-500">{preview.entry.className}</p>
             </div>
+            <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              Carte d’identité non disponible pour ce profil : l’ancien badge est conservé.
+            </p>
           </div>
         </div>
       )}
+
+      {printPortal}
     </div>
   );
 }

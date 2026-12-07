@@ -110,6 +110,29 @@ export async function qrPreviewDataUrl(token: string): Promise<string> {
   return dataUrl;
 }
 
+/** Cache des QR rendus pour la carte d'identité (rendu plus fin qu'un aperçu). */
+const cardQrCache = new Map<string, string>();
+
+/**
+ * Data-URL du QR imprimé au **verso de la carte d'identité**.
+ * Contenu identique au QR du badge (le token opaque, rien d'autre),
+ * mêmes options de correction/marge — seule la résolution augmente
+ * pour une impression nette dans la case de 60 × 60 pt.
+ */
+export async function qrCardDataUrl(token: string): Promise<string> {
+  const cached = cardQrCache.get(token);
+  if (cached) return cached;
+
+  const dataUrl = await QRCode.toDataURL(token, {
+    errorCorrectionLevel: 'M',
+    margin: 1,
+    width: 640,
+    color: { dark: '#0f172a', light: '#ffffff' },
+  });
+  cardQrCache.set(token, dataUrl);
+  return dataUrl;
+}
+
 export function badgesPerPage(): number {
   return CARDS_PER_PAGE;
 }

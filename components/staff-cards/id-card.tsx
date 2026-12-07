@@ -101,13 +101,28 @@ export function IdCardFront({ person }: { person: StaffCardPerson }) {
 
 /**
  * Emplacement QR du verso : left 138 pt / top 55 pt / 60 × 60 pt,
- * soit 56,8 % / 35,9 % / 24,7 % / 39,2 % de la carte.
- * Le contenu vient de `window.generateQR(person)` dès qu'il est branché.
+ * soit 56,8 % / 35,9 % / 24,7 % / 39,2 % de la carte, sur fond blanc.
+ *
+ * Ordre de priorité :
+ *   1. `qrImageUrl` (QR réel du badge du personnel, fourni par la page
+ *      « Badge personnel ») ;
+ *   2. `window.generateQR(person)` si la plateforme l'a branché ;
+ *   3. sinon : emplacement vide (aucun contour, aucun texte).
  */
-function IdCardQrSlot({ person }: { person: StaffCardPerson }) {
+function IdCardQrSlot({
+  person,
+  qrImageUrl,
+}: {
+  person: StaffCardPerson;
+  qrImageUrl?: string | null;
+}) {
   const [html, setHtml] = useState<string | null>(null);
 
   useEffect(() => {
+    if (qrImageUrl) {
+      setHtml(null);
+      return;
+    }
     const generator = typeof window === 'undefined' ? undefined : window.generateQR;
     if (typeof generator !== 'function') {
       setHtml(null);
@@ -119,22 +134,33 @@ function IdCardQrSlot({ person }: { person: StaffCardPerson }) {
     } catch {
       setHtml(null);
     }
-  }, [person]);
+  }, [person, qrImageUrl]);
 
   const style = { left: '56.8%', top: '35.9%', width: '24.7%', height: '39.2%' };
+
+  if (qrImageUrl) {
+    return (
+      <div className="id-qr-slot" style={style}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={qrImageUrl} alt={`QR code ${person.idNumber ?? ''}`.trim()} />
+      </div>
+    );
+  }
 
   if (html) {
     return <div className="id-qr-slot" style={style} dangerouslySetInnerHTML={{ __html: html }} />;
   }
 
-  return (
-    <div className="id-qr-slot" style={style} aria-hidden="true">
-      QR
-    </div>
-  );
+  return <div className="id-qr-slot" style={style} aria-hidden="true" />;
 }
 
-export function IdCardBack({ person }: { person: StaffCardPerson }) {
+export function IdCardBack({
+  person,
+  qrImageUrl,
+}: {
+  person: StaffCardPerson;
+  qrImageUrl?: string | null;
+}) {
   return (
     <div
       className="id-card id-card--back"
@@ -142,29 +168,42 @@ export function IdCardBack({ person }: { person: StaffCardPerson }) {
     >
       {/* Aucun texte ajouté : « Academic Year » est dans l'image du verso
           et il n'y a pas de date d'expiration. */}
-      <IdCardQrSlot person={person} />
+      <IdCardQrSlot person={person} qrImageUrl={qrImageUrl} />
     </div>
   );
 }
 
 /** Une ligne d'impression : recto + verso côte à côte. */
-export function IdCardRow({ person }: { person: StaffCardPerson }) {
+export function IdCardRow({
+  person,
+  qrImageUrl,
+}: {
+  person: StaffCardPerson;
+  qrImageUrl?: string | null;
+}) {
   return (
     <div className="id-sheet-row">
       <IdCardFront person={person} />
-      <IdCardBack person={person} />
+      <IdCardBack person={person} qrImageUrl={qrImageUrl} />
     </div>
   );
 }
 
 /** Feuille A4 : 4 personnes maximum (une ligne = recto + verso). */
-export function IdCardSheet({ people }: { people: StaffCardPerson[] }) {
+export function IdCardSheet({
+  people,
+  qrByProfile,
+}: {
+  people: StaffCardPerson[];
+  qrByProfile?: Record<string, string>;
+}) {
   return (
     <div className="id-sheet">
       {people.map((person) => (
         <IdCardRow
           key={person.profileId || person.userId || person.idNumber || person.lastName}
           person={person}
+          qrImageUrl={qrByProfile?.[person.profileId] ?? null}
         />
       ))}
     </div>
