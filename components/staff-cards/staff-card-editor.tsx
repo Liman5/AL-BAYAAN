@@ -238,6 +238,9 @@ export default function StaffCardEditor({ person, mode, onCancel, onSaved }: Sta
             value={form.phone}
             onChange={(event) => update('phone', event.target.value)}
           />
+          <p className="mt-1 text-[11px] text-slate-500">
+            Deux numéros possibles : séparez-les par « / » — le second s’imprime sous le premier.
+          </p>
         </div>
 
         <div className="sm:col-span-2">

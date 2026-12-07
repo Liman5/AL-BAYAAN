@@ -114,6 +114,25 @@ export function formatCardDate(iso: string | null): string {
   return `${match[3]}/${match[2]}/${match[1]}`;
 }
 
+/**
+ * Découpe un champ téléphone pouvant contenir DEUX numéros.
+ *
+ * Le champ `users.phone` reste un seul champ libre : lorsque l'école y
+ * saisit deux numéros (séparés par « / », « | », « ; », « , », un saut de
+ * ligne ou « et »), la carte imprime le second **sous** le premier — sans
+ * jamais déborder sur le numéro d'ID.
+ */
+export function splitPhoneNumbers(value: string | null | undefined): string[] {
+  const raw = String(value ?? '').trim();
+  if (!raw) return [];
+
+  return raw
+    .split(/\s*(?:\/|\||;|,|\r?\n|\s+et\s+)\s*/i)
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .slice(0, 2);
+}
+
 export function genderCardLabel(gender: 'M' | 'F' | null): string {
   if (gender === 'M') return 'Male';
   if (gender === 'F') return 'Female';

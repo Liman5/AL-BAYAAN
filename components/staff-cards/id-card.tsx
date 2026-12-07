@@ -7,6 +7,7 @@ import {
   cardTemplateFor,
   formatCardDate,
   genderCardLabel,
+  splitPhoneNumbers,
   toLegacyCardPerson,
   type LegacyCardPerson,
   type StaffCardPerson,
@@ -40,7 +41,7 @@ const u = (value: number) => `calc(${value} * var(--u))`;
 const CARD_FIELDS: Array<{
   key: keyof Pick<
     StaffCardPerson,
-    'firstName' | 'lastName' | 'dateOfBirth' | 'gender' | 'profession' | 'address' | 'phone'
+    'firstName' | 'lastName' | 'dateOfBirth' | 'gender' | 'profession' | 'address'
   >;
   top: number;
   left: number;
@@ -52,8 +53,16 @@ const CARD_FIELDS: Array<{
   { key: 'gender', top: 84.2, left: 84 },
   { key: 'profession', top: 95.8, left: 84 },
   { key: 'address', top: 105.3, left: 84 },
-  { key: 'phone', top: 117.3, left: 84 },
 ];
+
+/**
+ * Téléphone : 1ʳᵉ ligne à 117,3 pt (comme le libellé « MOBILE »).
+ * 2ᵉ numéro à 122,6 pt : la zone libre entre « MOBILE » (y 118→121,8)
+ * et « ID N° » (y 129,4) fait 7,6 pt, la ligne tient sans se chevaucher.
+ */
+const PHONE_FIRST_TOP = 117.3;
+const PHONE_SECOND_TOP = 122.6;
+const PHONE_LEFT = 84;
 
 function fieldValue(person: StaffCardPerson, key: (typeof CARD_FIELDS)[number]['key']) {
   if (key === 'dateOfBirth') return formatCardDate(person.dateOfBirth);
@@ -62,6 +71,9 @@ function fieldValue(person: StaffCardPerson, key: (typeof CARD_FIELDS)[number]['
 }
 
 export function IdCardFront({ person }: { person: StaffCardPerson }) {
+  // Un seul numéro → une ligne ; deux numéros → le second SOUS le premier.
+  const phones = splitPhoneNumbers(person.phone);
+
   return (
     <div
       className="id-card id-card--front"
@@ -74,6 +86,19 @@ export function IdCardFront({ person }: { person: StaffCardPerson }) {
           style={{ left: u(field.left), top: u(field.top) }}
         >
           {fieldValue(person, field.key)}
+        </div>
+      ))}
+
+      {phones.map((phone, index) => (
+        <div
+          key={`phone-${index}`}
+          className="id-field"
+          style={{
+            left: u(PHONE_LEFT),
+            top: u(index === 0 ? PHONE_FIRST_TOP : PHONE_SECOND_TOP),
+          }}
+        >
+          {phone}
         </div>
       ))}
 
