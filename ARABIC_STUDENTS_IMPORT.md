@@ -88,10 +88,35 @@ La normalisation (clé uniquement) neutralise tatweel, diacritiques, variantes d
 
 ## 6. Points d'attention
 
+- **Matricule** : un trigger PostgreSQL (`trg_set_student_matricule`, migration 19) remplit
+  automatiquement `students.matricule` à l'insertion. Cet import n'en génère aucune : le script
+  remet la matricule à `NULL` juste après la création (`--keep-matricule` pour la conserver).
+  Les 288 élèves importés ont donc `matricule = NULL` — elle sera générée à l'étape
+  « matricules / cartes / QR ».
 - Les comptes créés utilisent un e‑mail technique (`ar-<hash>@albayan.local`) et
   `password_hash = 'imported-no-login'` : **aucun accès de connexion** n'est ouvert.
-  Un vrai compte pourra être activé à l'étape « matricules / cartes».
-- Les élèves importés n'ont **pas de matricule** : tant qu'elle n'est pas générée, les
-  modules qui l'exigent (badges QR, cartes) les ignoreront proprement.
+- Les élèves importés n'ont pas de QR ni de carte : les modules concernés les ignorent
+  proprement tant qu'ils ne sont pas générés.
 - Les fichiers `data/students-arabic/*.csv` contiennent des données personnelles : ne pas les
   exposer dans `public/`.
+
+---
+
+## 7. Résultat de l'import (12/07/2026)
+
+| Classe | Élèves | Section |
+|---|---|---|
+| Classe 1 | 66 | arabe |
+| Classe 2 | 84 | arabe |
+| Classe 3 | 52 | arabe |
+| Classe 4 | 36 | arabe |
+| Classe 5 | 30 | arabe |
+| Classe 6 | 11 | arabe |
+| 1ère et 2e année du collège | 9 | arabe |
+| **Total** | **288** | 7 classes rattachées + 288 élèves |
+
+- 288 créés, 0 erreur, 3 ignorés (« À confirmer »).
+- 7 nouvelles classes rattachées à la section **arabe** ; 288 élèves rattachés à la section.
+- 7 remarques conservées dans `students.notes`.
+- Relance en simulation : **0 créé / 288 mis à jour** → import rejouable, sans doublon.
+

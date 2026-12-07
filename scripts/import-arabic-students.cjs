@@ -47,6 +47,13 @@ const PASSWORD_HASH = 'imported-no-login';
 
 const args = process.argv.slice(2);
 const DRY_RUN = !args.includes('--apply') || args.includes('--dry-run');
+/**
+ * Un trigger PostgreSQL (`trg_set_student_matricule`, migration 19) remplit
+ * `students.matricule` à l'INSERT quand elle est vide. Cet import ne doit
+ * générer AUCUNE matricule : on la remet à NULL juste après la création.
+ * (`--keep-matricule` conserve la matricule auto-générée.)
+ */
+const CLEAR_MATRICULE = !args.includes('--keep-matricule');
 
 function loadEnv() {
   const envFile = path.join(ROOT, '.env.local');
@@ -387,6 +394,18 @@ async function upsertStudent(supabase, row, ctx) {
     // On nettoie le compte pour ne pas laisser d'orphelin.
     await supabase.from('users').delete().eq('id', userId);
     throw new Error(`Création de l'élève « ${row.completAr} » : ${studentInsertError.message}`);
+  }
+
+  // Le trigger `trg_set_student_matricule` a rempli `matricule` :
+  // cette étape ne doit générer aucune matricule.
+  if (CLEAR_MATRICULE) {
+    const { error: clearError } = await supabase
+      .from('students')
+      .update({ matricule: null })
+      .eq('id', studentId);
+    if (clearError) {
+      throw new Error(`Suppression de la matricule auto : ${clearError.message}`);
+    }
   }
 
   return { studentId, created: true, academicYearId, classId, sectionId };
