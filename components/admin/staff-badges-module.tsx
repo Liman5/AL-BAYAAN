@@ -5,6 +5,7 @@ import {
   Ban,
   Briefcase,
   Eye,
+  FileDown,
   GraduationCap,
   IdCard,
   Loader2,
@@ -23,6 +24,11 @@ import {
   qrPreviewDataUrl,
   type BadgePdfEntry,
 } from '@/components/admin/badge-pdf';
+import {
+  buildFlatCardsPdf,
+  downloadBlob,
+  flatPdfFilename,
+} from '@/lib/cardPdfExport';
 import type { StaffCardPerson } from '@/lib/staffCards';
 
 // ============================================================
@@ -334,6 +340,83 @@ export default function StaffBadgesModule() {
     [markPrinted, printCards, rowByUser],
   );
 
+  /**
+   * Export PDF APLATI (600 dpi) des cartes : une image par face, texte,
+   * photo, cadre et QR dessinés dans l'image. Les données ET les QR sont
+   * rechargés depuis la base juste avant le rendu.
+   */
+  const exportFlatPdf = useCallback(
+    async (people: StaffCardPerson[]) => {
+      if (people.length === 0) {
+        setNotice({ type: 'info', text: 'Aucune carte à exporter.' });
+        return;
+      }
+
+      setBusy(true);
+      setNotice(null);
+      try {
+        const params = new URLSearchParams({ staffType: typeFilter, status: statusFilter });
+        const [badgesResponse, cardsResponse] = await Promise.all([
+          fetch(`/api/admin/staff-badges?${params.toString()}`, { cache: 'no-store' }),
+          fetch('/api/admin/staff-cards', { cache: 'no-store' }),
+        ]);
+
+        const badgesPayload = await badgesResponse.json();
+        const cardsPayload = await cardsResponse.json();
+        if (!cardsPayload?.success) {
+          throw new Error(cardsPayload?.message || 'Cartes indisponibles.');
+        }
+
+        const freshPeople = (cardsPayload.data.people || []) as StaffCardPerson[];
+        const byUser = new Map(freshPeople.map((person) => [person.userId, person]));
+
+        const qrMap: Record<string, string> = {};
+        for (const row of (badgesPayload?.data?.staff || []) as StaffBadgeRow[]) {
+          const token = row.badge?.status === 'active' ? row.badge.token : null;
+          const person = byUser.get(row.userId);
+          if (!token || !person) continue;
+          try {
+            qrMap[person.profileId] = await qrCardDataUrl(token);
+          } catch {
+            // QR illisible : la carte est exportée sans QR.
+          }
+        }
+
+        const entries = people.map((person) => {
+          const fresh = byUser.get(person.userId) || person;
+          return { person: fresh, qrDataUrl: qrMap[fresh.profileId] ?? null };
+        });
+
+        const result = await buildFlatCardsPdf(entries, {
+          dpi: 600,
+          withBacks: true,
+          format: 'jpeg',
+          quality: 0.95,
+        });
+
+        if (!result.inspection.ok) {
+          throw new Error(`Le PDF n’a pas pu être aplati (${result.inspection.details}).`);
+        }
+
+        downloadBlob(result.blob, flatPdfFilename('cartes-personnel-qr'));
+        setNotice({
+          type: 'success',
+          text:
+            `PDF aplati : ${result.faces} image(s) sur ${result.inspection.pages} page(s) — ` +
+            `${result.inspection.details}.`,
+        });
+      } catch (error) {
+        setNotice({
+          type: 'error',
+          text: error instanceof Error ? error.message : 'Export PDF impossible.',
+        });
+      } finally {
+        setBusy(false);
+      }
+    },
+    [statusFilter, typeFilter],
+  );
+
   const selectedCards = useMemo(
     () =>
       Array.from(selected)
@@ -558,6 +641,17 @@ export default function StaffBadgesModule() {
         >
           <Printer className="h-4 w-4" />
           Imprimer tout le personnel ({printableCards.length})
+        </button>
+
+        <button
+          type="button"
+          onClick={() => void exportFlatPdf(selectedCards.length > 0 ? selectedCards : printableCards)}
+          disabled={busy || (selectedCards.length === 0 && printableCards.length === 0)}
+          className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 disabled:opacity-40"
+          title="PDF aplati 600 dpi (une image par face, QR inclus)"
+        >
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}
+          PDF aplati {selectedCards.length > 0 ? `(${selectedCards.length})` : `(${printableCards.length})`}
         </button>
 
         {legacyRows.length > 0 && (

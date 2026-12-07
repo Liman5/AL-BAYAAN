@@ -181,6 +181,79 @@ libellé « ID N° » 646→675 px, ID 645→671 px ; 17 px d'air entre le
 | GET     | `/api/staff-cards/photo/[file]`    | lecture des photos            |
 
 ## 7. QR code (à brancher plus tard)
+## 8. Export PDF « aplati » (imprimeur)
+
+Deux boutons dans **Administration → Cartes d'identité** :
+
+| Bouton | Contenu |
+|---|---|
+| **PDF aplati (cette carte)** | la personne sélectionnée (recto + verso) |
+| **PDF aplati (tout le personnel)** | toutes les cartes affichées (filtres appliqués) |
+
+Et un bouton **PDF aplati** dans **Badge personnel** (identique, QR du badge inclus).
+
+### Ce que contient le fichier
+
+- **une seule image par face** (recto / verso), rendue en `canvas` à **600 dpi**
+  (2024 × 1275 px pour 85,6 × 54 mm) ;
+- **le texte est dessiné dans l'image** (mêmes polices Poppins / Alfa Slab One /
+  League Spartan, mêmes positions que l'aperçu), ainsi que la photo, le cadre vert
+  `photo_frame.png` et, au verso, le QR et la ligne de contact ;
+- **aucun texte éditable, aucune annotation, aucun champ de formulaire, aucun calque** ;
+- mise en page **A4**, **4 personnes par page**, une ligne = recto + verso
+  (marges 10 mm / 11 mm, écart 5 mm).
+
+### Données toujours à jour
+
+Avant chaque rendu, la liste est **rechargée depuis `/api/admin/staff-cards`**
+(`cache: 'no-store'`) : une modification de nom, d'adresse, de profession, de
+téléphone, de numéro d'ID ou de photo apparaît immédiatement dans le PDF.
+
+### Contrôle automatique
+
+`lib/cardPdfExport.ts` analyse le PDF produit juste après sa génération :
+
+- nombre d'images **réellement dessinées** (`Do`) = nombre de faces ;
+- aucun opérateur de texte (`BT`, `Tj`, `TJ`) dans les flux de contenu ;
+- aucun `AcroForm`, `Widget` ni `Annots` ;
+- si le contrôle échoue, le PDF est **régénéré en PNG** puis recontrôlé ;
+  s'il échoue encore, **aucun fichier n'est enregistré** et un message explique
+  le contrôle en échec.
+
+### Vérifications effectuées (12/07/2026)
+
+| Test | Résultat |
+|---|---|
+| 3 personnes (directeur + 2 enseignants), recto + verso | 6 images, 1 page A4, **1,8 Mo** |
+| Contrôle interne | `images dessinées=6/6, texte=aucun, formulaires=aucun, annotations=aucune` |
+| Contrôle **indépendant (pdf.js)** | `595,28 × 841,89 pt`, `images = 6`, **`textes = 0`**, `annotations = 0` |
+| Modification d'une fiche (« Headmaster » → « HEADMASTER — TEST PDF 600 dpi ») puis réexport | la modification **apparaît dans l'image du PDF** |
+| Version avec QR (badge) | 6 images distinctes, QR visible au verso, **2,8 Mo** |
+
+PDF de test remis : `%USERPROFILE%\Downloads\AL-BAYAAN-cartes-test-aplati.pdf`,
+`…-MODIFIE-aplati.pdf`, `…-QR-aplati.pdf`.
+
+---
+
+## 9. Ligne de contact du verso
+
+Le verso imprimé (`public/staff-cards/templates/verso.png`) affiche désormais
+**`+228 71 78 36 23 / +233 594225745`** puis l'e-mail de l'école, sur la même
+ligne, sans chevauchement (l'e-mail commence à x ≈ 607 px, la ligne s'arrête à
+x ≈ 592 px).
+
+Pour changer un numéro plus tard (outils conservés) :
+
+```powershell
+node scripts/verso-contact-inpaint.cjs        # efface l'ancienne ligne (fond reconstruit)
+powershell -File scripts/verso-contact-draw.ps1   # écrit la nouvelle ligne
+```
+
+Le script d'écriture utilise **Impact 32 px** (même style condensé que
+l'original) ; la ligne est éditable en tête de `scripts/verso-contact-draw.ps1`
+(`$text`). Sauvegardes : `data/staff-cards/verso-ancien-numero.png` (original) et
+`data/staff-cards/verso-fond-vierge.png` (fond sans la ligne).
+
 
 Les QR du PDF d'origine sont faux et n'ont pas été repris. Seul l'emplacement est conservé
 sur le verso : `left 138` / `top 55` / `60 × 60` pt, soit `56,8 %` / `35,9 %` / `24,7 %` /

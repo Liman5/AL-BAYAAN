@@ -1,11 +1,17 @@
 ﻿'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CreditCard, Loader2, Pencil, Printer, Search, Users, X } from 'lucide-react';
+import { CreditCard, FileDown, Loader2, Pencil, Printer, Search, Users, X } from 'lucide-react';
 import { IdCardBack, IdCardFront } from '@/components/staff-cards/id-card';
 import { useIdCardPrint } from '@/components/staff-cards/id-card-print';
 import StaffCardEditor from '@/components/staff-cards/staff-card-editor';
 import { matchesStaffCardSearch, type StaffCardPerson } from '@/lib/staffCards';
+import {
+  buildFlatCardsPdf,
+  downloadBlob,
+  flatPdfFilename,
+  type PdfInspection,
+} from '@/lib/cardPdfExport';
 
 // ============================================================
 // AL-BAYAAN â€” Module Â« Cartes d'identitÃ© Â»
@@ -39,6 +45,9 @@ export default function StaffIdCardsModule() {
     withoutId: 0,
     headmasters: 0,
   });
+  const [exporting, setExporting] = useState(false);
+  const [exportProgress, setExportProgress] = useState<{ done: number; total: number } | null>(null);
+
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<Notice>(null);
   const [search, setSearch] = useState('');
@@ -120,6 +129,77 @@ export default function StaffIdCardsModule() {
     }
     printCards(visiblePeople);
   };
+  /**
+   * Export PDF APLATI : une image 600 dpi par face (recto/verso), sans
+   * texte ni calque. Les données sont TOUJOURS rechargées depuis la base
+   * juste avant le rendu, pour que la moindre modification apparaisse.
+   */
+  const handleExportPdf = async (scope: 'one' | 'all') => {
+    const targets = scope === 'one' ? (selectedPerson ? [selectedPerson] : []) : visiblePeople;
+    if (targets.length === 0) {
+      setNotice({
+        type: 'info',
+        text: scope === 'one' ? 'Choisissez d’abord une personne.' : 'Aucune carte à exporter.',
+      });
+      return;
+    }
+
+    setExporting(true);
+    setExportProgress(null);
+    setNotice(null);
+
+    try {
+      // 1. Données actuelles (aucun cache).
+      const response = await fetch('/api/admin/staff-cards', { cache: 'no-store' });
+      const payload = await response.json();
+      if (!response.ok || !payload?.success) {
+        throw new Error(payload?.message || 'Rechargement des données impossible.');
+      }
+
+      const fresh = (payload.data.people || []) as StaffCardPerson[];
+      const byId = new Map(fresh.map((person) => [person.profileId, person]));
+      const entries = targets
+        .map((person) => byId.get(person.profileId))
+        .filter(Boolean)
+        .map((person) => ({ person: person as StaffCardPerson }));
+
+      if (entries.length === 0) throw new Error('Aucune carte correspondante en base.');
+
+      // 2. Rendu aplati + contrôle automatique du PDF.
+      const result = await buildFlatCardsPdf(entries, {
+        dpi: 600,
+        withBacks: true,
+        format: 'jpeg',
+        quality: 0.95,
+        onProgress: (done, total) => setExportProgress({ done, total }),
+      });
+
+      if (!result.inspection.ok) {
+        throw new Error(
+          `Le PDF n’a pas pu être aplati (${result.inspection.details}). ` +
+            'Aucun fichier n’a été enregistré.',
+        );
+      }
+
+      downloadBlob(result.blob, flatPdfFilename(scope === 'one' ? 'carte' : 'cartes-personnel'));
+      setNotice({
+        type: 'success',
+        text:
+          `PDF aplati généré : ${result.faces} image(s) sur ${result.inspection.pages} page(s) — ` +
+          `${result.inspection.details}${result.regenerated ? ' (régénéré en PNG)' : ''}.`,
+      });
+    } catch (error) {
+      setNotice({
+        type: 'error',
+        text: error instanceof Error ? error.message : 'Export PDF impossible.',
+      });
+    } finally {
+      setExporting(false);
+      setExportProgress(null);
+    }
+  };
+
+
 
   return (
     <div className="space-y-5">
@@ -189,6 +269,31 @@ export default function StaffIdCardsModule() {
             <Printer size={16} />
             Imprimer tout le personnel
           </button>
+          <button
+            type="button"
+            onClick={() => void handleExportPdf('one')}
+            disabled={exporting}
+            className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-slate-800 disabled:opacity-60"
+            title="PDF aplati 600 dpi : une image par face, sans texte éditable"
+          >
+            {exporting ? <Loader2 size={16} className="animate-spin" /> : <FileDown size={16} />}
+            PDF aplati (cette carte)
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleExportPdf('all')}
+            disabled={exporting}
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-900 px-4 py-2 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-100 disabled:opacity-60"
+            title="PDF aplati 600 dpi de tout le personnel affiché"
+          >
+            {exporting ? <Loader2 size={16} className="animate-spin" /> : <FileDown size={16} />}
+            PDF aplati (tout le personnel)
+          </button>
+          {exportProgress && (
+            <span className="text-xs font-medium text-slate-500">
+              {exportProgress.done}/{exportProgress.total} faces…
+            </span>
+          )}
         </div>
       </div>
 
