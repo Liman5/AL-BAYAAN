@@ -54,6 +54,12 @@ const DRY_RUN = !args.includes('--apply') || args.includes('--dry-run');
  * (`--keep-matricule` conserve la matricule auto-générée.)
  */
 const CLEAR_MATRICULE = !args.includes('--keep-matricule');
+/**
+ * `--only-missing` : n'ajoute QUE les élèves absents de la base et ne
+ * touche jamais aux fiches existantes. À utiliser après avoir corrigé des
+ * noms/phonétiques dans l'interface, pour qu'un ré-import ne les écrase pas.
+ */
+const ONLY_MISSING = args.includes('--only-missing');
 
 function loadEnv() {
   const envFile = path.join(ROOT, '.env.local');
@@ -537,10 +543,11 @@ async function main() {
   let created = 0;
   let updated = 0;
   let moved = 0;
+  let skipped = 0;
 
   for (const row of rowsToImport) {
     const target = classMap.get(row.classe);
-    const bucket = perClass.get(row.classe) || { created: 0, updated: 0 };
+    const bucket = perClass.get(row.classe) || { created: 0, updated: 0, kept: 0 };
     perClass.set(row.classe, bucket);
 
     try {
@@ -552,6 +559,12 @@ async function main() {
           .eq('import_key', row.importKey)
           .maybeSingle();
 
+        if (existing && ONLY_MISSING) {
+          bucket.kept += 1;
+          skipped += 1;
+          continue;
+        }
+
         if (existing) {
           bucket.updated += 1;
           updated += 1;
@@ -560,6 +573,20 @@ async function main() {
           created += 1;
         }
         continue;
+      }
+
+      if (ONLY_MISSING) {
+        const { data: alreadyThere } = await supabase
+          .from('students')
+          .select('id')
+          .eq('import_key', row.importKey)
+          .maybeSingle();
+
+        if (alreadyThere) {
+          bucket.kept += 1;
+          skipped += 1;
+          continue;
+        }
       }
 
       const result = await upsertStudent(supabase, row, {
@@ -594,21 +621,22 @@ async function main() {
   console.log('');
   console.log('=== Effectifs par classe ===');
   for (const label of labels) {
-    const bucket = perClass.get(label) || { created: 0, updated: 0 };
-    const total = bucket.created + bucket.updated;
+    const bucket = perClass.get(label) || { created: 0, updated: 0, kept: 0 };
+    const total = bucket.created + bucket.updated + bucket.kept;
     console.log(
       `${String(total).padStart(3)} élève(s) | ${classDisplayName(label).padEnd(48)} | ` +
-        `${bucket.created} créé(s), ${bucket.updated} mis à jour`,
+        `${bucket.created} créé(s), ${bucket.updated} mis à jour, ${bucket.kept} conservé(s)`,
     );
   }
 
-  const totalImported = created + updated;
+  const totalImported = created + updated + skipped;
   console.log('');
   console.log('=== Bilan ===');
-  console.log(`Élèves importés (total) : ${totalImported}`);
-  console.log(`   dont créés           : ${created}`);
-  console.log(`   dont mis à jour      : ${updated}`);
-  console.log(`   changements de classe: ${moved}`);
+  console.log(`Élèves traités (total) : ${totalImported}`);
+  console.log(`   dont créés            : ${created}`);
+  console.log(`   dont mis à jour       : ${updated}`);
+  console.log(`   dont conservés        : ${skipped}${ONLY_MISSING ? ' (--only-missing)' : ''}`);
+  console.log(`   changements de classe : ${moved}`);
   console.log(`Ignorés « À confirmer » : ${pending.length}`);
   console.log(`Erreurs                 : ${errors.length}`);
 

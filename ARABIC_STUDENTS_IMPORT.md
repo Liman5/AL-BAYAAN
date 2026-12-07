@@ -37,10 +37,27 @@ npm run db:import-arabic-students
 
 # Écriture réelle
 npm run db:import-arabic-students -- --apply
+
+# Écriture réelle SANS toucher aux fiches existantes (recommandé après
+# avoir corrigé des noms dans l'interface) : n'ajoute que les absents.
+npm run db:import-arabic-students -- --apply --only-missing
 ```
 
 Le script est **rejouable** : un second passage met à jour les élèves existants au lieu de
 les dupliquer (clé `students.import_key`).
+
+### ⚠️ Qu'est-ce qui est écrasé par un ré-import ?
+
+| Mode | Fiches existantes | Effet |
+|---|---|---|
+| `--dry-run` (défaut) | lues seulement | rien n'est écrit |
+| `--apply` | **écrasées** avec les valeurs du CSV (noms AR/phonétiques, notes, n° de liste) | ⚠️ perdez vos corrections |
+| `--apply --only-missing` | **intactes** | seuls les élèves absents sont ajoutés |
+
+👉 **Après avoir corrigé un nom, une phonétique ou une note dans l'interface, utilisez
+`--only-missing`** (ou ne relancez pas l'import). Les corrections faites dans
+« Administration → Élèves » sont conservées telles quelles.
+
 
 ---
 
