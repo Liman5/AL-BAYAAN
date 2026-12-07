@@ -131,7 +131,7 @@ export async function POST(request: Request) {
     if (role === 'teacher') {
       const gender = data.gender === 'M' || data.gender === 'F' ? data.gender : null;
 
-      // Carte d'identité : numéro attribué automatiquement (ALBYN/TCHR/25/13).
+      // Carte d'identité : numéro attribué automatiquement (ALBYN-TCHR-013).
       let idNumber: string | null = null;
       try {
         idNumber = await nextStaffIdNumber(supabaseAdmin);

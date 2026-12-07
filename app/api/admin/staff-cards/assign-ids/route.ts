@@ -8,7 +8,7 @@ import { staffCardMigrationError } from '@/lib/staffCards';
 // API — Attribution automatique des numéros d'ID manquants
 //
 // POST → parcourt les profils du personnel sans numéro d'ID et leur
-//        attribue le prochain numéro libre (ALBYN/TCHR/25/13, …).
+//        attribue le prochain numéro libre (ALBYN-TCHR-013, …).
 //
 // Idempotent : les profils déjà numérotés ne changent pas. Appelé
 // automatiquement par le module « Cartes d'identité » pour que

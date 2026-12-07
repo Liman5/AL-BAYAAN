@@ -5,7 +5,6 @@ import { getAdminClient } from '@/lib/terminalAuth';
 import { applyStaffCardUpdates } from '@/lib/staffCardUpdates';
 import { normaliseGender, normaliseRole } from '@/lib/staffCards';
 import { ensureStaffIdNumber, nextStaffIdNumber, staffIdNumberTaken } from '@/lib/staffIdNumbers';
-import { resolveStaffCardSettings } from '@/lib/staffCardSettings';
 import {
   STAFF_CARD_COLUMNS,
   mapStaffCardRow,
@@ -75,14 +74,11 @@ export async function GET() {
     const { data: school } = await schoolQuery.maybeSingle();
     if (school?.name) schoolName = school.name;
 
-    const settings = await resolveStaffCardSettings(supabase);
-
     return NextResponse.json({
       success: true,
       data: {
         people,
         schoolName,
-        settings,
         stats: {
           total: people.length,
           withCard: people.filter((person) => Boolean(person.idNumber)).length,

@@ -354,11 +354,9 @@ export default function StaffCardEditor({ person, mode, onCancel, onSaved }: Sta
         </div>
 
         <p className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] leading-relaxed text-emerald-800">
-          La photo est automatiquement placée dans la fenêtre du cadre vert du modèle
-          (gauche {CARD_PHOTO_WINDOW.left} %, haut {CARD_PHOTO_WINDOW.top} %,{' '}
-          {CARD_PHOTO_WINDOW.width} × {CARD_PHOTO_WINDOW.height} % de la carte) : elle remplit le
-          cadre sans déformation et est rognée si nécessaire. Le cadre reste visible sur les
-          quatre côtés.
+          La photo est automatiquement placée sous le cadre vert de la carte (fenêtre{' '}
+          {CARD_PHOTO_WINDOW.width} × {CARD_PHOTO_WINDOW.height} % de la carte) : elle est rognée
+          sans déformation, et c’est le cadre qui masque ses bords et dessine les coins arrondis.
         </p>
       </div>
 

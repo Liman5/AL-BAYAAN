@@ -9,40 +9,42 @@ Migrations à exécuter une seule fois (scripts rejouables) :
 
 ```bash
 npm run db:sql prisma/sql/32-staff-id-cards.sql        # colonnes de la carte
-npm run db:sql prisma/sql/34-staff-card-settings.sql   # réglages du verso (année, expiration)
+npm run db:sql prisma/sql/35-staff-card-cleanup.sql    # nouveau format d'ID (et nettoyage)
 ```
 
 La migration 32 ajoute à `teacher_profiles` :
 
 | Colonne         | Type          | Rôle                                                          |
 | --------------- | ------------- | ------------------------------------------------------------- |
-| `id_number`     | TEXT          | numéro d'ID imprimé (`ALBYN/TCHR/25/02`) — **clé unique**      |
+| `id_number`     | TEXT          | numéro d'ID imprimé (`ALBYN-TCHR-001`) — **clé unique**        |
 | `date_of_birth` | DATE          | date de naissance imprimée (JJ/MM/AAAA)                       |
 | `profession`    | TEXT          | profession imprimée                                           |
 | `address`       | TEXT          | adresse imprimée                                              |
 | `staff_role`    | TEXT          | `teacher` (fond `recto_teacher.png`) ou `headmaster`           |
 | `photo_url`     | TEXT          | photo servie par `/api/staff-cards/photo/<fichier>`           |
 
+La migration 35 supprime la table `staff_card_settings` (les mentions du verso sont dans
+l'image) et convertit les anciens numéros `ALBYN/TCHR/25/02` → `ALBYN-TCHR-002`.
+
 Le sexe utilise la colonne existante `teacher_profiles.gender` (`M` / `F`) et le téléphone
 la colonne `users.phone`.
 
-### Cadre photo (fenêtre fixe, aucune donnée en base)
+### Cadre photo (photo sous un cadre PNG)
 
 La photo n'est **plus** positionnée à partir de `photo_box` (valeurs du PDF d'origine,
-fausses pour le modèle : la photo débordait à droite et en bas). Elle est placée dans une
-fenêtre **fixe, identique pour toutes les cartes**, exprimée en pourcentages de la carte
-(`.card-photo` dans `app/globals.css`) :
+fausses pour le modèle). Sur le **recto**, trois couches sont empilées :
 
-```css
-left: 63.2%; top: 32.8%; width: 30.3%; height: 53.5%;
-overflow: hidden; border-radius: 4% / 3.5%;
-```
+1. le fond (`recto_teacher.png` / `recto_headmaster.png`) ;
+2. la photo dans une fenêtre **sans arrondi** (`.card-photo` dans `app/globals.css`) :
+   `left: 63.8% ; top: 33.8% ; width: 29.2% ; height: 51.8% ; overflow: hidden`,
+   avec `object-fit: cover` + `object-position: center top` (jamais d'étirement) ;
+3. **par-dessus**, `photo_frame.png` (bordure verte, coins arrondis, intérieur transparent)
+   sur toute la carte, en `pointer-events: none` (`.card-photo-frame`).
 
-Cadre vert mesuré sur `recto_teacher.png` et `recto_headmaster.png` (1215 × 765 px) :
-x de **63,13 % à 93,58 %**, y de **32,68 % à 86,41 %**. La fenêtre reste strictement à
-l'intérieur : ≈ 1 px de vert visible sur les quatre côtés (~0,07 mm), plus les coins
-arrondis qui laissent apparaître le fond. La photo est toujours `object-fit: cover`
-(jamais étirée) et `object-position: center top`.
+C'est donc le cadre qui masque les bords de la photo et crée les coins arrondis : aucun
+`border-radius` ni bordure n'est appliqué à la photo. Mesures du cadre fourni
+(1215 × 765) : bordure de **18 px** uniforme, x 63,05 % → 93,66 %, y 32,68 % → 86,67 % ;
+la fenêtre photo passe ~9 px sous le cadre → **aucun vide blanc possible**.
 
 Un recadrage manuel (zoom / déplacement) pourra être ajouté sans toucher aux données via
 les variables CSS `--photo-zoom`, `--photo-x`, `--photo-y`, `--photo-origin`.
@@ -88,19 +90,17 @@ de mot de passe / inscription), sans créer de doublon : le profil est déjà ra
 | ----------------------------------------- | ---------------------------------------- |
 | `public/staff-cards/templates/recto_teacher.png`   | fond recto enseignant            |
 | `public/staff-cards/templates/recto_headmaster.png`| fond recto direction             |
-| `public/staff-cards/templates/verso.png`           | fond verso (identique à tous)    |
-| `public/fonts/*.woff2`                    | Alfa Slab One, Poppins (400/500/700), League Spartan (hébergées localement) |
+| `public/staff-cards/templates/photo_frame.png`     | cadre vert (coins arrondis, intérieur transparent) posé sur la photo |
+| `public/staff-cards/templates/verso.png`           | fond verso (identique à tous, « Academic Year » inclus) |
+| `public/fonts/*.woff2`                    | Alfa Slab One, Poppins (400/500), League Spartan (hébergées localement) |
 | `data/staff-photos/`                      | photos du personnel (stockage)           |
-| `data/staff-cards/verso-avec-textes.png`  | ancien verso **avec** les deux textes (sauvegarde) |
+| `data/staff-cards/verso-avec-textes.png`  | ancien verso (sauvegarde, avec la date d'expiration) |
 
 ## 3 bis. Numéro d'ID automatique
 
-Format : **`ALBYN/TCHR/<AA>/<NN>`**
+Format : **`ALBYN-TCHR-001`**, `ALBYN-TCHR-002`, … (3 chiffres, tirets).
 
-- `<AA>` = année de la série (2 chiffres, « 25 »). Elle est déduite de la série déjà utilisée
-  (le plus grand suffixe existant) et peut être changée dans les réglages du module
-  (« Série des numéros d'ID »).
-- `<NN>` = **premier numéro libre** sur 2 chiffres (`01`…`12` existent → le prochain est `13`).
+- `NNN` = **premier numéro libre** (`001`…`012` existent → le prochain est `013`).
 - Attribué automatiquement :
   - à l'inscription d'un enseignant (`/api/auth/register`) ;
   - à la création d'un membre du personnel par l'administration
@@ -110,27 +110,26 @@ Format : **`ALBYN/TCHR/<AA>/<NN>`**
 - **Jamais de doublon** : index unique `uq_teacher_profiles_id_number` + nouvelle tentative
   avec le numéro suivant en cas de collision.
 - Le numéro reste **modifiable à la main** dans le formulaire d'édition (administration).
+- Correspondance 12 personnes d'origine (cf. `teachers.json`) :
 
-## 3 ter. Textes du verso (année scolaire + expiration)
+| Ancien            | Nouveau           | Personne                |
+| ----------------- | ----------------- | ----------------------- |
+| `ALBYN/TCHR/25/01`| `ALBYN-TCHR-001`  | SEIDOU LIMAN (directeur)|
+| `ALBYN/TCHR/25/02`| `ALBYN-TCHR-002`  | ABDOULFATAOU MOUMOUNI SEYBOU |
+| …                 | …                 | …                       |
+| `ALBYN/TCHR/25/12`| `ALBYN-TCHR-012`  | KOMLAN DEGBE            |
 
-Les mentions « Academic Year: … » et « Expires on: … » ont été **retirées de l'image**
-(`verso.png` nettoyé) et sont désormais rendues par la carte à partir des réglages :
+## 3 ter. Verso
 
-1. exécuter `npm run db:sql prisma/sql/34-staff-card-settings.sql` ;
-2. dans **Administration → Cartes d'identité → Réglages du verso**, saisir
-   l'année scolaire (ex. `2026–2027`), la date d'expiration (ex. `2027-09-30`) et la série
-   d'ID (ex. `25`).
-
-Sans réglage enregistré, les valeurs sont **déduites automatiquement** de l'année scolaire
-active (libellé `2026–2027`, expiration au 30 septembre de la 2ᵉ année).
+Le verso est une image fournie par l'école : elle contient déjà
+« Academic Year: 2026–2027 ». **Aucune date d'expiration** n'est affichée (les cartes peuvent
+être renouvelées sans date). Rien n'est donc rendu par le code sur le verso, hormis le QR code.
 
 ## 4. Interface
 
-
 - **Administration** : menu « Cartes d'identité » (`/admin?page=id-cards`).
   Voit toutes les cartes, peut tout modifier (nom, date de naissance, sexe, profession,
-  adresse, téléphone, numéro d'ID, rôle, photo). Un panneau « Réglages du verso » permet de
-  changer l'année scolaire, la date d'expiration et la série d'ID sans refaire l'image.
+  adresse, téléphone, numéro d'ID, rôle, photo).
 - **Ajout d'un membre** : « Enseignants → Ajouter Enseignant » crée réellement le profil
   (API `POST /api/admin/staff-cards`) ; sa carte apparaît immédiatement avec un numéro d'ID
   généré. Les inscriptions d'enseignants (`/auth/register/teacher`) font de même.
@@ -154,13 +153,11 @@ active (libellé `2026–2027`, expiration au 30 septembre de la 2ᵉ année).
 
 | Méthode | Route                              | Accès                         |
 | ------- | ---------------------------------- | ----------------------------- |
-| GET     | `/api/admin/staff-cards`           | administration (liste + réglages) |
+| GET     | `/api/admin/staff-cards`           | administration (liste)        |
 | POST    | `/api/admin/staff-cards`           | administration (création + ID auto) |
 | PATCH   | `/api/admin/staff-cards`           | administration (tous champs)  |
 | POST    | `/api/admin/staff-cards/assign-ids`| administration (numéros manquants) |
-| GET     | `/api/admin/staff-cards/settings`  | administration (réglages verso) |
-| PATCH   | `/api/admin/staff-cards/settings`  | administration (enregistrement) |
-| GET     | `/api/teacher/id-card`             | enseignant (sa carte + réglages) |
+| GET     | `/api/teacher/id-card`             | enseignant (sa carte)         |
 | PATCH   | `/api/teacher/id-card`             | enseignant (ses informations) |
 | POST    | `/api/staff-cards/photo/upload`    | administration ou enseignant  |
 | GET     | `/api/staff-cards/photo/[file]`    | lecture des photos            |
@@ -168,7 +165,8 @@ active (libellé `2026–2027`, expiration au 30 septembre de la 2ᵉ année).
 ## 7. QR code (à brancher plus tard)
 
 Les QR du PDF d'origine sont faux et n'ont pas été repris. Seul l'emplacement est conservé
-sur le verso : `x = 130,7` / `y = 53,4` / `44,2 × 44,1` pt. Pour brancher le vrai générateur :
+sur le verso : `left 138` / `top 55` / `60 × 60` pt, soit `56,8 %` / `35,9 %` / `24,7 %` /
+`39,2 %` de la carte, sur fond blanc. Pour brancher le vrai générateur :
 
 ```js
 // une fois dans le navigateur (avant l'affichage des cartes)

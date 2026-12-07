@@ -201,6 +201,14 @@ function analyseSource(people) {
   return anomalies;
 }
 
+/** Ancien format → nouveau : `ALBYN/TCHR/25/02` → `ALBYN-TCHR-002`. */
+function toNewStaffId(value) {
+  const raw = String(value || '').trim();
+  const match = raw.match(/^ALBYN\/TCHR\/(?:\d{2}\/)?(\d+)$/);
+  if (match) return `ALBYN-TCHR-${String(Number(match[1])).padStart(3, '0')}`;
+  return raw;
+}
+
 /** Valeurs cibles pour un profil (photo_box ignoré : fenêtre fixe). */
 function buildTarget(person, photoUrl) {
   return {
@@ -224,12 +232,14 @@ async function importPeople(supabase, people, schoolId) {
   const report = [];
 
   for (const person of people) {
-    const idNumber = String(person.id_number || '').trim();
-    if (!idNumber) {
+    const legacyId = String(person.id_number || '').trim();
+    if (!legacyId) {
       report.push({ idNumber: '(sans numéro)', action: 'ignoré', detail: 'numéro d’ID absent' });
       continue;
     }
 
+    // Nouveau format ALBYN-TCHR-001 (l'ancien reste accepté pour la recherche).
+    const idNumber = toNewStaffId(legacyId);
     const slug = slugify(idNumber);
     const basename = path.basename(String(person.photo || ''));
     const photoUrl = basename ? `/api/staff-cards/photo/${basename}` : null;
@@ -243,7 +253,7 @@ async function importPeople(supabase, people, schoolId) {
     const { data: byIdNumber } = await supabase
       .from('teacher_profiles')
       .select(selectProfile)
-      .eq('id_number', idNumber)
+      .in('id_number', [idNumber, legacyId])
       .maybeSingle();
     let existing = byIdNumber || null;
 
@@ -251,7 +261,7 @@ async function importPeople(supabase, people, schoolId) {
       const { data: byMatricule } = await supabase
         .from('teacher_profiles')
         .select(selectProfile)
-        .eq('matricule', idNumber)
+        .in('matricule', [idNumber, legacyId])
         .maybeSingle();
       existing = byMatricule || null;
     }

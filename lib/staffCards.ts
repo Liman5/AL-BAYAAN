@@ -13,20 +13,17 @@
 export type StaffCardRole = 'teacher' | 'headmaster';
 
 /**
- * Fenêtre photo : identique pour toutes les cartes, en pourcentages de la
- * carte (voir `.card-photo` dans app/globals.css). Elle épouse le cadre vert
- * du fond fourni ; la photo est rognée (object-fit: cover), jamais étirée.
- *
- * Cadre vert mesuré sur les fonds : x 63,13 % → 93,58 % · y 32,68 % → 86,41 %.
- * La fenêtre garde ~1 px de vert visible sur les quatre côtés.
+ * Fenêtre photo (voir `.card-photo` dans app/globals.css) : la photo est
+ * placée SOUS le cadre `photo_frame.png` qui masque ses bords et dessine
+ * les coins arrondis. Aucun arrondi n'est appliqué à la photo elle-même.
  * Équivalent en points du design d'origine (242,88 × 153 pt) :
- * left 153,5 / top 50,2 / width 73,6 / height 81,9.
+ * left 155,0 / top 51,7 / width 70,9 / height 79,3.
  */
 export const CARD_PHOTO_WINDOW = {
-  left: 63.2,
-  top: 32.8,
-  width: 30.3,
-  height: 53.5,
+  left: 63.8,
+  top: 33.8,
+  width: 29.2,
+  height: 51.8,
 } as const;
 
 export interface StaffCardPerson {
@@ -151,6 +148,9 @@ export function cardTemplateFor(role: StaffCardRole): string {
 }
 
 export const CARD_BACK_TEMPLATE = '/staff-cards/templates/verso.png';
+
+/** Cadre vert transparent (coins arrondis) posé par-dessus la photo. */
+export const CARD_PHOTO_FRAME_TEMPLATE = '/staff-cards/templates/photo_frame.png';
 
 /** Message affiché si la migration 32 n'a pas encore été exécutée. */
 export const STAFF_CARD_MIGRATION_HINT =

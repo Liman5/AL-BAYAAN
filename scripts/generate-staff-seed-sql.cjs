@@ -56,11 +56,20 @@ function quote(value) {
   return `'${String(value).replace(/'/g, "''")}'`;
 }
 
+/** Ancien format → nouveau : `ALBYN/TCHR/25/02` → `ALBYN-TCHR-002`. */
+function toNewStaffId(value) {
+  const raw = String(value || '').trim();
+  const match = raw.match(/^ALBYN\/TCHR\/(?:\d{2}\/)?(\d+)$/);
+  if (match) return `ALBYN-TCHR-${String(Number(match[1])).padStart(3, '0')}`;
+  return raw;
+}
+
 function main() {
   const people = JSON.parse(fs.readFileSync(SOURCE_JSON, 'utf8'));
 
   const blocks = people.map((person) => {
-    const idNumber = String(person.id_number || '').trim();
+    const legacyId = String(person.id_number || '').trim();
+    const idNumber = toNewStaffId(legacyId);
     const slug = slugify(idNumber);
     const userId = `user-${slug}`;
     const profileId = `tp-${slug}`;

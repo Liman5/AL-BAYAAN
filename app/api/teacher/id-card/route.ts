@@ -3,7 +3,6 @@ import { NextResponse } from 'next/server';
 import { getAdminClient, hasSupabaseAdminConfig } from '@/lib/terminalAuth';
 import { applyStaffCardUpdates } from '@/lib/staffCardUpdates';
 import { ensureStaffIdNumber } from '@/lib/staffIdNumbers';
-import { resolveStaffCardSettings } from '@/lib/staffCardSettings';
 import {
   STAFF_CARD_COLUMNS,
   mapStaffCardRow,
@@ -90,9 +89,7 @@ export async function GET() {
   const result = await resolveOwnProfile();
   if ('error' in result) return result.error;
 
-  const settings = await resolveStaffCardSettings(result.supabase);
-
-  return NextResponse.json({ success: true, data: { person: result.person, settings } });
+  return NextResponse.json({ success: true, data: { person: result.person } });
 }
 
 export async function PATCH(request: Request) {

@@ -5,10 +5,10 @@ import { createPortal } from 'react-dom';
 import { chunkStaffForPrint, IdCardSheet } from '@/components/staff-cards/id-card';
 import {
   CARD_BACK_TEMPLATE,
+  CARD_PHOTO_FRAME_TEMPLATE,
   cardTemplateFor,
   type StaffCardPerson,
 } from '@/lib/staffCards';
-import type { StaffCardSettings } from '@/lib/staffCardSettings';
 
 // ============================================================
 // AL-BAYAAN — Impression des cartes d'identité
@@ -34,13 +34,7 @@ function preloadImages(urls: string[]): Promise<void> {
   ).then(() => undefined);
 }
 
-export function IdCardPrintPortal({
-  people,
-  settings,
-}: {
-  people: StaffCardPerson[];
-  settings?: StaffCardSettings;
-}) {
+export function IdCardPrintPortal({ people }: { people: StaffCardPerson[] }) {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -56,7 +50,7 @@ export function IdCardPrintPortal({
   return createPortal(
     <div className="id-cards-print-portal">
       {chunkStaffForPrint(people).map((page, index) => (
-        <IdCardSheet key={index} people={page} settings={settings} />
+        <IdCardSheet key={index} people={page} />
       ))}
     </div>,
     document.body,
@@ -68,7 +62,7 @@ export function IdCardPrintPortal({
  * `printCards(toutesLesPersonnes)` pour tout le personnel
  * (4 personnes par page A4, recto + verso sur chaque ligne).
  */
-export function useIdCardPrint(settings?: StaffCardSettings) {
+export function useIdCardPrint() {
   const [printList, setPrintList] = useState<StaffCardPerson[] | null>(null);
 
   const printCards = useCallback((people: StaffCardPerson[]) => {
@@ -83,6 +77,7 @@ export function useIdCardPrint(settings?: StaffCardSettings) {
     const run = async () => {
       const images = [
         CARD_BACK_TEMPLATE,
+        CARD_PHOTO_FRAME_TEMPLATE,
         cardTemplateFor('teacher'),
         cardTemplateFor('headmaster'),
         ...printList.map((person) => person.photoUrl || '').filter(Boolean),
@@ -112,6 +107,6 @@ export function useIdCardPrint(settings?: StaffCardSettings) {
   return {
     printing: Boolean(printList),
     printCards,
-    printPortal: printList ? <IdCardPrintPortal people={printList} settings={settings} /> : null,
+    printPortal: printList ? <IdCardPrintPortal people={printList} /> : null,
   };
 }

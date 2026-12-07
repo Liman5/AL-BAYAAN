@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import {
   CARD_BACK_TEMPLATE,
+  CARD_PHOTO_FRAME_TEMPLATE,
   cardTemplateFor,
   formatCardDate,
   genderCardLabel,
@@ -10,11 +11,6 @@ import {
   type LegacyCardPerson,
   type StaffCardPerson,
 } from '@/lib/staffCards';
-import {
-  EMPTY_STAFF_CARD_SETTINGS,
-  formatExpiryLabel,
-  type StaffCardSettings,
-} from '@/lib/staffCardSettings';
 
 // ============================================================
 // AL-BAYAAN — Rendu de la carte d'identité (recto / verso)
@@ -85,8 +81,9 @@ export function IdCardFront({ person }: { person: StaffCardPerson }) {
         {person.idNumber ?? ''}
       </div>
 
-      {/* Fenêtre photo fixe (pourcentages de la carte) : elle épouse le
-          cadre vert du fond, quel que soit le modèle. */}
+      {/* a) fond de carte (ci-dessus) → b) photo dans une fenêtre SANS
+          arrondi → c) cadre PNG transparent posé par-dessus, qui masque
+          les bords de la photo et dessine les coins arrondis. */}
       <div className="card-photo">
         {person.photoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -96,12 +93,15 @@ export function IdCardFront({ person }: { person: StaffCardPerson }) {
           />
         ) : null}
       </div>
+
+      <div className="card-photo-frame" aria-hidden="true">{/* cadre vert */}</div>
     </div>
   );
 }
 
 /**
- * Emplacement QR du verso (x 130,7 / y 53,4 / 44,2 × 44,1 pt).
+ * Emplacement QR du verso : left 138 pt / top 55 pt / 60 × 60 pt,
+ * soit 56,8 % / 35,9 % / 24,7 % / 39,2 % de la carte.
  * Le contenu vient de `window.generateQR(person)` dès qu'il est branché.
  */
 function IdCardQrSlot({ person }: { person: StaffCardPerson }) {
@@ -121,7 +121,7 @@ function IdCardQrSlot({ person }: { person: StaffCardPerson }) {
     }
   }, [person]);
 
-  const style = { left: u(130.7), top: u(53.4), width: u(44.2), height: u(44.1) };
+  const style = { left: '56.8%', top: '35.9%', width: '24.7%', height: '39.2%' };
 
   if (html) {
     return <div className="id-qr-slot" style={style} dangerouslySetInnerHTML={{ __html: html }} />;
@@ -134,67 +134,37 @@ function IdCardQrSlot({ person }: { person: StaffCardPerson }) {
   );
 }
 
-export function IdCardBack({
-  person,
-  settings = EMPTY_STAFF_CARD_SETTINGS,
-}: {
-  person: StaffCardPerson;
-  settings?: StaffCardSettings;
-}) {
-  const expiryLabel = formatExpiryLabel(settings.expiresOn);
-
+export function IdCardBack({ person }: { person: StaffCardPerson }) {
   return (
     <div
       className="id-card id-card--back"
       style={{ backgroundImage: `url('${CARD_BACK_TEMPLATE}')` }}
     >
-      {/* Textes du verso : rendus depuis les réglages de la plateforme. */}
-      {settings.academicYearLabel ? (
-        <div className="id-verso-line id-verso-line--year">
-          Academic Year: {settings.academicYearLabel}
-        </div>
-      ) : null}
-
-      {expiryLabel ? (
-        <div className="id-verso-line id-verso-line--expiry">Expires on: {expiryLabel}</div>
-      ) : null}
-
+      {/* Aucun texte ajouté : « Academic Year » est dans l'image du verso
+          et il n'y a pas de date d'expiration. */}
       <IdCardQrSlot person={person} />
     </div>
   );
 }
 
 /** Une ligne d'impression : recto + verso côte à côte. */
-export function IdCardRow({
-  person,
-  settings,
-}: {
-  person: StaffCardPerson;
-  settings?: StaffCardSettings;
-}) {
+export function IdCardRow({ person }: { person: StaffCardPerson }) {
   return (
     <div className="id-sheet-row">
       <IdCardFront person={person} />
-      <IdCardBack person={person} settings={settings} />
+      <IdCardBack person={person} />
     </div>
   );
 }
 
 /** Feuille A4 : 4 personnes maximum (une ligne = recto + verso). */
-export function IdCardSheet({
-  people,
-  settings,
-}: {
-  people: StaffCardPerson[];
-  settings?: StaffCardSettings;
-}) {
+export function IdCardSheet({ people }: { people: StaffCardPerson[] }) {
   return (
     <div className="id-sheet">
       {people.map((person) => (
         <IdCardRow
           key={person.profileId || person.userId || person.idNumber || person.lastName}
           person={person}
-          settings={settings}
         />
       ))}
     </div>

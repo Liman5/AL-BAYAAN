@@ -1,63 +1,74 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { resolveStaffCardSettings } from '@/lib/staffCardSettings';
 
 // ============================================================
 // AL-BAYAAN — Numéro d'ID du personnel
 //
-// Format : ALBYN/TCHR/<AA>/<NN>
-//   <AA> = année de la série (2 chiffres, « 25 »)
-//   <NN> = premier numéro libre sur 2 chiffres (« 13 » après 01…12)
+// Format : ALBYN-TCHR-001, ALBYN-TCHR-002, … (3 chiffres, tirets)
+//   * le numéro suivant = premier numéro libre (013, 014, …) ;
+//   * jamais de doublon (colonne `teacher_profiles.id_number` UNIQUE) ;
+//   * attribué automatiquement à la création / à l'ouverture de la
+//     carte s'il manque, et modifiable à la main par l'administration.
 //
-// Le numéro est attribué automatiquement à la création du profil et,
-// en secours, à l'ouverture de la carte s'il manque. La colonne
-// `teacher_profiles.id_number` est UNIQUE : en cas de collision
-// (deux créations simultanées) on réessaie avec le numéro suivant.
-// Le numéro reste modifiable à la main par l'administration.
+// L'ancien format (ALBYN/TCHR/25/02) est converti par
+// `legacyStaffIdToNew()` et par la migration 35.
 // ============================================================
 
-export const STAFF_ID_PREFIX = 'ALBYN/TCHR';
+export const STAFF_ID_PREFIX = 'ALBYN-TCHR-';
 
-export function staffIdYearSuffixFromNumber(idNumber: string | null | undefined): string | null {
-  return String(idNumber ?? '').match(/^ALBYN\/TCHR\/(\d{2})\//)?.[1] ?? null;
+const STAFF_ID_PATTERN = /^ALBYN-TCHR-(\d{3,})$/;
+const LEGACY_STAFF_ID_PATTERN = /^ALBYN\/TCHR\/(?:\d{2}\/)?(\d+)$/;
+
+export function buildStaffIdNumber(sequence: number): string {
+  return `${STAFF_ID_PREFIX}${String(sequence).padStart(3, '0')}`;
 }
 
-export function buildStaffIdNumber(yearSuffix: string, sequence: number): string {
-  return `${STAFF_ID_PREFIX}/${yearSuffix}/${String(sequence).padStart(2, '0')}`;
+export function isStaffIdNumber(value: unknown): boolean {
+  return STAFF_ID_PATTERN.test(String(value ?? '').trim());
 }
 
-/** Numéros déjà pris pour une année de série donnée. */
-export async function usedStaffIdNumbers(
-  supabase: SupabaseClient,
-  yearSuffix: string,
-): Promise<Set<number>> {
+/** Numéro de séquence d'un ID (`ALBYN-TCHR-012` → 12), ou null. */
+export function staffIdSequence(idNumber: string | null | undefined): number | null {
+  const match = String(idNumber ?? '')
+    .trim()
+    .match(STAFF_ID_PATTERN);
+  return match ? Number(match[1]) : null;
+}
+
+/** Ancien format → nouveau : `ALBYN/TCHR/25/02` → `ALBYN-TCHR-002`. */
+export function legacyStaffIdToNew(legacyId: string | null | undefined): string | null {
+  const raw = String(legacyId ?? '').trim();
+  if (!raw) return null;
+  if (isStaffIdNumber(raw)) return raw;
+
+  const match = raw.match(LEGACY_STAFF_ID_PATTERN);
+  if (!match) return null;
+
+  const sequence = Number(match[1]);
+  if (!Number.isFinite(sequence) || sequence <= 0) return null;
+  return buildStaffIdNumber(sequence);
+}
+
+/** Numéros déjà pris (« ALBYN-TCHR-001 » → 1). */
+export async function usedStaffIdNumbers(supabase: SupabaseClient): Promise<Set<number>> {
   const { data } = await supabase
     .from('teacher_profiles')
     .select('id_number')
-    .like('id_number', `${STAFF_ID_PREFIX}/${yearSuffix}/%`);
+    .like('id_number', `${STAFF_ID_PREFIX}%`);
 
   const used = new Set<number>();
   for (const row of (data || []) as any[]) {
-    const match = String(row.id_number ?? '').match(
-      new RegExp(`^${STAFF_ID_PREFIX}/${yearSuffix}/(\\d+)$`),
-    );
-    if (match) used.add(Number(match[1]));
+    const sequence = staffIdSequence(row.id_number);
+    if (sequence) used.add(sequence);
   }
   return used;
 }
 
-/** Prochain numéro libre (13 si 01…12 sont utilisés). */
-export async function nextStaffIdNumber(
-  supabase: SupabaseClient,
-  options?: { yearSuffix?: string },
-): Promise<string> {
-  const yearSuffix =
-    options?.yearSuffix || (await resolveStaffCardSettings(supabase)).idYearSuffix;
-
-  const used = await usedStaffIdNumbers(supabase, yearSuffix);
+/** Prochain numéro libre (013 si 001…012 sont utilisés). */
+export async function nextStaffIdNumber(supabase: SupabaseClient): Promise<string> {
+  const used = await usedStaffIdNumbers(supabase);
   let sequence = 1;
   while (used.has(sequence)) sequence += 1;
-
-  return buildStaffIdNumber(yearSuffix, sequence);
+  return buildStaffIdNumber(sequence);
 }
 
 /** Vrai si un numéro d'ID est déjà utilisé par un autre profil. */
