@@ -76,6 +76,10 @@ export default function TeacherDashboardPage() {
     : '';
   const teacherRoleLabel = getTeacherRoleLabel(dbData?.teacher?.gender);
 
+  // Présence de l'enseignant (pointages scanner) — fournie par /api/teacher/data.
+  const myAttendance = dbData?.staffAttendance ?? null;
+  const myTodayStatus: string | null = myAttendance?.today?.status ?? null;
+
   // Moyenne générale réelle
   const allAverages = dbStudents.map((s: any) => {
     const grades = dbGrades.filter((g: any) => g.student_id === s.id);
@@ -203,6 +207,123 @@ export default function TeacherDashboardPage() {
             </div>
           ))}
         </div>
+
+        {/* Ma présence — pointages du scanner (badge / QR) */}
+        <Card className="border-slate-200 shadow-sm">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-lg font-bold text-slate-900">Ma présence</h3>
+            <span className="text-xs text-slate-500">
+              {myAttendance?.period?.from
+                ? `Année en cours depuis le ${new Date(
+                    `${myAttendance.period.from}T00:00:00`,
+                  ).toLocaleDateString('fr-FR')}`
+                : 'Pointages du scanner'}
+            </span>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div
+              className={`rounded-xl px-4 py-3 ${
+                myTodayStatus === 'present'
+                  ? 'bg-emerald-50'
+                  : myTodayStatus === 'late'
+                    ? 'bg-amber-50'
+                    : 'bg-slate-50'
+              }`}
+            >
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                Aujourd’hui
+              </p>
+              <p
+                className={`mt-1 text-lg font-bold ${
+                  myTodayStatus === 'present'
+                    ? 'text-emerald-700'
+                    : myTodayStatus === 'late'
+                      ? 'text-amber-700'
+                      : 'text-slate-600'
+                }`}
+              >
+                {myTodayStatus === 'present'
+                  ? 'Présent'
+                  : myTodayStatus === 'late'
+                    ? 'En retard'
+                    : 'Non pointé'}
+              </p>
+              <p className="text-[11px] text-slate-500">
+                {myAttendance?.today?.scannedAt
+                  ? new Date(myAttendance.today.scannedAt).toLocaleTimeString('fr-FR', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })
+                  : 'Aucun scan'}
+              </p>
+            </div>
+
+            <div className="rounded-xl bg-emerald-50 px-4 py-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">
+                Présences (année)
+              </p>
+              <p className="mt-1 text-lg font-bold text-emerald-800">
+                {myAttendance?.year?.present ?? 0}
+              </p>
+              <p className="text-[11px] text-emerald-700/70">
+                {myAttendance?.year?.total ?? 0} pointage(s)
+              </p>
+            </div>
+
+            <div className="rounded-xl bg-amber-50 px-4 py-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-700">
+                Retards (année)
+              </p>
+              <p className="mt-1 text-lg font-bold text-amber-800">
+                {myAttendance?.year?.late ?? 0}
+              </p>
+              <p className="text-[11px] text-amber-700/70">
+                {myAttendance?.year?.lastDate
+                  ? `Dernier : ${new Date(
+                      `${myAttendance.year.lastDate}T00:00:00`,
+                    ).toLocaleDateString('fr-FR')}`
+                  : 'Aucun pointage'}
+              </p>
+            </div>
+          </div>
+
+          {(myAttendance?.recent?.length ?? 0) > 0 && (
+            <ul className="mt-4 divide-y divide-slate-100 rounded-xl border border-slate-100">
+              {myAttendance.recent.slice(0, 5).map((scan: any) => (
+                <li key={scan.id} className="flex items-center justify-between px-3 py-2 text-xs">
+                  <span className="text-slate-700">
+                    {new Date(`${scan.localDate}T00:00:00`).toLocaleDateString('fr-FR')} ·{' '}
+                    {scan.session === 'morning'
+                      ? 'Matin'
+                      : scan.session === 'afternoon'
+                        ? 'Après-midi'
+                        : scan.session}
+                  </span>
+                  <span className="flex items-center gap-2">
+                    <span className="text-slate-500">
+                      {scan.scannedAt
+                        ? new Date(scan.scannedAt).toLocaleTimeString('fr-FR', {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })
+                        : ''}
+                    </span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        scan.status === 'present'
+                          ? 'bg-emerald-100 text-emerald-700'
+                          : 'bg-amber-100 text-amber-700'
+                      }`}
+                    >
+                      {scan.status === 'present' ? 'Présent' : 'Retard'}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
 
         {/* Main content 2 columns */}
         <div className="grid gap-8 lg:grid-cols-3">

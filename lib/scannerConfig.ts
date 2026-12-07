@@ -86,6 +86,19 @@ export async function getScannerSettings(
   return created as unknown as ScannerSettingsRow;
 }
 
+/** Rend une URL de photo exploitable par le terminal (absolue si possible). */
+export function absolutePhotoUrl(
+  raw: string | null | undefined,
+  origin?: string | null,
+): string | null {
+  const value = String(raw ?? '').trim();
+  if (!value) return null;
+  if (/^https?:\/\//i.test(value) || value.startsWith('data:')) return value;
+  if (!origin) return value;
+  const base = origin.replace(/\/+$/, '');
+  return `${base}${value.startsWith('/') ? '' : '/'}${value}`;
+}
+
 export interface TerminalStudentPayload {
   studentCode: string;
   studentUuid: string;
@@ -339,18 +352,23 @@ export interface StaffLoadResult {
 export async function loadStaffForTerminal(
   supabase: SupabaseClient,
   schoolId: string,
+  options?: { origin?: string | null },
 ): Promise<StaffLoadResult> {
   const staff: TerminalStaffPayload[] = [];
   const removedStaffCodes: string[] = [];
 
   const { data: teachers } = await supabase
     .from('teacher_profiles')
-    .select('id, matricule, status, subjects, user_id, school_id, users (first_name, last_name)')
+    .select(
+      'id, matricule, status, subjects, user_id, school_id, photo_url, users (first_name, last_name, avatar_url)',
+    )
     .or(`school_id.eq.${schoolId},school_id.is.null`);
 
   const { data: admins } = await supabase
     .from('admins')
-    .select('id, matricule, admin_level, user_id, school_id, users (first_name, last_name)')
+    .select(
+      'id, matricule, admin_level, user_id, school_id, users (first_name, last_name, avatar_url)',
+    )
     .or(`school_id.eq.${schoolId},school_id.is.null`);
 
   const people: Array<{
@@ -360,6 +378,7 @@ export async function loadStaffForTerminal(
     lastName: string;
     staffType: 'teacher' | 'admin';
     roleLabel: string;
+    photoUrl: string | null;
     active: boolean;
   }> = [];
 
@@ -374,6 +393,8 @@ export async function loadStaffForTerminal(
         Array.isArray(row.subjects) && row.subjects.length > 0
           ? `Enseignant · ${row.subjects.slice(0, 2).join(', ')}`
           : 'Enseignant',
+      // Photo de la carte d'identité (ou avatar du compte).
+      photoUrl: row.photo_url || row.users?.avatar_url || null,
       active: (row.status || 'active') === 'active',
     });
   }
@@ -387,6 +408,7 @@ export async function loadStaffForTerminal(
       staffType: 'admin',
       roleLabel:
         row.admin_level === 'super_admin' ? 'Direction · Super admin' : 'Administration',
+      photoUrl: row.users?.avatar_url || null,
       active: true,
     });
   }
@@ -430,7 +452,7 @@ export async function loadStaffForTerminal(
         lastName: person.lastName,
         staffType: person.staffType,
         roleLabel: person.roleLabel,
-        photoRemoteUrl: null,
+        photoRemoteUrl: absolutePhotoUrl(person.photoUrl, options?.origin),
         qrToken: token,
         isActive: person.active,
         badgeRevoked: false,
@@ -447,7 +469,7 @@ export async function loadStaffForTerminal(
         lastName: person.lastName,
         staffType: person.staffType,
         roleLabel: person.roleLabel,
-        photoRemoteUrl: null,
+        photoRemoteUrl: absolutePhotoUrl(person.photoUrl, options?.origin),
         qrToken: '',
         isActive: false,
         badgeRevoked: true,

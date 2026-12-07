@@ -25,6 +25,8 @@ import AcademicYearsManager from '@/components/admin/academic-years-manager';
 import BadgesModule from '@/components/admin/badges-module';
 import StaffBadgesModule from '@/components/admin/staff-badges-module';
 import StaffIdCardsModule from '@/components/admin/staff-id-cards-module';
+import TeacherDossier from '@/components/admin/teacher-dossier';
+import DailyPresencePanel from '@/components/admin/daily-presence';
 import TerminalsModule from '@/components/admin/terminals-module';
 import ScannerSettingsPanel from '@/components/admin/scanner-settings-panel';
 import AcademicYearSelector from '@/components/ui/academic-year-selector';
@@ -190,6 +192,7 @@ export default function AdminDashboard() {
   const [selectedStudent, setSelectedStudent] = useState<Student | undefined>();
   const [showTeacherForm, setShowTeacherForm] = useState(false);
   const [selectedTeacher, setSelectedTeacher] = useState<Teacher | undefined>();
+  const [teacherDossierId, setTeacherDossierId] = useState<string | null>(null);
   const [selectedReport, setSelectedReport] = useState<StudentGradeReport | undefined>();
   const [selectedClass, setSelectedClass] = useState<Class | undefined>();
   const [dossierStudent, setDossierStudent] = useState<Student | null>(null);
@@ -658,15 +661,18 @@ export default function AdminDashboard() {
 
             {/* Page Dashboard */}
             {currentPage === 'dashboard' && (
-              <AdminDashboardView
-                stats={stats}
-                teachers={teachers}
-                classes={classes}
-                rawStudents={rawStudents}
-                onNavigate={navigateToPage}
-                onAddStudent={handleAddStudent}
-                onAddTeacher={handleAddTeacher}
-              />
+              <div className="space-y-4 sm:space-y-6">
+                <AdminDashboardView
+                  stats={stats}
+                  teachers={teachers}
+                  classes={classes}
+                  rawStudents={rawStudents}
+                  onNavigate={navigateToPage}
+                  onAddStudent={handleAddStudent}
+                  onAddTeacher={handleAddTeacher}
+                />
+                <DailyPresencePanel />
+              </div>
             )}
 
           {/* Page Élèves */}
@@ -764,7 +770,13 @@ export default function AdminDashboard() {
                 </button>
               </div>
 
-              {showTeacherForm ? (
+              {teacherDossierId ? (
+                <TeacherDossier
+                  profileId={teacherDossierId}
+                  onBack={() => setTeacherDossierId(null)}
+                  onRefresh={() => setRefreshKey((key) => key + 1)}
+                />
+              ) : showTeacherForm ? (
                 <TeacherForm
                   teacher={selectedTeacher}
                   onSubmit={handleSubmitTeacher}
@@ -775,6 +787,7 @@ export default function AdminDashboard() {
                   teachers={teachers}
                   onEdit={handleEditTeacher}
                   onDelete={handleDeleteTeacher}
+                  onView={(teacher) => setTeacherDossierId(teacher.id)}
                   onApprove={handleApproveTeacher}
                   onSuspend={handleSuspendTeacher}
                   searchQuery={searchQuery}

@@ -70,7 +70,8 @@ export async function GET(request: Request) {
     );
 
     // Personnel (enseignants + administration) disposant d'un badge actif.
-    const { staff, removedStaffCodes } = await loadStaffForTerminal(supabase, schoolId);
+    const origin = new URL(request.url).origin;
+    const { staff, removedStaffCodes } = await loadStaffForTerminal(supabase, schoolId, { origin });
 
     // Classes dérivées des élèves synchronisés (aucune classe d'une
     // autre école ne peut donc apparaître sur le terminal).

@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
+import { loadStaffAttendance } from '@/lib/staffAttendance';
 
 // ============================================================
 // API — Données complètes de l'enseignant (profil, classes,
@@ -64,6 +65,11 @@ export async function POST(request: Request) {
     }
 
     const teacherId = teacherProfile.id;
+
+    // Présence du personnel : pointages scanner de l'enseignant lui-même.
+    const staffAttendance = teacherProfile.user_id
+      ? await loadStaffAttendance(supabaseAdmin, teacherProfile.user_id)
+      : null;
 
     // 2. Récupérer en parallèle toutes les données
     const [assignmentsRes, homeworksRes, gradesRes, attendanceRes] = await Promise.all([
@@ -143,6 +149,7 @@ export async function POST(request: Request) {
       success: true,
       data: {
         teacher: teacherProfile,
+        staffAttendance,
         classes,
         assignments,
         students,

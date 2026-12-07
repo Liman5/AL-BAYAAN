@@ -236,32 +236,11 @@ class ValidationOverlay extends StatelessWidget {
 
   Widget _staffRow(StaffMember staff, FeedbackVisual visual) {
     final fullName = '${staff.firstName} ${staff.lastName}'.trim();
-    final initials =
-        '${staff.firstName.isNotEmpty ? staff.firstName[0] : ''}'
-                '${staff.lastName.isNotEmpty ? staff.lastName[0] : ''}'
-            .toUpperCase();
 
     return Row(
       children: [
         if (showPhoto) ...[
-          Container(
-            width: 78,
-            height: 78,
-            decoration: BoxDecoration(
-              color: visual.softColor,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: visual.color.withValues(alpha: 0.25)),
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              initials.isEmpty ? '?' : initials,
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w900,
-                color: visual.color,
-              ),
-            ),
-          ),
+          _staffAvatar(staff, visual),
           const SizedBox(width: 14),
         ],
         Expanded(
@@ -308,6 +287,53 @@ class ValidationOverlay extends StatelessWidget {
       ],
     );
   }
+
+  /// Photo du membre du personnel (celle de sa carte d'identité).
+  /// L'URL est fournie par la plateforme lors de la synchronisation ;
+  /// si elle est indisponible (hors ligne), on retombe sur les initiales.
+  Widget _staffAvatar(StaffMember staff, FeedbackVisual visual) {
+    final url = staff.photoRemoteUrl;
+    if (url != null && url.isNotEmpty) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: Image.network(
+          url,
+          width: 78,
+          height: 78,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => _staffInitials(staff, visual),
+        ),
+      );
+    }
+    return _staffInitials(staff, visual);
+  }
+
+  Widget _staffInitials(StaffMember staff, FeedbackVisual visual) {
+    final initials =
+        '${staff.firstName.isNotEmpty ? staff.firstName[0] : ''}'
+                '${staff.lastName.isNotEmpty ? staff.lastName[0] : ''}'
+            .toUpperCase();
+
+    return Container(
+      width: 78,
+      height: 78,
+      decoration: BoxDecoration(
+        color: visual.softColor,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: visual.color.withValues(alpha: 0.25)),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        initials.isEmpty ? '?' : initials,
+        style: TextStyle(
+          fontSize: 24,
+          fontWeight: FontWeight.w900,
+          color: visual.color,
+        ),
+      ),
+    );
+  }
+
 
   Widget _avatar(Student student, FeedbackVisual visual) {
     final path = student.photoLocalPath;
