@@ -25,6 +25,7 @@ import AcademicYearsManager from '@/components/admin/academic-years-manager';
 import BadgesModule from '@/components/admin/badges-module';
 import StaffBadgesModule from '@/components/admin/staff-badges-module';
 import StaffIdCardsModule from '@/components/admin/staff-id-cards-module';
+import SectionsModule from '@/components/admin/sections-module';
 import TeacherDossier from '@/components/admin/teacher-dossier';
 import DailyPresencePanel from '@/components/admin/daily-presence';
 import TerminalsModule from '@/components/admin/terminals-module';
@@ -162,6 +163,7 @@ export default function AdminDashboard() {
           'students',
           'teachers',
           'classes',
+          'sections',
           'reports',
           'payments',
           'passages',
@@ -623,6 +625,7 @@ export default function AdminDashboard() {
     students: 'Élèves',
     teachers: 'Enseignants',
     classes: 'Classes',
+    sections: 'Sections',
     reports: 'Rapports',
     payments: 'Paiements',
     passages: 'Passages d\'années',
@@ -824,6 +827,9 @@ export default function AdminDashboard() {
               )}
             </div>
           )}
+
+          {/* Page Sections (anglais, arabe, français, coran) */}
+          {currentPage === 'sections' && <SectionsModule />}
 
           {/* Page Classes */}
           {currentPage === 'classes' && (

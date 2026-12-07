@@ -145,14 +145,151 @@ export async function POST(request: Request) {
         });
     }
 
+    // 5. SECTIONS — l'enseignant peut être rattaché à plusieurs sections
+    // (arabe + français…) et voir TOUS les élèves de ces sections, en plus
+    // de ses classes. Toute erreur (migration 36 non exécutée) est ignorée :
+    // le reste de l'espace enseignant continue de fonctionner.
+    let sections: Array<{ id: string; code: string; name: string; color: string }> = [];
+    const teacherSectionIds = new Set<string>();
+    const classSectionRows: Array<{ class_id: string; section_id: string }> = [];
+    // Toutes les sections de l'école (pour afficher les appartenances multiples).
+    let sectionsCatalog: Array<{ id: string; code: string; name: string; color: string }> = [];
+    // Sections explicites de chaque élève (arabe + français…).
+    const studentSectionMap = new Map<string, string[]>();
+
+    try {
+      const { data: teacherSectionRows } = await supabaseAdmin
+        .from('teacher_sections')
+        .select('section_id')
+        .eq('teacher_id', teacherId);
+
+      for (const row of teacherSectionRows || []) {
+        if ((row as any).section_id) teacherSectionIds.add((row as any).section_id);
+      }
+
+      if (classIds.length > 0) {
+        const { data } = await supabaseAdmin
+          .from('class_sections')
+          .select('class_id, section_id')
+          .in('class_id', classIds);
+        for (const row of data || []) classSectionRows.push(row as any);
+      }
+
+      const allSectionIds = Array.from(
+        new Set([...teacherSectionIds, ...classSectionRows.map((row) => row.section_id)]),
+      );
+
+      if (allSectionIds.length > 0) {
+        const { data: sectionRows } = await supabaseAdmin
+          .from('sections')
+          .select('id, code, name, color, sort_order')
+          .in('id', allSectionIds)
+          .order('sort_order');
+
+        sections = (sectionRows || []).map((row: any) => ({
+          id: row.id,
+          code: row.code,
+          name: row.name,
+          color: row.color || 'emerald',
+        }));
+      }
+
+      const { data: catalogRows } = await supabaseAdmin
+        .from('sections')
+        .select('id, code, name, color, sort_order')
+        .order('sort_order');
+
+      sectionsCatalog = (catalogRows || []).map((row: any) => ({
+        id: row.id,
+        code: row.code,
+        name: row.name,
+        color: row.color || 'emerald',
+      }));
+
+      // Élèves supplémentaires : ceux inscrits dans les sections de
+      // l'enseignant mais pas dans ses classes.
+      if (teacherSectionIds.size > 0) {
+        const { data: sectionStudents } = await supabaseAdmin
+          .from('student_sections')
+          .select('student_id')
+          .in('section_id', Array.from(teacherSectionIds))
+          .eq('status', 'active');
+
+        const known = new Set(students.map((student: any) => student.id));
+        const extraIds = Array.from(
+          new Set(
+            (sectionStudents || [])
+              .map((row: any) => row.student_id)
+              .filter((id: string) => id && !known.has(id)),
+          ),
+        );
+
+        if (extraIds.length > 0) {
+          const { data: extraStudents } = await supabaseAdmin
+            .from('students')
+            .select('*, users (*), student_enrollments (class_id, academic_year_id, classes (id, name))')
+            .in('id', extraIds);
+
+          for (const student of extraStudents || []) {
+            const enrollment = (student as any).student_enrollments?.[0];
+            students.push({
+              ...student,
+              className: enrollment?.classes?.name || '',
+              classId: enrollment?.class_id || '',
+            });
+          }
+        }
+      }
+
+      // Appartenances explicites de tous les élèves visibles.
+      const visibleIds = students.map((student: any) => student.id).filter(Boolean);
+      if (visibleIds.length > 0) {
+        const { data: membershipRows } = await supabaseAdmin
+          .from('student_sections')
+          .select('student_id, section_id, status')
+          .in('student_id', visibleIds);
+
+        for (const row of membershipRows || []) {
+          const membership = row as any;
+          if ((membership.status || 'active') !== 'active') continue;
+          const list = studentSectionMap.get(membership.student_id) || [];
+          list.push(membership.section_id);
+          studentSectionMap.set(membership.student_id, list);
+        }
+      }
+    } catch {
+      // Sections indisponibles (migration 36 non exécutée) : on continue.
+    }
+
+    // Appartenance de chaque élève : sections explicites + sections de sa classe.
+    const sectionsById = new Map(
+      [...sectionsCatalog, ...sections].map((section) => [section.id, section]),
+    );
+
+    const studentsWithSections = students.map((student: any) => {
+      const ids = new Set<string>();
+
+      for (const id of studentSectionMap.get(student.id) || []) ids.add(id);
+      for (const row of classSectionRows) {
+        if (row.class_id && row.class_id === student.classId) ids.add(row.section_id);
+      }
+
+      const list = Array.from(ids)
+        .map((id) => sectionsById.get(id))
+        .filter(Boolean) as typeof sections;
+
+      return { ...student, sections: list, sectionIds: Array.from(ids) };
+    });
+
     return NextResponse.json({
       success: true,
       data: {
         teacher: teacherProfile,
         staffAttendance,
+        sections,
         classes,
         assignments,
-        students,
+        students: studentsWithSections,
         homeworks,
         grades: gradesRes.data || [],
         attendance: attendanceRes.data || [],

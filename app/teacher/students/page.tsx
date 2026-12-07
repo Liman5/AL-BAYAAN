@@ -11,6 +11,7 @@ import { getCurrentAcademicYear } from '@/lib/schoolData';
 import { getAuthUserIdFromCookie } from '@/lib/authClient';
 import { fetchTeacherClasses } from '@/services/db.service';
 import { getTeacherRoleLabel } from '@/lib/teacher';
+import { sectionPalette } from '@/lib/sections';
 
 const navItems = [
   { label: 'Accueil', href: '/teacher/dashboard', icon: <Home size={20} /> },
@@ -31,12 +32,14 @@ export default function StudentsPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [showAttendance, setShowAttendance] = useState(false);
   const [selectedClassId, setSelectedClassId] = useState('');
+  const [selectedSectionId, setSelectedSectionId] = useState('');
 
   // Données réelles Supabase UNIQUEMENT
   const [dbData, setDbData] = useState<{
     teacher: any;
     classes: any[];
     students: any[];
+    sections?: any[];
     notifications?: Array<{ id: number; message: string; time: string }>;
   } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -75,11 +78,14 @@ export default function StudentsPage() {
   // Élèves et classes depuis la DB (aucun mock)
   const dbClasses = dbData?.classes ?? [];
   const allDbStudents = dbData?.students ?? [];
+  const teacherSections = dbData?.sections ?? [];
 
-  // Filtrer les élèves par classe sélectionnée
-  const dbStudents = selectedClassId
-    ? allDbStudents.filter((s: any) => s.classId === selectedClassId)
-    : allDbStudents;
+  // Filtrer les élèves par classe et/ou par section
+  const dbStudents = allDbStudents
+    .filter((s: any) => (selectedClassId ? s.classId === selectedClassId : true))
+    .filter((s: any) =>
+      selectedSectionId ? (s.sectionIds || []).includes(selectedSectionId) : true,
+    );
 
   const displayStudents = (dbStudents as any[]).map((s: any) => ({
     id: s.id,
@@ -88,6 +94,8 @@ export default function StudentsPage() {
     email: s.users?.email || '',
     classId: s.classId || '',
     className: s.className || '',
+    sections: Array.isArray(s.sections) ? s.sections : [],
+    sectionIds: Array.isArray(s.sectionIds) ? s.sectionIds : [],
   }));
 
   // Classe active pour le module d'appel
@@ -212,6 +220,54 @@ export default function StudentsPage() {
           />
         </div>
 
+        {/* Sections (l'enseignant peut être rattaché à plusieurs sections) */}
+        {teacherSections.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Sections
+            </span>
+            <button
+              type="button"
+              onClick={() => setSelectedSectionId('')}
+              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                selectedSectionId === ''
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              Toutes
+            </button>
+            {teacherSections.map((section: any) => {
+              const palette = sectionPalette(section.color);
+              const active = selectedSectionId === section.id;
+              return (
+                <button
+                  key={section.id}
+                  type="button"
+                  onClick={() => setSelectedSectionId(active ? '' : section.id)}
+                  className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    active
+                      ? 'bg-emerald-600 text-white shadow-sm'
+                      : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  <span
+                    className={`h-2 w-2 rounded-full ${active ? 'bg-white' : palette.dot}`}
+                  />
+                  {section.name}
+                  <span className={active ? 'text-white/80' : 'text-slate-400'}>
+                    {
+                      allDbStudents.filter((s: any) =>
+                        (s.sectionIds || []).includes(section.id),
+                      ).length
+                    }
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         {/* Students table */}
         <Card className="overflow-hidden border-slate-200 p-0 shadow-sm">
           <div className="overflow-x-auto">
@@ -221,6 +277,7 @@ export default function StudentsPage() {
                   <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Nom</th>
                   <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Matricule</th>
                   <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Classe</th>
+                  <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Section</th>
                   <th className="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Statut</th>
                 </tr>
               </thead>
@@ -248,6 +305,25 @@ export default function StudentsPage() {
                     </td>
                     <td className="whitespace-nowrap px-6 py-4 text-sm text-slate-600">
                       {student.className || '-'}
+                    </td>
+                    <td className="px-6 py-4 text-sm">
+                      {student.sections.length === 0 ? (
+                        <span className="text-xs text-slate-400">Non rattaché</span>
+                      ) : (
+                        <div className="flex flex-wrap gap-1">
+                          {student.sections.map((section: any) => {
+                            const palette = sectionPalette(section.color);
+                            return (
+                              <span
+                                key={section.id}
+                                className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${palette.badge}`}
+                              >
+                                {section.name}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      )}
                     </td>
                     <td className="whitespace-nowrap px-6 py-4 text-sm">
                       <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold bg-emerald-100 text-emerald-700">

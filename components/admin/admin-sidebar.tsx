@@ -11,6 +11,7 @@ import {
   GraduationCap,
   IdCard,
   Image as ImageIcon,
+  Layers,
   LayoutDashboard,
   LogOut,
   QrCode,
@@ -28,6 +29,7 @@ export type AdminPage =
   | 'students'
   | 'teachers'
   | 'classes'
+  | 'sections'
   | 'reports'
   | 'payments'
   | 'passages'
@@ -65,6 +67,7 @@ const NAV_GROUPS: NavGroup[] = [
       { id: 'teachers', label: 'Enseignants', icon: GraduationCap, badgeKey: 'teachers' },
       { id: 'id-cards', label: 'Cartes d’identité', icon: IdCard },
       { id: 'classes', label: 'Classes', icon: BookOpen, badgeKey: 'classes' },
+      { id: 'sections', label: 'Sections', icon: Layers },
       { id: 'passages', label: 'Passage d’année', icon: ArrowUpRight },
     ],
   },

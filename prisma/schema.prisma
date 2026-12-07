@@ -208,6 +208,7 @@ model Class {
 
   assignments ClassAssignment[]
   enrollments StudentEnrollment[]
+  sectionLinks ClassSection[]
 
   homeworks    Homework[]
   attendance   AttendanceRecord[]
@@ -274,6 +275,7 @@ model TeacherProfile {
 
   classesAsTeacher Class[]          @relation("ClassTeacher")
   assignments      ClassAssignment[]
+  sectionLinks     TeacherSection[]
   attendance       AttendanceRecord[]
   homeworks        Homework[]
   grades           StudentGrade[]
@@ -304,6 +306,7 @@ model Student {
   parent   Parent? @relation(fields: [parentId], references: [id])
 
   enrollments     StudentEnrollment[]
+  sectionLinks    StudentSection[]
   attendance      AttendanceRecord[]
   grades          StudentGrade[]
   payments        StudentPayment[]
@@ -698,4 +701,82 @@ model ScannerSetting {
   updated_at            DateTime @default(now())
 
   @@map("scanner_settings")
+}
+
+// ============================================================
+// SECTIONS DE L'ÉTABLISSEMENT (migration prisma/sql/36-sections.sql)
+//
+// L'école est scindée en sections : anglais, arabe, français, coran.
+//   * une classe peut appartenir à plusieurs sections (classe fusionnée) ;
+//   * un élève peut suivre plusieurs sections ;
+//   * un enseignant peut couvrir plusieurs sections.
+// ============================================================
+
+model Section {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  name        String
+  description String?
+  color       String   @default("emerald")
+  sortOrder   Int      @default(0) @map("sort_order")
+  isActive    Boolean  @default(true) @map("is_active")
+  schoolId    String?  @map("school_id")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  classes  ClassSection[]
+  students StudentSection[]
+  teachers TeacherSection[]
+
+  @@map("sections")
+}
+
+// Classe → section (une classe peut en avoir plusieurs)
+model ClassSection {
+  id             String   @id @default(cuid())
+  classId        String   @map("class_id")
+  sectionId      String   @map("section_id")
+  academicYearId String?  @map("academic_year_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  class   Class   @relation(fields: [classId], references: [id])
+  section Section @relation(fields: [sectionId], references: [id])
+
+  @@unique([classId, sectionId])
+  @@index([sectionId])
+  @@map("class_sections")
+}
+
+// Élève → section (un élève peut suivre plusieurs sections)
+model StudentSection {
+  id             String   @id @default(cuid())
+  studentId      String   @map("student_id")
+  sectionId      String   @map("section_id")
+  academicYearId String?  @map("academic_year_id")
+  status         String   @default("active")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  student Student @relation(fields: [studentId], references: [id])
+  section Section @relation(fields: [sectionId], references: [id])
+
+  @@unique([studentId, sectionId, academicYearId])
+  @@index([sectionId])
+  @@map("student_sections")
+}
+
+// Enseignant → section (il voit tous les élèves de ses sections)
+model TeacherSection {
+  id             String   @id @default(cuid())
+  teacherId      String   @map("teacher_id")
+  sectionId      String   @map("section_id")
+  academicYearId String?  @map("academic_year_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  teacher TeacherProfile @relation(fields: [teacherId], references: [id])
+  section Section        @relation(fields: [sectionId], references: [id])
+
+  @@unique([teacherId, sectionId, academicYearId])
+  @@index([sectionId])
+  @@map("teacher_sections")
 }
