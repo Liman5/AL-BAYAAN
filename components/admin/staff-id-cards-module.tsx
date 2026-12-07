@@ -5,7 +5,7 @@ import { CreditCard, FileDown, Loader2, Pencil, Printer, Search, Users, X } from
 import { IdCardBack, IdCardFront } from '@/components/staff-cards/id-card';
 import { useIdCardPrint } from '@/components/staff-cards/id-card-print';
 import StaffCardEditor from '@/components/staff-cards/staff-card-editor';
-import { matchesStaffCardSearch, type StaffCardPerson } from '@/lib/staffCards';
+import { formatAcademicYearLabel, matchesStaffCardSearch, type StaffCardPerson } from '@/lib/staffCards';
 import {
   buildFlatCardsPdf,
   downloadBlob,
@@ -32,6 +32,8 @@ import {
 interface StaffCardsResponse {
   people: StaffCardPerson[];
   schoolName: string;
+  /** Année scolaire active (« 2026-2027 ») → « Academic Year » du verso. */
+  academicYearName?: string | null;
   stats: { total: number; withCard: number; withoutId?: number; headmasters: number };
 }
 
@@ -47,6 +49,7 @@ export default function StaffIdCardsModule() {
   });
   const [exporting, setExporting] = useState(false);
   const [exportProgress, setExportProgress] = useState<{ done: number; total: number } | null>(null);
+  const [academicYearName, setAcademicYearName] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<Notice>(null);
@@ -55,7 +58,10 @@ export default function StaffIdCardsModule() {
   const [selectedId, setSelectedId] = useState('');
   const [editing, setEditing] = useState<StaffCardPerson | null>(null);
 
-  const { printCards, printPortal } = useIdCardPrint();
+  const { printCards, printPortal } = useIdCardPrint(
+    undefined,
+    formatAcademicYearLabel(academicYearName),
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -75,6 +81,7 @@ export default function StaffIdCardsModule() {
 
       const data = payload.data as StaffCardsResponse;
       setPeople(data.people || []);
+      setAcademicYearName(data.academicYearName || null);
       setStats(data.stats || { total: 0, withCard: 0, withoutId: 0, headmasters: 0 });
       setSelectedId((current) => current || data.people?.[0]?.profileId || '');
     } catch (error) {
@@ -171,6 +178,9 @@ export default function StaffIdCardsModule() {
         withBacks: true,
         format: 'jpeg',
         quality: 0.95,
+        academicYearLabel: formatAcademicYearLabel(
+          (payload.data as StaffCardsResponse).academicYearName ?? academicYearName,
+        ),
         onProgress: (done, total) => setExportProgress({ done, total }),
       });
 
@@ -368,7 +378,7 @@ export default function StaffIdCardsModule() {
               <div className="overflow-x-auto pb-1">
                 <div className="id-sheet-row">
                   <IdCardFront person={person} />
-                  <IdCardBack person={person} />
+                  <IdCardBack person={person} academicYearLabel={formatAcademicYearLabel(academicYearName)} />
                 </div>
               </div>
             </div>

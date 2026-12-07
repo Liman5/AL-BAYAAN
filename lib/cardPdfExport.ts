@@ -135,6 +135,8 @@ export interface BuildFlatPdfOptions {
   format?: 'jpeg' | 'png';
   /** Qualité JPEG (0-1). */
   quality?: number;
+  /** « Academic Year: 2026–2027 » dessiné au verso. */
+  academicYearLabel?: string | null;
   onProgress?: (done: number, total: number) => void;
 }
 
@@ -209,6 +211,7 @@ export async function buildFlatCardsPdf(
           face: 'back',
           dpi,
           qrDataUrl: entry.qrDataUrl ?? null,
+          academicYearLabel: options.academicYearLabel ?? null,
         });
         doc.addImage(
           canvasToDataUrl(canvas, imageFormat, quality),

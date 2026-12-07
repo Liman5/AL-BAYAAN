@@ -89,7 +89,19 @@ export async function GET() {
   const result = await resolveOwnProfile();
   if ('error' in result) return result.error;
 
-  return NextResponse.json({ success: true, data: { person: result.person } });
+  // Année scolaire active → « Academic Year » du verso (texte dynamique).
+  let academicYearName: string | null = null;
+  const { data: years } = await result.supabase
+    .from('academic_years')
+    .select('name, is_active, start_date')
+    .order('start_date', { ascending: false });
+  const activeYear = (years || []).find((year: any) => year.is_active) || (years || [])[0] || null;
+  if (activeYear?.name) academicYearName = String(activeYear.name);
+
+  return NextResponse.json({
+    success: true,
+    data: { person: result.person, academicYearName },
+  });
 }
 
 export async function PATCH(request: Request) {

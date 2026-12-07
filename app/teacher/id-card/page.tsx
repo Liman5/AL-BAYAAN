@@ -17,7 +17,7 @@ import { IdCardBack, IdCardFront } from '@/components/staff-cards/id-card';
 import { useIdCardPrint } from '@/components/staff-cards/id-card-print';
 import StaffCardEditor from '@/components/staff-cards/staff-card-editor';
 import { getAuthUserIdFromCookie } from '@/lib/authClient';
-import type { StaffCardPerson } from '@/lib/staffCards';
+import { formatAcademicYearLabel, type StaffCardPerson } from '@/lib/staffCards';
 
 // ============================================================
 // AL-BAYAAN — « Ma carte d'identité » (espace enseignant)
@@ -39,11 +39,15 @@ const navItems = [
 
 export default function TeacherIdCardPage() {
   const [person, setPerson] = useState<StaffCardPerson | null>(null);
+  const [academicYearName, setAcademicYearName] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
 
-  const { printCards, printPortal } = useIdCardPrint();
+  const { printCards, printPortal } = useIdCardPrint(
+    undefined,
+    formatAcademicYearLabel(academicYearName),
+  );
 
   useEffect(() => {
     async function load() {
@@ -62,6 +66,7 @@ export default function TeacherIdCardPage() {
           return;
         }
         setPerson(payload.data.person as StaffCardPerson);
+        setAcademicYearName(payload.data.academicYearName ?? null);
       } catch (err: any) {
         setError(err?.message || 'Carte indisponible.');
       } finally {
@@ -127,7 +132,7 @@ export default function TeacherIdCardPage() {
             <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
               <div className="id-sheet-row">
                 <IdCardFront person={person} />
-                <IdCardBack person={person} />
+                <IdCardBack person={person} academicYearLabel={formatAcademicYearLabel(academicYearName)} />
               </div>
             </div>
 

@@ -29,7 +29,7 @@ import {
   downloadBlob,
   flatPdfFilename,
 } from '@/lib/cardPdfExport';
-import type { StaffCardPerson } from '@/lib/staffCards';
+import { formatAcademicYearLabel, type StaffCardPerson } from '@/lib/staffCards';
 
 // ============================================================
 // AL-BAYAAN — Module « Badge personnel »
@@ -112,7 +112,10 @@ export default function StaffBadgesModule() {
   const [preview, setPreview] = useState<BadgePreview | null>(null);
   const [cardPreviewUserId, setCardPreviewUserId] = useState<string | null>(null);
 
-  const { printCards, printPortal } = useIdCardPrint(qrByProfile);
+  const { printCards, printPortal } = useIdCardPrint(
+    qrByProfile,
+    formatAcademicYearLabel(academicYearName),
+  );
 
   /** Carte d'identité par utilisateur (uniquement si elle a un numéro d'ID). */
   const cardByUser = useMemo(() => {
@@ -392,6 +395,9 @@ export default function StaffBadgesModule() {
           withBacks: true,
           format: 'jpeg',
           quality: 0.95,
+          academicYearLabel: formatAcademicYearLabel(
+            badgesPayload?.data?.academicYearName ?? academicYearName,
+          ),
         });
 
         if (!result.inspection.ok) {
@@ -848,6 +854,7 @@ export default function StaffBadgesModule() {
                 <IdCardBack
                   person={cardPreview}
                   qrImageUrl={qrByProfile[cardPreview.profileId] ?? null}
+                  academicYearLabel={formatAcademicYearLabel(academicYearName)}
                 />
               </div>
             </div>

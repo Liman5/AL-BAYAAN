@@ -13,8 +13,11 @@
 
 import {
   CARD_BACK_TEMPLATE,
+  CARD_FIELD_MAX_WIDTH,
+  CARD_ID_MAX_WIDTH,
   CARD_PHOTO_FRAME_TEMPLATE,
   CARD_PHOTO_WINDOW,
+  CARD_VERSO_YEAR,
   cardTemplateFor,
   formatCardDate,
   genderCardLabel,
@@ -97,23 +100,57 @@ export async function ensureCardFonts(dpi = 600): Promise<void> {
 function drawFieldText(
   ctx: CanvasRenderingContext2D,
   text: string,
-  options: { family: string; weight: number; sizePt: number; topPt: number; leftPt: number },
+  options: {
+    family: string;
+    weight: number;
+    sizePt: number;
+    topPt: number;
+    leftPt: number;
+    maxWidthPt?: number;
+  },
   scale: number,
 ) {
   if (!text) return;
 
-  const sizePx = options.sizePt * scale;
-  ctx.font = `${options.weight} ${sizePx}px ${options.family}`;
+  let value = text;
+  let sizePx = options.sizePt * scale;
+  const maxWidth = options.maxWidthPt ? options.maxWidthPt * scale : null;
+
+  const applyFont = (px: number) => {
+    ctx.font = `${options.weight} ${px}px ${options.family}`;
+  };
+
+  applyFont(sizePx);
+
+  // Anti-débordement : on ne laisse jamais le texte passer sous la photo.
+  if (maxWidth) {
+    const current = ctx.measureText(value).width;
+    if (current > maxWidth) {
+      // 1) réduire la police (jusqu'à 70 % du corps d'origine)
+      sizePx = Math.max(sizePx * 0.7, sizePx * (maxWidth / current));
+      applyFont(sizePx);
+
+      // 2) si ce n'est pas suffisant, tronquer proprement avec « … »
+      if (ctx.measureText(value).width > maxWidth) {
+        let cut = value;
+        while (cut.length > 1 && ctx.measureText(`${cut}…`).width > maxWidth) {
+          cut = cut.slice(0, -1);
+        }
+        value = `${cut.trimEnd()}…`;
+      }
+    }
+  }
+
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#000000';
 
-  const metrics = ctx.measureText('Hg');
+  const metrics = ctx.measureText(value);
   const ascent = metrics.fontBoundingBoxAscent ?? sizePx * 1.05;
   const descent = metrics.fontBoundingBoxDescent ?? sizePx * 0.35;
   const lineHeight = sizePx; // équivalent de `line-height: 1`
   const baseline = options.topPt * scale + (lineHeight - (ascent + descent)) / 2 + ascent;
 
-  ctx.fillText(text, options.leftPt * scale, baseline);
+  ctx.fillText(value, options.leftPt * scale, baseline);
 }
 
 /** Dessine une image en « cover » (comme object-fit: cover / object-position: center top). */
@@ -146,6 +183,8 @@ export interface RenderFaceOptions {
   dpi?: number;
   /** QR du badge (data URL) dessiné au verso ; null = pas de QR. */
   qrDataUrl?: string | null;
+  /** « Academic Year: 2026–2027 » (année scolaire active). */
+  academicYearLabel?: string | null;
 }
 
 /**
@@ -158,6 +197,7 @@ export async function renderCardFace({
   face,
   dpi = 600,
   qrDataUrl = null,
+  academicYearLabel = null,
 }: RenderFaceOptions): Promise<HTMLCanvasElement> {
   await ensureCardFonts(dpi);
 
@@ -175,6 +215,23 @@ export async function renderCardFace({
   if (face === 'back') {
     const back = await loadImage(CARD_BACK_TEMPLATE);
     ctx.drawImage(back, 0, 0, width, height);
+
+    // « Academic Year: … » — dessiné (l'image du verso ne le contient plus).
+    if (academicYearLabel) {
+      const yearPx = CARD_VERSO_YEAR.sizePt * scale;
+      ctx.font = `700 ${yearPx}px ${FONT_FIELD}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = '#000000';
+
+      const metrics = ctx.measureText('Hg');
+      const ascent = metrics.fontBoundingBoxAscent ?? yearPx * 1.05;
+      const descent = metrics.fontBoundingBoxDescent ?? yearPx * 0.35;
+      const baseline = CARD_VERSO_YEAR.topPt * scale + (yearPx - (ascent + descent)) / 2 + ascent;
+
+      ctx.fillText(academicYearLabel, (CARD_VERSO_YEAR.centerXPercent / 100) * width, baseline);
+      ctx.textAlign = 'start';
+    }
 
     if (qrDataUrl) {
       const slotX = (CARD_QR_SLOT.left / 100) * width;
@@ -208,6 +265,7 @@ export async function renderCardFace({
         sizePt: field.name ? 4.8 : 5.3,
         topPt: field.top,
         leftPt: field.left,
+        maxWidthPt: (CARD_FIELD_MAX_WIDTH / 100) * CARD_DESIGN_PT.width,
       },
       scale,
     );
@@ -224,6 +282,7 @@ export async function renderCardFace({
         sizePt: phones.length > 1 ? 4.6 : 5.3,
         topPt: index === 0 ? PHONE_FIRST_TOP : PHONE_SECOND_TOP,
         leftPt: PHONE_LEFT,
+        maxWidthPt: (CARD_FIELD_MAX_WIDTH / 100) * CARD_DESIGN_PT.width,
       },
       scale,
     );
@@ -232,7 +291,14 @@ export async function renderCardFace({
   drawFieldText(
     ctx,
     person.idNumber ?? '',
-    { family: FONT_ID, weight: 700, sizePt: 8, topPt: ID_TOP, leftPt: 48.1 },
+    {
+      family: FONT_ID,
+      weight: 700,
+      sizePt: 8,
+      topPt: ID_TOP,
+      leftPt: 48.1,
+      maxWidthPt: (CARD_ID_MAX_WIDTH / 100) * CARD_DESIGN_PT.width,
+    },
     scale,
   );
 

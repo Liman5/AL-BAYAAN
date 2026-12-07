@@ -74,11 +74,21 @@ export async function GET() {
     const { data: school } = await schoolQuery.maybeSingle();
     if (school?.name) schoolName = school.name;
 
+    // Année scolaire active → « Academic Year: 2026–2027 » du verso.
+    let academicYearName: string | null = null;
+    const { data: years } = await supabase
+      .from('academic_years')
+      .select('name, is_active, start_date')
+      .order('start_date', { ascending: false });
+    const activeYear = (years || []).find((year: any) => year.is_active) || (years || [])[0] || null;
+    if (activeYear?.name) academicYearName = String(activeYear.name);
+
     return NextResponse.json({
       success: true,
       data: {
         people,
         schoolName,
+        academicYearName,
         stats: {
           total: people.length,
           withCard: people.filter((person) => Boolean(person.idNumber)).length,

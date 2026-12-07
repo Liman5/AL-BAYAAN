@@ -57,6 +57,15 @@ textarea {
   src: url('/fonts/poppins-500.woff2') format('woff2');
 }
 
+/* 700 : « Academic Year: … » du verso de la carte */
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/poppins-700.woff2') format('woff2');
+}
+
 @font-face {
   font-family: 'League Spartan';
   font-style: normal;
@@ -126,6 +135,29 @@ textarea {
   font-family: 'Poppins', system-ui, sans-serif;
   font-weight: 500;
   font-size: calc(5.3 * var(--u));
+  color: #000000;
+  /* Le texte s'arrête avant la fenêtre photo : jamais sous la photo. */
+  max-width: 28.4%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Numéro d'ID : il commence plus à gauche, il a donc plus de place. */
+.id-card .id-field--number {
+  max-width: 42%;
+}
+
+/* « Academic Year: … » du verso : texte dynamique (année scolaire active),
+   dessiné par-dessus le fond. Mesures identiques à l'image d'origine. */
+.id-card .id-verso-year {
+  top: calc(6.2 * var(--u));
+  left: 48.66%;
+  transform: translateX(-50%);
+  font-family: 'Poppins', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: calc(10 * var(--u));
+  line-height: 1;
+  white-space: nowrap;
   color: #000000;
 }
 

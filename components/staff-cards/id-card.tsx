@@ -192,9 +192,12 @@ function IdCardQrSlot({
 export function IdCardBack({
   person,
   qrImageUrl,
+  academicYearLabel,
 }: {
   person: StaffCardPerson;
   qrImageUrl?: string | null;
+  /** « Academic Year: 2026–2027 » — année scolaire active de la plateforme. */
+  academicYearLabel?: string | null;
 }) {
   return (
     <div
@@ -203,6 +206,9 @@ export function IdCardBack({
     >
       {/* Aucun texte ajouté : « Academic Year » est dans l'image du verso
           et il n'y a pas de date d'expiration. */}
+      {/* « Academic Year » n'est plus dans l'image : il est dessiné ici à
+          partir de l'année scolaire active (Administration → Années scolaires). */}
+      {academicYearLabel ? <div className="id-verso-year">{academicYearLabel}</div> : null}
       <IdCardQrSlot person={person} qrImageUrl={qrImageUrl} />
     </div>
   );
@@ -212,14 +218,16 @@ export function IdCardBack({
 export function IdCardRow({
   person,
   qrImageUrl,
+  academicYearLabel,
 }: {
   person: StaffCardPerson;
   qrImageUrl?: string | null;
+  academicYearLabel?: string | null;
 }) {
   return (
     <div className="id-sheet-row">
       <IdCardFront person={person} />
-      <IdCardBack person={person} qrImageUrl={qrImageUrl} />
+      <IdCardBack person={person} qrImageUrl={qrImageUrl} academicYearLabel={academicYearLabel} />
     </div>
   );
 }
@@ -228,9 +236,11 @@ export function IdCardRow({
 export function IdCardSheet({
   people,
   qrByProfile,
+  academicYearLabel,
 }: {
   people: StaffCardPerson[];
   qrByProfile?: Record<string, string>;
+  academicYearLabel?: string | null;
 }) {
   return (
     <div className="id-sheet">
@@ -239,6 +249,7 @@ export function IdCardSheet({
           key={person.profileId || person.userId || person.idNumber || person.lastName}
           person={person}
           qrImageUrl={qrByProfile?.[person.profileId] ?? null}
+          academicYearLabel={academicYearLabel}
         />
       ))}
     </div>

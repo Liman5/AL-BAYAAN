@@ -254,6 +254,42 @@ l'original) ; la ligne est éditable en tête de `scripts/verso-contact-draw.ps1
 (`$text`). Sauvegardes : `data/staff-cards/verso-ancien-numero.png` (original) et
 `data/staff-cards/verso-fond-vierge.png` (fond sans la ligne).
 
+---
+
+## 10. « Academic Year » et champs longs
+
+### a) Année scolaire : plus dans l'image
+
+Le texte **« Academic Year: 2026–2027 »** a été retiré de l'image du verso
+(`scripts/verso-contact-inpaint.cjs` l'efface aussi). Il est désormais **dessiné
+par le code**, à l'identique (même position, même taille, Poppins 700 10 pt),
+à partir de l'**année scolaire active** de la plateforme :
+
+- API admin : `/api/admin/staff-cards` → `academicYearName` ;
+- API enseignant : `/api/teacher/id-card` → `academicYearName` ;
+- rendu écran : composant `IdCardBack` (`academicYearLabel`) ;
+- rendu PDF aplati : `buildFlatCardsPdf({ academicYearLabel })` (dessiné en canvas).
+
+👉 Il suffit donc de changer l'année active dans **Administration → Années
+scolaires** : toutes les cartes (aperçu, impression, PDF) affichent la nouvelle
+année. **Aucune image à refaire.**
+
+### b) Anti-débordement des champs longs
+
+Un nom de profession ou une adresse trop longue ne passe plus sous la photo :
+
+- **Réduction automatique** de la police jusqu'à 70 % du corps d'origine ;
+- si cela ne suffit pas, **troncature propre avec « … »** ;
+- limite : 28,4 % de la largeur de carte pour les champs, 42 % pour le numéro
+  d'ID (`CARD_FIELD_MAX_WIDTH` / `CARD_ID_MAX_WIDTH` dans `lib/staffCards.ts`) ;
+- le même comportement s'applique à l'**aperçu HTML** (`max-width` + `...`) et
+  au **PDF à 600 dpi** (mesure réelle du texte en canvas).
+
+Exemple vérifié en PDF : profession
+« Enseignant d arabe et de francais - responsable pedagogique du cycle primaire »
+→ rendue « Enseignant d arabe et de francais -… » sans dépasser sur la photo.
+
+
 
 Les QR du PDF d'origine sont faux et n'ont pas été repris. Seul l'emplacement est conservé
 sur le verso : `left 138` / `top 55` / `60 × 60` pt, soit `56,8 %` / `35,9 %` / `24,7 %` /

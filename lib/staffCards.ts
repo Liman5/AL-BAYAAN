@@ -26,6 +26,35 @@ export const CARD_PHOTO_WINDOW = {
   height: 51.8,
 } as const;
 
+/**
+ * Largeur maximale des champs du recto, en % de la largeur de la carte :
+ * le texte s'arrête avant la fenêtre photo (63,8 %) au lieu de passer
+ * dessous. Au-delà, la police est réduite puis le texte est tronqué (« … »).
+ */
+export const CARD_FIELD_MAX_WIDTH = 28.4;
+
+/** Largeur maximale du numéro d'ID (il commence plus à gauche). */
+export const CARD_ID_MAX_WIDTH = 42;
+
+/**
+ * « Academic Year » du verso : le texte n'est plus dans l'image, il est
+ * dessiné par le code à partir de l'année scolaire active.
+ * Valeurs mesurées sur le verso d'origine (carte 242,88 × 153 pt).
+ */
+export const CARD_VERSO_YEAR = {
+  centerXPercent: 48.66,
+  topPt: 6.2,
+  sizePt: 10,
+} as const;
+
+/** « 2026-2027 » → « Academic Year: 2026–2027 ». */
+export function formatAcademicYearLabel(name?: string | null): string {
+  const raw = String(name || '').trim();
+  if (!raw) return '';
+  const pretty = raw.replace(/\s*[-–—/]\s*/, '–');
+  return `Academic Year: ${pretty}`;
+}
+
 export interface StaffCardPerson {
   profileId: string; // teacher_profiles.id
   userId: string;
