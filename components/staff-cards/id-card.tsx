@@ -57,12 +57,14 @@ const CARD_FIELDS: Array<{
 
 /**
  * Téléphone : 1ʳᵉ ligne à 117,3 pt (comme le libellé « MOBILE »).
- * 2ᵉ numéro à 122,6 pt : la zone libre entre « MOBILE » (y 118→121,8)
- * et « ID N° » (y 129,4) fait 7,6 pt, la ligne tient sans se chevaucher.
+ * 2ᵉ numéro à 122,6 pt ; dans ce cas le numéro d'ID descend à 132,4 pt
+ * (au lieu de 128) pour laisser de l'air entre le 2ᵉ numéro et l'ID.
  */
 const PHONE_FIRST_TOP = 117.3;
 const PHONE_SECOND_TOP = 122.6;
 const PHONE_LEFT = 84;
+const ID_TOP = 128;
+const ID_TOP_TWO_PHONES = 132.4;
 
 function fieldValue(person: StaffCardPerson, key: (typeof CARD_FIELDS)[number]['key']) {
   if (key === 'dateOfBirth') return formatCardDate(person.dateOfBirth);
@@ -102,7 +104,10 @@ export function IdCardFront({ person }: { person: StaffCardPerson }) {
         </div>
       ))}
 
-      <div className="id-field id-field--number" style={{ left: u(48.1), top: u(128) }}>
+      <div
+        className="id-field id-field--number"
+        style={{ left: u(48.1), top: u(phones.length > 1 ? ID_TOP_TWO_PHONES : ID_TOP) }}
+      >
         {person.idNumber ?? ''}
       </div>
 
