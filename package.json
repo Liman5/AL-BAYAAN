@@ -16,7 +16,8 @@
     "db:sql": "node scripts/apply-file.cjs",
     "db:import-staff-cards": "node scripts/import-staff-cards.cjs",
     "db:create-admin": "node scripts/create-admin.cjs",
-    "release:mobile": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/release-mobile.ps1"
+    "release:mobile": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/release-mobile.ps1",
+    "db:import-arabic-students": "node scripts/import-arabic-students.cjs"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

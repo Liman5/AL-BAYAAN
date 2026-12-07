@@ -11,6 +11,53 @@ import { NextResponse } from 'next/server';
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL as string;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY as string;
 
+// Deux variantes de requête : avec les colonnes arabes (migration 37) et
+// sans, pour que la liste continue de fonctionner avant la migration.
+const STUDENT_COLUMNS_WITH_ARABIC = `
+        id,
+        matricule,
+        date_of_birth,
+        gender,
+        status,
+        registration_date,
+        address,
+        parent_id,
+        user_id,
+        notes,
+        list_number,
+        import_key,
+        users (id, email, first_name, last_name, first_name_ar, last_name_ar, phone),
+        student_enrollments (
+          id,
+          class_id,
+          academic_year_id,
+          status,
+          enrollment_date,
+          classes (id, name, level, academic_years (id, name))
+        )
+      `;
+
+const STUDENT_COLUMNS_BASE = `
+        id,
+        matricule,
+        date_of_birth,
+        gender,
+        status,
+        registration_date,
+        address,
+        parent_id,
+        user_id,
+        users (id, email, first_name, last_name, phone),
+        student_enrollments (
+          id,
+          class_id,
+          academic_year_id,
+          status,
+          enrollment_date,
+          classes (id, name, level, academic_years (id, name))
+        )
+      `;
+
 export const runtime = 'nodejs';
 
 function getSupabaseAdmin() {
@@ -30,29 +77,26 @@ export async function GET() {
 
     const supabaseAdmin = getSupabaseAdmin();
 
-    const { data, error } = await supabaseAdmin
+    let data: any[] | null = null;
+    let error: { message: string } | null = null;
+
+    const primary = await supabaseAdmin
       .from('students')
-      .select(`
-        id,
-        matricule,
-        date_of_birth,
-        gender,
-        status,
-        registration_date,
-        address,
-        parent_id,
-        user_id,
-        users (id, email, first_name, last_name, phone),
-        student_enrollments (
-          id,
-          class_id,
-          academic_year_id,
-          status,
-          enrollment_date,
-          classes (id, name, level, academic_years (id, name))
-        )
-      `)
+      .select(STUDENT_COLUMNS_WITH_ARABIC)
       .order('matricule');
+
+    data = primary.data as any[] | null;
+    error = primary.error;
+
+    // Migration 37 pas encore appliquée → on retombe sur les colonnes de base.
+    if (error) {
+      const fallback = await supabaseAdmin
+        .from('students')
+        .select(STUDENT_COLUMNS_BASE)
+        .order('matricule');
+      data = fallback.data as any[] | null;
+      error = fallback.error;
+    }
 
     if (error) {
       return NextResponse.json(
@@ -400,7 +444,7 @@ export async function PATCH(request: Request) {
     }
 
     const body = await request.json();
-    const { id, firstName, lastName, email, phone, classId, parentName, parentPhone, parentEmail, dateOfBirth, address, status } = body;
+    const { id, firstName, lastName, email, phone, classId, parentName, parentPhone, parentEmail, dateOfBirth, address, status, firstNameAr, lastNameAr, notes } = body;
 
     if (!id) {
       return NextResponse.json(
@@ -426,12 +470,22 @@ export async function PATCH(request: Request) {
     }
 
     // 2. Mettre à jour infos utilisateur
-    if (email || firstName || lastName || phone) {
+    if (
+      email ||
+      firstName ||
+      lastName ||
+      phone ||
+      firstNameAr !== undefined ||
+      lastNameAr !== undefined
+    ) {
       const updateData: any = {};
       if (email && email !== student.users?.email) updateData.email = email;
       if (firstName) updateData.first_name = firstName;
       if (lastName) updateData.last_name = lastName;
       if (phone !== undefined) updateData.phone = phone;
+      // Noms arabes (migration 37)
+      if (firstNameAr !== undefined) updateData.first_name_ar = firstNameAr || null;
+      if (lastNameAr !== undefined) updateData.last_name_ar = lastNameAr || null;
 
       if (Object.keys(updateData).length > 0 && student.user_id) {
         await supabaseAdmin.from('users').update(updateData).eq('id', student.user_id);
@@ -447,6 +501,8 @@ export async function PATCH(request: Request) {
     if (dateOfBirth !== undefined) studentUpdate.date_of_birth = dateOfBirth || null;
     if (address !== undefined) studentUpdate.address = address;
     if (status !== undefined) studentUpdate.status = status;
+    // Remarque d'import / notes libres (migration 37)
+    if (notes !== undefined) studentUpdate.notes = notes || null;
 
     if (Object.keys(studentUpdate).length > 0) {
       const { error: updateError } = await supabaseAdmin

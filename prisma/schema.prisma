@@ -135,6 +135,9 @@ model User {
   passwordHash String
   firstName    String
   lastName     String
+  // Noms en arabe (affichage de droite à gauche) — migration 37.
+  firstNameAr  String?    @map("first_name_ar")
+  lastNameAr   String?    @map("last_name_ar")
   status       UserStatus @default(ACTIVE)
   phone        String?
   avatarUrl    String?
@@ -288,13 +291,18 @@ model TeacherProfile {
 // ——— PROFIL ÉLÈVE ———
 model Student {
   id            String        @id @default(cuid())
-  matricule     String        @unique
+  matricule     String?       @unique
   dateOfBirth   DateTime?
   gender        String?
   address       String?
   photoUrl      String?
   status        StudentStatus @default(ACTIVE)
   registrationDate DateTime  @default(now())
+
+  // — Import (migration 37) —
+  notes         String?
+  listNumber    Int?          @map("list_number")
+  importKey     String?       @unique @map("import_key")
 
   userId String @unique
   user   User   @relation(fields: [userId], references: [id])

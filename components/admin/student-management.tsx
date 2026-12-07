@@ -19,14 +19,27 @@ export const StudentList: React.FC<StudentListProps> = ({
   classFilter,
   searchQuery = '',
 }) => {
+  const query = searchQuery.trim().toLowerCase();
   const filteredStudents = students
     .filter((s) => !classFilter || s.classId === classFilter)
-    .filter(
-      (s) =>
-        s.firstName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        s.lastName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        s.matricule.toLowerCase().includes(searchQuery.toLowerCase())
-    );
+    .filter((s) => {
+      if (!query) return true;
+      // La recherche fonctionne en phonétique (latin) ET en arabe.
+      const haystack = [
+        s.firstName,
+        s.lastName,
+        s.firstNameAr,
+        s.lastNameAr,
+        `${s.firstNameAr || ''} ${s.lastNameAr || ''}`,
+        `${s.lastNameAr || ''} ${s.firstNameAr || ''}`,
+        s.matricule,
+        s.className,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(query);
+    });
 
   if (filteredStudents.length === 0) {
     return (
@@ -53,7 +66,25 @@ export const StudentList: React.FC<StudentListProps> = ({
           {filteredStudents.map((student) => (
             <tr key={student.id} className="hover:bg-gray-50 transition-colors">
               <td className="px-3 lg:px-4 py-3 text-sm lg:text-base font-medium text-gray-900">
-                {student.firstName} {student.lastName}
+                <div className="flex flex-col">
+                  <span>
+                    {student.firstName} {student.lastName}
+                  </span>
+                  {(student.firstNameAr || student.lastNameAr) && (
+                    <span
+                      className="text-arabic mt-0.5 text-sm font-normal text-emerald-800"
+                      dir="rtl"
+                      lang="ar"
+                    >
+                      {student.firstNameAr} {student.lastNameAr}
+                    </span>
+                  )}
+                  {student.notes && (
+                    <span className="mt-0.5 text-[11px] font-normal text-amber-700">
+                      ⚠ {student.notes}
+                    </span>
+                  )}
+                </div>
               </td>
               <td className="px-3 lg:px-4 py-3 text-xs lg:text-sm text-gray-600 hidden sm:table-cell">{student.matricule}</td>
               <td className="px-3 lg:px-4 py-3 text-xs lg:text-sm text-gray-600 hidden lg:table-cell">{student.className}</td>
@@ -193,6 +224,42 @@ export const StudentForm: React.FC<StudentFormProps> = ({
         </div>
       </div>
 
+      {/* Noms en arabe (affichage de droite à gauche) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 rounded-lg bg-emerald-50/60 p-4 ring-1 ring-emerald-100">
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">
+            Prénom (arabe)
+          </label>
+          <input
+            type="text"
+            name="firstNameAr"
+            dir="rtl"
+            lang="ar"
+            value={formData.firstNameAr || ''}
+            onChange={handleChange}
+            placeholder="الاسم الشخصي"
+            className="text-arabic w-full px-4 py-2 border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          />
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">Nom (arabe)</label>
+          <input
+            type="text"
+            name="lastNameAr"
+            dir="rtl"
+            lang="ar"
+            value={formData.lastNameAr || ''}
+            onChange={handleChange}
+            placeholder="اسم العائلة"
+            className="text-arabic w-full px-4 py-2 border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          />
+        </div>
+        <p className="md:col-span-2 text-xs text-emerald-800">
+          Les deux noms (phonétique et arabe) sont utilisés par la recherche. Laissez vide pour un
+          élève sans nom arabe.
+        </p>
+      </div>
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">Email</label>
@@ -282,6 +349,23 @@ export const StudentForm: React.FC<StudentFormProps> = ({
             className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
+      </div>
+
+      {/* Notes / remarque d'import */}
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-2">
+          Notes (remarque d’import, corrections à faire…)
+        </label>
+        <textarea
+          name="notes"
+          rows={2}
+          value={formData.notes || ''}
+          onChange={(event) =>
+            setFormData((prev) => ({ ...prev, notes: event.target.value }))
+          }
+          placeholder="Ex. : à vérifier — présent uniquement sur la liste de septembre"
+          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+        />
       </div>
 
       <div className="flex justify-end gap-3 pt-4 border-t border-gray-200">

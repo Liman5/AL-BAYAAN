@@ -79,6 +79,8 @@ export async function fetchAdminStudents() {
 export async function createStudent(data: {
   firstName: string;
   lastName: string;
+  firstNameAr?: string;
+  lastNameAr?: string;
   email?: string;
   phone?: string;
   classId?: string;
@@ -108,6 +110,9 @@ export async function createStudent(data: {
 export async function updateStudent(id: string, data: Partial<{
   firstName: string;
   lastName: string;
+  firstNameAr: string;
+  lastNameAr: string;
+  notes: string;
   email: string;
   phone: string;
   classId: string;

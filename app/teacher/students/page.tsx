@@ -90,6 +90,8 @@ export default function StudentsPage() {
   const displayStudents = (dbStudents as any[]).map((s: any) => ({
     id: s.id,
     name: `${s.users?.first_name || ''} ${s.users?.last_name || ''}`.trim() || s.matricule || 'Inconnu',
+    nameAr: `${s.users?.first_name_ar || ''} ${s.users?.last_name_ar || ''}`.trim(),
+    notes: s.notes || '',
     matricule: s.matricule || '',
     email: s.users?.email || '',
     classId: s.classId || '',
@@ -107,6 +109,7 @@ export default function StudentsPage() {
 
   const filteredStudents = displayStudents.filter(student =>
     student.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (student.nameAr || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
     student.matricule.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
@@ -291,6 +294,18 @@ export default function StudentsPage() {
                         </div>
                         <div>
                           <p className="font-semibold text-slate-900">{student.name}</p>
+                          {student.nameAr && (
+                            <p
+                              className="text-arabic text-sm text-emerald-800"
+                              dir="rtl"
+                              lang="ar"
+                            >
+                              {student.nameAr}
+                            </p>
+                          )}
+                          {student.notes && (
+                            <p className="text-[11px] text-amber-700">⚠ {student.notes}</p>
+                          )}
                           {student.email && (
                             <p className="flex items-center gap-1 text-xs text-slate-500">
                               <Mail size={12} />

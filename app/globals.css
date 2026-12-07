@@ -65,6 +65,38 @@ textarea {
   src: url('/fonts/league-spartan-700.woff2') format('woff2');
 }
 
+/* Arabe (élèves de la section arabe) — police Naskh, licence OFL */
+@font-face {
+  font-family: 'Noto Naskh Arabic';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/fonts/noto-naskh-arabic.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}
+
+@font-face {
+  font-family: 'Noto Naskh Arabic';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/fonts/noto-naskh-arabic-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+2000-206F, U+2122, U+2191, U+2193, U+2212, U+2215,
+    U+FEFF, U+FFFD;
+}
+
+/* Texte arabe : lecture de droite à gauche, police dédiée.
+   `unicode-bidi: isolate` évite que l'arabe perturbe les lignes latines
+   qui l'entourent (listes, tableaux, badges). */
+.text-arabic,
+[dir='rtl'] {
+  font-family: 'Noto Naskh Arabic', 'Segoe UI', Tahoma, sans-serif;
+  direction: rtl;
+  unicode-bidi: isolate;
+  text-align: right;
+  line-height: 1.9;
+}
+
 /* ============================================================
    CARTE D'IDENTITÉ — CR80 (85,6 × 54 mm)
    Reprise exacte de cartes-al-bayaan/cards.html :

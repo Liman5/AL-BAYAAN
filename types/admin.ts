@@ -25,6 +25,12 @@ export interface Student {
   id: string;
   firstName: string;
   lastName: string;
+  /** Prénom en arabe (affiché de droite à gauche) — migration 37. */
+  firstNameAr?: string;
+  /** Nom de famille en arabe — migration 37. */
+  lastNameAr?: string;
+  /** Numéro de la liste d'origine — migration 37. */
+  listNumber?: number | null;
   email?: string;
   phone?: string;
   parentPhone?: string;
