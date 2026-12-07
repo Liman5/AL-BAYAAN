@@ -56,15 +56,20 @@ const CARD_FIELDS: Array<{
 ];
 
 /**
- * Téléphone : 1ʳᵉ ligne à 117,3 pt (comme le libellé « MOBILE »).
- * 2ᵉ numéro à 122,6 pt ; dans ce cas le numéro d'ID descend à 132,4 pt
- * (au lieu de 128) pour laisser de l'air entre le 2ᵉ numéro et l'ID.
+ * Téléphone : 1ʳᵉ ligne à 117,3 pt = pile sur le libellé « MOBILE » du
+ * fond (mesuré : glyphes 590→609 px pour un libellé à 590→608 px).
+ *
+ * Deux numéros : les deux lignes passent en 4,6 pt (classe
+ * `id-field--phone-double`) pour tenir dans l'espace entre « MOBILE »
+ * et « ID N° » ; le second numéro s'imprime sous le premier.
+ *
+ * Le numéro d'ID ne bouge JAMAIS (128,5 pt) : il reste aligné avec son
+ * libellé « ID N° » du fond, quel que soit le nombre de téléphones.
  */
 const PHONE_FIRST_TOP = 117.3;
-const PHONE_SECOND_TOP = 122.6;
+const PHONE_SECOND_TOP = 122;
 const PHONE_LEFT = 84;
-const ID_TOP = 128;
-const ID_TOP_TWO_PHONES = 132.4;
+const ID_TOP = 128.5;
 
 function fieldValue(person: StaffCardPerson, key: (typeof CARD_FIELDS)[number]['key']) {
   if (key === 'dateOfBirth') return formatCardDate(person.dateOfBirth);
@@ -94,7 +99,7 @@ export function IdCardFront({ person }: { person: StaffCardPerson }) {
       {phones.map((phone, index) => (
         <div
           key={`phone-${index}`}
-          className="id-field"
+          className={`id-field id-field--phone${phones.length > 1 ? ' id-field--phone-double' : ''}`}
           style={{
             left: u(PHONE_LEFT),
             top: u(index === 0 ? PHONE_FIRST_TOP : PHONE_SECOND_TOP),
@@ -106,7 +111,7 @@ export function IdCardFront({ person }: { person: StaffCardPerson }) {
 
       <div
         className="id-field id-field--number"
-        style={{ left: u(48.1), top: u(phones.length > 1 ? ID_TOP_TWO_PHONES : ID_TOP) }}
+        style={{ left: u(48.1), top: u(ID_TOP) }}
       >
         {person.idNumber ?? ''}
       </div>

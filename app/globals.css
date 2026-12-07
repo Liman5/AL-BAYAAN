@@ -109,6 +109,13 @@ textarea {
   font-size: calc(8 * var(--u));
 }
 
+/* Deux numéros de téléphone : les deux lignes passent en 4,6 pt pour
+   tenir entre le libellé « MOBILE » et le libellé « ID N° » du fond
+   (même corps pour les deux lignes → aspect régulier). */
+.id-card .id-field--phone-double {
+  font-size: calc(4.6 * var(--u));
+}
+
 /* Fenêtre photo : la photo est placée SOUS un cadre PNG
    (photo_frame.png, coins arrondis, intérieur transparent) qui masque
    ses bords et dessine la bordure verte. Aucun border-radius ni

@@ -125,6 +125,24 @@ Le verso est une image fournie par l'école : elle contient déjà
 « Academic Year: 2026–2027 ». **Aucune date d'expiration** n'est affichée (les cartes peuvent
 être renouvelées sans date). Rien n'est donc rendu par le code sur le verso, hormis le QR code.
 
+## 3 quater. Téléphone : un ou deux numéros
+
+Le recto affiche le premier numéro sur la ligne du libellé « MOBILE » ;
+**un second numéro s'imprime automatiquement en dessous** (saisie :
+deux numéros séparés par « / », « | », « ; », « , », un retour à la ligne
+ou « et »).
+
+| Cas | Corps | Ligne 1 | Ligne 2 | Numéro d'ID |
+|---|---|---|---|---|
+| 1 numéro | 5,3 pt | 117,3 pt | — | 128,5 pt |
+| 2 numéros | 4,6 pt | 117,3 pt | 122 pt | 128,5 pt |
+
+Le numéro d'ID **ne bouge jamais** : il reste aligné avec son libellé
+« ID N° » du fond. Positions vérifiées au pixel dans Chrome
+(libellé « MOBILE » 590→608 px, téléphone 1 = 589→606 px ;
+libellé « ID N° » 646→675 px, ID 645→671 px ; 17 px d'air entre le
+2ᵉ numéro et l'ID).
+
 ## 4. Interface
 
 - **Administration** : menu « Cartes d'identité » (`/admin?page=id-cards`).
