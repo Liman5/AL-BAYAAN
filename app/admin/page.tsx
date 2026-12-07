@@ -449,9 +449,38 @@ export default function AdminDashboard() {
     }
   };
 
-  const handleDeleteStudent = (studentId: string) => {
-    if (confirm('Êtes-vous sûr de vouloir supprimer cet élève?')) {
-      setStudents(students.filter((s) => s.id !== studentId));
+  const handleDeleteStudent = async (studentId: string) => {
+    const target = students.find((s) => s.id === studentId);
+    const label = target ? `${target.firstName} ${target.lastName}`.trim() : 'cet élève';
+
+    if (
+      !confirm(
+        `SUPPRIMER DÉFINITIVEMENT ${label} ?\n\n` +
+          'Le profil, le compte, le QR ainsi que ses inscriptions, notes et présences ' +
+          'seront supprimés. Action réservée au super administrateur.',
+      )
+    ) {
+      return;
+    }
+
+    try {
+      const response = await fetch('/api/admin/student-account', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ studentId, action: 'delete' }),
+      });
+      const payload = await response.json();
+
+      if (!response.ok || !payload?.success) {
+        alert(payload?.message || 'Suppression impossible.');
+        return;
+      }
+
+      setStudents((current) => current.filter((s) => s.id !== studentId));
+      setRefreshKey((key) => key + 1);
+      alert(payload.message || 'Élève supprimé.');
+    } catch (error: any) {
+      alert(error?.message || 'Suppression impossible.');
     }
   };
 

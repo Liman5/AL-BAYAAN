@@ -289,9 +289,26 @@ class ValidationOverlay extends StatelessWidget {
   }
 
   /// Photo du membre du personnel (celle de sa carte d'identité).
-  /// L'URL est fournie par la plateforme lors de la synchronisation ;
-  /// si elle est indisponible (hors ligne), on retombe sur les initiales.
+  /// On utilise d'abord le fichier téléchargé localement (cache hors ligne),
+  /// puis l'URL distante, puis les initiales.
   Widget _staffAvatar(StaffMember staff, FeedbackVisual visual) {
+    final localPath = staff.photoLocalPath;
+    if (localPath != null && localPath.isNotEmpty) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: Image.file(
+          File(localPath),
+          width: 78,
+          height: 78,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => _staffNetworkAvatar(staff, visual),
+        ),
+      );
+    }
+    return _staffNetworkAvatar(staff, visual);
+  }
+
+  Widget _staffNetworkAvatar(StaffMember staff, FeedbackVisual visual) {
     final url = staff.photoRemoteUrl;
     if (url != null && url.isNotEmpty) {
       return ClipRRect(

@@ -45,6 +45,9 @@ class AppConfig {
   /// Dossier local (dans les documents de l'application) des photos élèves.
   static const String studentPhotosFolder = 'student_photos';
 
+  /// Dossier local des photos du personnel (carte d'identité).
+  static const String staffPhotosFolder = 'staff_photos';
+
   /// Dossier local des exports CSV.
   static const String exportFolder = 'exports';
 }

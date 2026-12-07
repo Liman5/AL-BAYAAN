@@ -107,4 +107,13 @@ class StaffRepository {
   }
 
   Future<int> deleteAllStaff() => _db.delete(_db.staffMembers).go();
+
+  /// Liste complète du personnel synchronisé (photos incluses).
+  Future<List<StaffMember>> listStaff() => _db.select(_db.staffMembers).get();
+
+  /// Enregistre le chemin local de la photo (cache hors ligne).
+  Future<void> setPhotoPath(String id, String path) async {
+    await (_db.update(_db.staffMembers)..where((t) => t.id.equals(id)))
+        .write(StaffMembersCompanion(photoLocalPath: Value(path)));
+  }
 }

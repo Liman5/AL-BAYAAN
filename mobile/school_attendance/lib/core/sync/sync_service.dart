@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../features/staff/data/staff_photo_service.dart';
 import '../../features/staff/data/staff_repository.dart';
 import '../../features/students/data/student_repository.dart';
 import '../../features/sync/data/log_repository.dart';
@@ -44,6 +45,9 @@ class SyncService {
   final StaffRepository _staff;
   final LogRepository _logs;
   final Clock _clock;
+
+  /// Cache local des photos du personnel (cartes d'identité).
+  late final StaffPhotoService _staffPhotos = StaffPhotoService(_staff);
 
   bool get isConfigured => _api.isConfigured;
 
@@ -194,6 +198,12 @@ class SyncService {
       // Personnel (enseignants + administration)
       if (pull.staff.isNotEmpty) {
         await _staff.applyServerStaff(pull.staff, syncedAt: now);
+        // Photos des cartes d'identité : cache local pour le scanner.
+        try {
+          await _staffPhotos.syncPhotos(pull.staff);
+        } catch (_) {
+          // Le cache photo ne doit jamais bloquer la synchronisation.
+        }
       }
       if (pull.removedStaffCodes.isNotEmpty) {
         await _staff.deactivateStaffByCodes(pull.removedStaffCodes);
