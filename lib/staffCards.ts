@@ -26,6 +26,32 @@ export const CARD_PHOTO_WINDOW = {
   height: 51.8,
 } as const;
 
+/** Dimensions du design d'origine (points) — carte CR80 85,6 × 54 mm. */
+const CARD_DESIGN_SIZE_PT = { width: 242.88, height: 153 } as const;
+
+/**
+ * Format de la fenêtre photo : largeur / hauteur ≈ 0,895 (portrait).
+ *
+ * C'est le format utilisé par le recadrage AVANT téléversement : la
+ * photo envoyée remplit ainsi exactement le cadre de la carte, sans
+ * déformation ni second rognage.
+ */
+export const CARD_PHOTO_ASPECT = Number(
+  (
+    ((CARD_PHOTO_WINDOW.width / 100) * CARD_DESIGN_SIZE_PT.width) /
+    ((CARD_PHOTO_WINDOW.height / 100) * CARD_DESIGN_SIZE_PT.height)
+  ).toFixed(4),
+);
+
+/**
+ * Taille de l'image recadrée envoyée au serveur : 600 px de large,
+ * soit ≈ 600 dpi sur la carte (fenêtre de 70,9 × 79,3 pt).
+ */
+export const CARD_PHOTO_OUTPUT_PX = {
+  width: 600,
+  height: Math.round(600 / CARD_PHOTO_ASPECT),
+} as const;
+
 /**
  * Largeur maximale des champs du recto, en % de la largeur de la carte :
  * le texte s'arrête avant la fenêtre photo (63,8 %) au lieu de passer

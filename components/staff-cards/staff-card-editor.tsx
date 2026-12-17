@@ -1,8 +1,14 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Loader2, Save, Upload, X } from 'lucide-react';
-import { CARD_PHOTO_WINDOW, formatCardDate, type StaffCardPerson } from '@/lib/staffCards';
+import {
+  CARD_PHOTO_OUTPUT_PX,
+  CARD_PHOTO_WINDOW,
+  formatCardDate,
+  type StaffCardPerson,
+} from '@/lib/staffCards';
+import StaffPhotoCropper from '@/components/staff-cards/staff-photo-cropper';
 
 // ============================================================
 // AL-BAYAAN — Formulaire de modification d'une carte d'identité
@@ -61,34 +67,80 @@ export default function StaffCardEditor({ person, mode, onCancel, onSaved }: Sta
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cropUrlRef = useRef<string | null>(null);
+  const [cropSource, setCropSource] = useState<string | null>(null);
 
   const isAdmin = mode === 'admin';
+
+  // Libère l'URL temporaire de l'image en cours de recadrage au démontage.
+  useEffect(() => {
+    return () => {
+      if (cropUrlRef.current) URL.revokeObjectURL(cropUrlRef.current);
+    };
+  }, []);
 
   const update = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
   };
 
-  const handleUpload = async (file: File) => {
+  /** Ouvre le recadrage : la photo n'est envoyée qu'après validation du cadre. */
+  const openCropper = (file: File) => {
+    setError(null);
+    setMessage(null);
+
+    if (!file.type.startsWith('image/')) {
+      setError('Le fichier doit être une image (JPEG, PNG ou WebP).');
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      setError('Image trop lourde avant recadrage (15 Mo maximum).');
+      return;
+    }
+
+    if (cropUrlRef.current) URL.revokeObjectURL(cropUrlRef.current);
+    const url = URL.createObjectURL(file);
+    cropUrlRef.current = url;
+    setCropSource(url);
+  };
+
+  const closeCropper = () => {
+    if (cropUrlRef.current) {
+      URL.revokeObjectURL(cropUrlRef.current);
+      cropUrlRef.current = null;
+    }
+    setCropSource(null);
+  };
+
+  const handleUpload = async (file: Blob) => {
     setUploading(true);
     setError(null);
+    setMessage(null);
     try {
       const body = new FormData();
-      body.append('file', file);
+      body.append('file', file, `photo-carte-${Date.now()}.jpg`);
       if (isAdmin) body.append('profileId', person.profileId);
 
       const response = await fetch('/api/staff-cards/photo/upload', { method: 'POST', body });
-      const payload = await response.json();
+      const payload = await response.json().catch(() => ({}));
 
       if (!response.ok || !payload?.success) {
-        setError(payload?.message || 'Téléversement impossible.');
-        return;
+        throw new Error(payload?.message || `Téléversement impossible (HTTP ${response.status}).`);
       }
-      update('photoUrl', payload.url);
+      update('photoUrl', payload.url as string);
+      setMessage('Photo téléversée. Enregistrez la carte pour l’appliquer.');
     } catch (err: any) {
-      setError(err?.message || 'Téléversement impossible.');
+      const detail = err?.message || 'Téléversement impossible.';
+      setError(detail);
+      throw err instanceof Error ? err : new Error(detail);
     } finally {
       setUploading(false);
     }
+  };
+
+  /** Appelé par le recadreur : envoie l'image recadrée puis ferme la modale. */
+  const handleCropped = async (blob: Blob) => {
+    await handleUpload(blob);
+    closeCropper();
   };
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -139,10 +191,11 @@ export default function StaffCardEditor({ person, mode, onCancel, onSaved }: Sta
   };
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
-    >
+    <>
+      <form
+        onSubmit={handleSubmit}
+        className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+      >
       <div className="flex items-start justify-between gap-3">
         <div>
           <h3 className="text-base font-bold text-slate-900">
@@ -320,7 +373,9 @@ export default function StaffCardEditor({ person, mode, onCancel, onSaved }: Sta
             )}
             <div>
               <p className="text-sm font-semibold text-slate-800">Photo de la carte</p>
-              <p className="text-[11px] text-slate-500">JPEG, PNG ou WebP — 6 Mo maximum.</p>
+              <p className="text-[11px] text-slate-500">
+                JPEG, PNG ou WebP — recadrage au format portrait de la carte avant l’envoi.
+              </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -331,7 +386,7 @@ export default function StaffCardEditor({ person, mode, onCancel, onSaved }: Sta
               className="hidden"
               onChange={(event) => {
                 const file = event.target.files?.[0];
-                if (file) void handleUpload(file);
+                if (file) openCropper(file);
                 event.target.value = '';
               }}
             />
@@ -342,7 +397,7 @@ export default function StaffCardEditor({ person, mode, onCancel, onSaved }: Sta
               className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-60"
             >
               {uploading ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
-              Changer la photo
+              {form.photoUrl ? 'Changer la photo' : 'Choisir une photo'}
             </button>
             {form.photoUrl && (
               <button
@@ -357,9 +412,11 @@ export default function StaffCardEditor({ person, mode, onCancel, onSaved }: Sta
         </div>
 
         <p className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] leading-relaxed text-emerald-800">
-          La photo est automatiquement placée sous le cadre vert de la carte (fenêtre{' '}
-          {CARD_PHOTO_WINDOW.width} × {CARD_PHOTO_WINDOW.height} % de la carte) : elle est rognée
-          sans déformation, et c’est le cadre qui masque ses bords et dessine les coins arrondis.
+          Avant l’envoi, la photo s’ouvre dans un cadre de recadrage au format exact de la carte
+          ({CARD_PHOTO_OUTPUT_PX.width} × {CARD_PHOTO_OUTPUT_PX.height} px, fenêtre{' '}
+          {CARD_PHOTO_WINDOW.width} × {CARD_PHOTO_WINDOW.height} % de la carte) : faites glisser
+          l’image puis ajustez le zoom. La photo recadrée remplit alors le cadre vert sans
+          déformation ni second rognage.
         </p>
       </div>
 
@@ -391,6 +448,16 @@ export default function StaffCardEditor({ person, mode, onCancel, onSaved }: Sta
           Enregistrer
         </button>
       </div>
-    </form>
+      </form>
+
+      {cropSource && (
+        <StaffPhotoCropper
+          imageSrc={cropSource}
+          title={`${person.firstName} ${person.lastName}`.trim() || 'Photo de la carte'}
+          onCancel={closeCropper}
+          onConfirm={handleCropped}
+        />
+      )}
+    </>
   );
 }

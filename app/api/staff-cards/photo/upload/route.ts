@@ -4,6 +4,7 @@ import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/adminGuard';
 import { getAdminClient, hasSupabaseAdminConfig } from '@/lib/terminalAuth';
+import { hasR2Config, r2PutObject, r2StaffPhotoKey } from '@/lib/r2';
 
 // ============================================================
 // API — Téléversement d'une photo de carte d'identité
@@ -12,9 +13,16 @@ import { getAdminClient, hasSupabaseAdminConfig } from '@/lib/terminalAuth';
 //   (champ `profileId`).
 // * Enseignant : peut changer UNIQUEMENT sa propre photo.
 //
-// Le fichier est écrit dans `data/staff-photos/` et l'URL renvoyée
-// est enregistrée par l'appelant via PATCH (une seule écriture en
-// base, donc aucune incohérence si l'utilisateur annule).
+// Stockage :
+//   1. Cloudflare R2 dès que les variables R2_* sont configurées
+//      (stockage persistant — indispensable sur un hébergement
+//      serverless dont le disque est en lecture seule) ;
+//   2. sinon `data/staff-photos/` (développement local).
+//
+// Dans les deux cas l'URL renvoyée est `/api/staff-cards/photo/<fichier>`
+// (même origine → aucun problème CORS pour l'export PDF canvas), et
+// elle est enregistrée par l'appelant via PATCH (une seule écriture
+// en base, donc aucune incohérence si l'utilisateur annule).
 // ============================================================
 
 export const runtime = 'nodejs';
@@ -22,6 +30,22 @@ export const dynamic = 'force-dynamic';
 
 const PHOTO_DIR = path.join(process.cwd(), 'data', 'staff-photos');
 const MAX_BYTES = 6 * 1024 * 1024;
+
+/** Rôles qui doivent recevoir l'erreur exacte de la garde admin. */
+const ADMIN_ROLES = new Set([
+  'admin',
+  'administrateur',
+  'super_admin',
+  'super-admin',
+  'school_admin',
+  'school-admin',
+  'superadmin',
+  'schooladmin',
+]);
+
+function contentTypeFor(extension: string): string {
+  return extension === 'png' ? 'image/png' : extension === 'webp' ? 'image/webp' : 'image/jpeg';
+}
 
 function detectExtension(buffer: Buffer): string | null {
   if (buffer[0] === 0xff && buffer[1] === 0xd8) return 'jpg';
@@ -79,6 +103,8 @@ export async function POST(request: NextRequest) {
   }
 
   const supabase = getAdminClient();
+  const cookieStore = await cookies();
+  const role = (cookieStore.get('userRole')?.value || '').trim().toLowerCase();
   let profileId = '';
 
   const adminGuard = await requireAdmin();
@@ -91,7 +117,11 @@ export async function POST(request: NextRequest) {
       );
     }
   } else {
-    const cookieStore = await cookies();
+    // Rôle administrateur mais garde refusée (session expirée, profil admin
+    // absent…) : on renvoie l'erreur exacte plutôt que « aucune carte
+    // associée à ce compte », qui masquait la vraie cause.
+    if (ADMIN_ROLES.has(role)) return adminGuard.response;
+
     const userId = cookieStore.get('userId')?.value;
     if (!userId) {
       return NextResponse.json(
@@ -138,17 +168,53 @@ export async function POST(request: NextRequest) {
 
   const slug = slugify(profile.id_number || profile.id, 'staff');
   const filename = `${slug}-${Date.now()}.${extension}`;
+  const contentType = contentTypeFor(extension);
 
+  // 1) Cloudflare R2 — stockage persistant (production).
+  if (hasR2Config()) {
+    try {
+      await r2PutObject({
+        key: r2StaffPhotoKey(filename),
+        body: buffer,
+        contentType,
+        cacheControl: 'public, max-age=31536000, immutable',
+      });
+      return NextResponse.json({
+        success: true,
+        url: `/api/staff-cards/photo/${filename}`,
+        storage: 'r2',
+      });
+    } catch (err: any) {
+      const detail = err?.message || 'erreur inconnue';
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Téléversement vers Cloudflare R2 impossible : ${detail}`,
+        },
+        { status: 502 },
+      );
+    }
+  }
+
+  // 2) Disque local — développement uniquement (non persistant en serverless).
   try {
     await fs.mkdir(PHOTO_DIR, { recursive: true });
     await fs.writeFile(path.join(PHOTO_DIR, filename), buffer);
     return NextResponse.json({
       success: true,
       url: `/api/staff-cards/photo/${filename}`,
+      storage: 'local',
     });
-  } catch {
+  } catch (err: any) {
+    const code = err?.code ? ` (${err.code})` : '';
     return NextResponse.json(
-      { success: false, message: 'Impossible d’enregistrer la photo sur le serveur.' },
+      {
+        success: false,
+        message:
+          `Impossible d’enregistrer la photo sur le serveur${code}. ` +
+          'Configurez Cloudflare R2 (R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, ' +
+          'R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME) pour activer le stockage en ligne.',
+      },
       { status: 500 },
     );
   }

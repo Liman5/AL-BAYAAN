@@ -46,8 +46,37 @@ C'est donc le cadre qui masque les bords de la photo et crée les coins arrondis
 (1215 × 765) : bordure de **18 px** uniforme, x 63,05 % → 93,66 %, y 32,68 % → 86,67 % ;
 la fenêtre photo passe ~9 px sous le cadre → **aucun vide blanc possible**.
 
-Un recadrage manuel (zoom / déplacement) pourra être ajouté sans toucher aux données via
-les variables CSS `--photo-zoom`, `--photo-x`, `--photo-y`, `--photo-origin`.
+### Recadrage avant téléversement
+
+Dans le formulaire « Modifier la carte » (administration ou espace enseignant), choisir une
+photo ouvre d'abord un **cadre de recadrage** au format exact de la fenêtre photo de la carte :
+
+- format portrait `CARD_PHOTO_ASPECT` ≈ **0,895:1** (fenêtre `63,8 / 33,8 / 29,2 / 51,8 %` de la
+  carte) ; déplacement à la souris/au doigt + zoom (1× à 4×) + grille des tiers ;
+- l'image exportée fait **600 × 670 px** (`CARD_PHOTO_OUTPUT_PX`, ≈ 600 dpi sur la carte) et est
+  envoyée en JPEG après validation du cadre ;
+- elle remplit donc exactement le cadre vert, **sans déformation ni second rognage**
+  (`object-fit: cover` reste en secours pour les anciennes photos).
+
+Composant : `components/staff-cards/staff-photo-cropper.tsx`.
+
+### Stockage des photos : Cloudflare R2
+
+`POST /api/staff-cards/photo/upload` écrit la photo :
+
+1. dans **Cloudflare R2** dès que les variables `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`,
+   `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` sont définies (préfixe optionnel `R2_PHOTO_PREFIX`,
+   défaut `staff-cards/`) — stockage **persistant**, indispensable sur un hébergement serverless
+   où le disque est en lecture seule ;
+2. sinon dans `data/staff-photos/` (développement local uniquement).
+
+La signature AWS SigV4 est calculée sans dépendance ajoutée (`lib/r2.ts`, module `crypto`).
+La lecture reste toujours `GET /api/staff-cards/photo/<fichier>` : la route cherche d'abord le
+fichier local (photos importées), puis l'objet R2. Comme l'URL est de même origine que
+l'application, le rendu canvas (PDF aplati) ne rencontre aucun blocage CORS.
+
+En cas d'échec, la réponse JSON contient désormais la cause exacte (statut HTTP R2, code
+d'erreur disque `EROFS`/`EACCES`, session admin expirée, etc.).
 
 ## 2. Import du personnel (rejouable, sans doublon)
 
@@ -93,7 +122,7 @@ de mot de passe / inscription), sans créer de doublon : le profil est déjà ra
 | `public/staff-cards/templates/photo_frame.png`     | cadre vert (coins arrondis, intérieur transparent) posé sur la photo |
 | `public/staff-cards/templates/verso.png`           | fond verso (identique à tous, « Academic Year » inclus) |
 | `public/fonts/*.woff2`                    | Alfa Slab One, Poppins (400/500), League Spartan (hébergées localement) |
-| `data/staff-photos/`                      | photos du personnel (stockage)           |
+| `data/staff-photos/`                      | photos importées du personnel (les nouvelles photos partent dans Cloudflare R2) |
 | `data/staff-cards/verso-avec-textes.png`  | ancien verso (sauvegarde, avec la date d'expiration) |
 
 ## 3 bis. Numéro d'ID automatique
@@ -177,8 +206,8 @@ libellé « ID N° » 646→675 px, ID 645→671 px ; 17 px d'air entre le
 | POST    | `/api/admin/staff-cards/assign-ids`| administration (numéros manquants) |
 | GET     | `/api/teacher/id-card`             | enseignant (sa carte)         |
 | PATCH   | `/api/teacher/id-card`             | enseignant (ses informations) |
-| POST    | `/api/staff-cards/photo/upload`    | administration ou enseignant  |
-| GET     | `/api/staff-cards/photo/[file]`    | lecture des photos            |
+| POST    | `/api/staff-cards/photo/upload`    | administration ou enseignant (photo recadrée → Cloudflare R2) |
+| GET     | `/api/staff-cards/photo/[file]`    | lecture des photos (disque local puis R2) |
 
 ## 7. QR code (à brancher plus tard)
 ## 8. Export PDF « aplati » (imprimeur)
