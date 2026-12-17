@@ -10,6 +10,7 @@ import {
   Pencil,
   Printer,
   Save,
+  Settings,
   Users,
   X,
 } from 'lucide-react';
@@ -18,7 +19,9 @@ import {
   BULLETIN_PERIODS,
   BULLETIN_SUBJECTS,
   DEFAULT_BULLETIN_PERIOD,
+  type AppreciationChoice,
   type AppreciationMode,
+  type BulletinConfig,
   type BulletinGradeValues,
   type BulletinPeriodKey,
 } from '@/lib/bulletins';
@@ -95,6 +98,9 @@ interface BulletinData {
   message: string | null;
   overridesMigrationRequired?: boolean;
   overridesMessage?: string | null;
+  settingsMigrationRequired?: boolean;
+  settingsMessage?: string | null;
+  config?: BulletinConfig;
 }
 
 interface EntryFormState {
@@ -106,7 +112,7 @@ interface EntryFormState {
       inter3: string;
       dev: string;
       compo: string;
-      appreciationMode: AppreciationMode;
+      appreciationMode: AppreciationChoice;
       appreciation: string;
     }
   >;
@@ -119,24 +125,65 @@ interface EntryFormState {
   assiduite: string;
   lieuEdition: string;
   dateEdition: string;
-  /** Distinction du conseil : '' = automatique, 'none' | 'hon' | 'enc' | 'fel'. */
+  /** Distinction : 'inherit' = configuration, 'auto' = calculée, sinon imposée. */
   distinction: string;
-  generalAppreciationMode: AppreciationMode;
+  generalAppreciationMode: AppreciationChoice;
   generalAppreciation: string;
 }
 
-const APPRECIATION_MODE_OPTIONS: Array<{ value: AppreciationMode; label: string }> = [
+interface ConfigFormState {
+  defaultAppreciationMode: AppreciationMode;
+  subjectModes: Record<string, '' | AppreciationMode>;
+  subjectTexts: Record<string, string>;
+  defaultDistinction: string;
+  generalAppreciationMode: AppreciationMode;
+  generalAppreciation: string;
+  lieuEdition: string;
+  dateEdition: string;
+}
+
+/** Choix par élève : suit la configuration globale, ou surcharge explicite. */
+const APPRECIATION_CHOICE_OPTIONS: Array<{ value: AppreciationChoice; label: string }> = [
+  { value: 'inherit', label: 'Selon la configuration du bulletin' },
   { value: 'auto', label: 'Automatique (calculée)' },
   { value: 'custom', label: 'Texte personnalisé' },
   { value: 'blank', label: 'Vide (à écrire à la main)' },
 ];
 
-const DISTINCTION_OPTIONS: Array<{ value: string; label: string }> = [
-  { value: '', label: 'Automatique (selon la moyenne)' },
+const DISTINCTION_CHOICE_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: 'inherit', label: 'Selon la configuration du bulletin' },
+  { value: 'auto', label: 'Automatique (selon la moyenne)' },
   { value: 'none', label: 'Aucune distinction' },
   { value: 'hon', label: "Tableau d'honneur" },
   { value: 'enc', label: 'Encouragements' },
   { value: 'fel', label: 'Félicitations' },
+];
+
+/** Options de configuration globale. */
+const CONFIG_APPRECIATION_OPTIONS: Array<{ value: AppreciationMode; label: string }> = [
+  { value: 'auto', label: 'Remplies automatiquement par le système' },
+  { value: 'blank', label: 'Laissées vides (écrites à la main)' },
+];
+
+const CONFIG_SUBJECT_MODE_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: '', label: 'Selon le réglage global' },
+  { value: 'auto', label: 'Automatique (calculée)' },
+  { value: 'custom', label: 'Texte personnalisé' },
+  { value: 'blank', label: 'Vide (à écrire à la main)' },
+];
+
+const CONFIG_DISTINCTION_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: '', label: 'Calculée automatiquement (selon la moyenne)' },
+  { value: 'none', label: 'Aucune distinction' },
+  { value: 'hon', label: "Tableau d'honneur" },
+  { value: 'enc', label: 'Encouragements' },
+  { value: 'fel', label: 'Félicitations' },
+];
+
+const CONFIG_GENERAL_APPRECIATION_OPTIONS: Array<{ value: AppreciationMode; label: string }> = [
+  { value: 'auto', label: 'Automatique (calculée)' },
+  { value: 'custom', label: 'Texte identique pour tous' },
+  { value: 'blank', label: 'Vide / masquée (à écrire à la main)' },
 ];
 
 const SUMMARY_FIELDS: Array<{ key: keyof Omit<EntryFormState, 'grades'>; label: string; type?: string }> = [
@@ -185,6 +232,10 @@ export default function BulletinsModule() {
   const [entryError, setEntryError] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ title: string; url: string } | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [configOpen, setConfigOpen] = useState(false);
+  const [configForm, setConfigForm] = useState<ConfigFormState | null>(null);
+  const [savingConfig, setSavingConfig] = useState(false);
+  const [configError, setConfigError] = useState<string | null>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   // --- Classes (réutilise l'API admin des classes) ---
@@ -244,13 +295,16 @@ export default function BulletinsModule() {
 
   // --- Fermeture des modales (Échap + défilement bloqué) ---
   useEffect(() => {
-    if (!preview && !editing) return;
+    if (!preview && !editing && !configOpen) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key !== 'Escape') return;
       if (preview) setPreview(null);
-      else if (editing && !saving) {
+      else if (configOpen && !savingConfig) {
+        setConfigOpen(false);
+        setConfigForm(null);
+      } else if (editing && !saving) {
         setEditing(null);
         setEntryForm(null);
       }
@@ -260,7 +314,7 @@ export default function BulletinsModule() {
       document.removeEventListener('keydown', handleKeyDown);
       document.body.style.overflow = previousOverflow;
     };
-  }, [preview, editing, saving]);
+  }, [preview, editing, saving, configOpen, savingConfig]);
 
 
   // --- Aperçu / impression ---
@@ -317,6 +371,82 @@ export default function BulletinsModule() {
     setSelectedIds((current) => (current.length === allIds.length ? [] : allIds));
   };
 
+  // --- Configuration globale du bulletin (tous les élèves) ---
+  const openConfig = () => {
+    setConfigError(null);
+    setNotice(null);
+    const cfg = data?.config;
+    const subjectModes: ConfigFormState['subjectModes'] = {};
+    const subjectTexts: ConfigFormState['subjectTexts'] = {};
+    for (const subject of BULLETIN_SUBJECTS) {
+      subjectModes[subject.id] =
+        (cfg?.subjectAppreciationModes?.[subject.id] as AppreciationMode | undefined) || '';
+      subjectTexts[subject.id] = cfg?.subjectAppreciations?.[subject.id] || '';
+    }
+    setConfigForm({
+      defaultAppreciationMode: (cfg?.defaultAppreciationMode || 'auto') as AppreciationMode,
+      subjectModes,
+      subjectTexts,
+      defaultDistinction: cfg?.defaultDistinction || '',
+      generalAppreciationMode: (cfg?.generalAppreciationMode || 'auto') as AppreciationMode,
+      generalAppreciation: cfg?.generalAppreciation || '',
+      lieuEdition: cfg?.lieuEdition || '',
+      dateEdition: cfg?.dateEdition || '',
+    });
+    setConfigOpen(true);
+  };
+
+  const closeConfig = () => {
+    if (savingConfig) return;
+    setConfigOpen(false);
+    setConfigForm(null);
+    setConfigError(null);
+  };
+
+  const saveConfig = async () => {
+    if (!data?.class || !configForm || savingConfig) return;
+    setSavingConfig(true);
+    setConfigError(null);
+    try {
+      const response = await fetch('/api/admin/bulletin-settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          classId: data.class.id,
+          academicYearId: data.academicYear?.id,
+          period,
+          config: {
+            defaultAppreciationMode: configForm.defaultAppreciationMode,
+            subjectAppreciationModes: Object.fromEntries(
+              Object.entries(configForm.subjectModes).filter(([, mode]) => mode !== ''),
+            ),
+            subjectAppreciations: Object.fromEntries(
+              Object.entries(configForm.subjectTexts).filter(([, text]) => text.trim() !== ''),
+            ),
+            defaultDistinction: configForm.defaultDistinction || null,
+            generalAppreciationMode: configForm.generalAppreciationMode,
+            generalAppreciation: configForm.generalAppreciation,
+            lieuEdition: configForm.lieuEdition,
+            dateEdition: configForm.dateEdition,
+          },
+        }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload?.success) {
+        setConfigError(payload?.message || `Enregistrement impossible (HTTP ${response.status}).`);
+        return;
+      }
+      setConfigOpen(false);
+      setConfigForm(null);
+      setNotice(payload.message || 'Configuration du bulletin enregistrée.');
+      await loadData();
+    } catch (err: any) {
+      setConfigError(err?.message || 'Enregistrement impossible.');
+    } finally {
+      setSavingConfig(false);
+    }
+  };
+
   const printPreview = () => {
     iframeRef.current?.contentWindow?.print();
   };
@@ -334,7 +464,7 @@ export default function BulletinsModule() {
         inter3: numToStr(values?.inter3),
         dev: numToStr(values?.dev),
         compo: numToStr(values?.compo),
-        appreciationMode: (values?.appreciationMode || 'auto') as AppreciationMode,
+        appreciationMode: (values?.appreciationMode || 'inherit') as AppreciationChoice,
         appreciation: values?.appreciation && values.appreciation.trim() ? values.appreciation : '',
       };
     }
@@ -350,8 +480,8 @@ export default function BulletinsModule() {
       assiduite: summary?.assiduite || '',
       lieuEdition: summary?.lieuEdition || '',
       dateEdition: summary?.dateEdition || '',
-      distinction: summary?.distinction || '',
-      generalAppreciationMode: (summary?.generalAppreciationMode || 'auto') as AppreciationMode,
+      distinction: summary?.distinction || 'inherit',
+      generalAppreciationMode: (summary?.generalAppreciationMode || 'inherit') as AppreciationChoice,
       generalAppreciation: summary?.generalAppreciation || '',
     });
     setEditing(student);
@@ -381,7 +511,7 @@ export default function BulletinsModule() {
 
   const updateSubjectAppreciation = (
     subjectId: string,
-    patch: { appreciationMode?: AppreciationMode; appreciation?: string },
+    patch: { appreciationMode?: AppreciationChoice; appreciation?: string },
   ) => {
     setEntryForm((current) =>
       current
@@ -393,7 +523,7 @@ export default function BulletinsModule() {
     );
   };
 
-  const setAllAppreciationModes = (mode: AppreciationMode) => {
+  const setAllAppreciationModes = (mode: AppreciationChoice) => {
     setEntryForm((current) => {
       if (!current) return current;
       const grades: EntryFormState['grades'] = {};
@@ -514,9 +644,49 @@ export default function BulletinsModule() {
                 </p>
               ) : null}
             </div>
+            {data?.config ? (
+              <p className="mt-2 text-xs text-slate-500">
+                Configuration du bulletin :{' '}
+                <span className="font-semibold text-slate-700">
+                  {data.config.defaultAppreciationMode === 'blank'
+                    ? 'appréciations manuscrites'
+                    : data.config.defaultAppreciationMode === 'custom'
+                      ? 'appréciations personnalisées'
+                      : 'appréciations automatiques'}
+                </span>
+                {' · '}distinction{' '}
+                <span className="font-semibold text-slate-700">
+                  {data.config.defaultDistinction
+                    ? ({
+                        none: 'aucune',
+                        hon: "tableau d'honneur",
+                        enc: 'encouragements',
+                        fel: 'félicitations',
+                      } as Record<string, string>)[data.config.defaultDistinction] ||
+                      data.config.defaultDistinction
+                    : 'calculée'}
+                </span>
+                {' · '}moyenne{' '}
+                <span className="font-semibold text-slate-700">
+                  {data.config.generalAppreciationMode === 'blank'
+                    ? 'manuscrite'
+                    : data.config.generalAppreciationMode === 'custom'
+                      ? 'texte commun'
+                      : 'automatique'}
+                </span>
+              </p>
+            ) : null}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={openConfig}
+              className="inline-flex items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100"
+            >
+              <Settings size={14} />
+              Configuration du bulletin
+            </button>
             <button
               type="button"
               onClick={openDemo}
@@ -567,6 +737,12 @@ export default function BulletinsModule() {
         <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           <AlertTriangle size={18} className="mt-0.5 shrink-0" />
           <span>{data.overridesMessage}</span>
+        </div>
+      )}
+      {data?.settingsMigrationRequired && (
+        <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <AlertTriangle size={18} className="mt-0.5 shrink-0" />
+          <span>{data.settingsMessage}</span>
         </div>
       )}
 
@@ -763,6 +939,13 @@ export default function BulletinsModule() {
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
+                      onClick={() => setAllAppreciationModes('inherit')}
+                      className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+                    >
+                      Selon la configuration
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setAllAppreciationModes('auto')}
                       className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 transition-colors hover:bg-slate-50"
                     >
@@ -778,17 +961,19 @@ export default function BulletinsModule() {
                   </div>
                 </div>
                 <p className="mt-1 text-[11px] text-slate-500">
-                  Pour chaque matière : appréciation calculée par le bulletin, texte de votre choix,
-                  ou case laissée vide pour être remplie à la main sur le bulletin imprimé.
+                  Par défaut chaque matière suit la <strong>configuration du bulletin</strong>
+                  (bouton en haut de la page). Ici, vous pouvez surcharger élève par élève :
+                  appréciation calculée, texte de votre choix, ou case laissée vide pour être
+                  remplie à la main.
                 </p>
                 <div className="mt-3 space-y-2">
                   {BULLETIN_SUBJECTS.map((subject) => {
                     const values = entryForm.grades[subject.id];
-                    const mode = values?.appreciationMode || 'auto';
+                    const mode = values?.appreciationMode || 'inherit';
                     return (
                       <div
                         key={subject.id}
-                        className="grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_190px_minmax(0,1fr)]"
+                        className="grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_230px_minmax(0,1fr)]"
                       >
                         <span className="text-sm text-slate-800">
                           {subject.name}
@@ -800,13 +985,13 @@ export default function BulletinsModule() {
                           value={mode}
                           onChange={(event) =>
                             updateSubjectAppreciation(subject.id, {
-                              appreciationMode: event.target.value as AppreciationMode,
+                              appreciationMode: event.target.value as AppreciationChoice,
                             })
                           }
                           aria-label={`Mode d’appréciation — ${subject.name}`}
                           className={inputClass}
                         >
-                          {APPRECIATION_MODE_OPTIONS.map((option) => (
+                          {APPRECIATION_CHOICE_OPTIONS.map((option) => (
                             <option key={option.value} value={option.value}>
                               {option.label}
                             </option>
@@ -827,7 +1012,9 @@ export default function BulletinsModule() {
                           <span className="text-[11px] text-slate-400">
                             {mode === 'blank'
                               ? 'Case vide sur le bulletin (écriture manuscrite)'
-                              : 'Calculée automatiquement'}
+                              : mode === 'auto'
+                                ? 'Calculée automatiquement'
+                                : 'Suit la configuration du bulletin'}
                           </span>
                         )}
                       </div>
@@ -853,7 +1040,7 @@ export default function BulletinsModule() {
                     }
                     className={inputClass}
                   >
-                    {DISTINCTION_OPTIONS.map((option) => (
+                    {DISTINCTION_CHOICE_OPTIONS.map((option) => (
                       <option key={option.value} value={option.value}>
                         {option.label}
                       </option>
@@ -869,13 +1056,16 @@ export default function BulletinsModule() {
                     onChange={(event) =>
                       setEntryForm((current) =>
                         current
-                          ? { ...current, generalAppreciationMode: event.target.value as AppreciationMode }
+                          ? {
+                              ...current,
+                              generalAppreciationMode: event.target.value as AppreciationChoice,
+                            }
                           : current,
                       )
                     }
                     className={inputClass}
                   >
-                    {APPRECIATION_MODE_OPTIONS.map((option) => (
+                    {APPRECIATION_CHOICE_OPTIONS.map((option) => (
                       <option key={option.value} value={option.value}>
                         {option.label}
                       </option>
@@ -956,6 +1146,279 @@ export default function BulletinsModule() {
         </div>
       )}
 
+
+      {/* Modale — Configuration globale du bulletin (tous les élèves) */}
+      {configOpen && configForm && data?.class && (
+        <div
+          className="fixed inset-0 z-[74] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Configuration du bulletin"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeConfig();
+          }}
+        >
+          <div className="flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 p-5">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Configuration du bulletin</h3>
+                <p className="mt-1 text-xs text-slate-500">
+                  {data.documentLabel} · {data.class.name}
+                  {data.academicYear ? ` · ${data.academicYear.name}` : ''} — réglages enregistrés
+                  une seule fois et appliqués à <strong>tous les bulletins</strong> de la classe.
+                  Les réglages individuels (par élève) restent prioritaires.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeConfig}
+                disabled={savingConfig}
+                aria-label="Fermer"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 disabled:opacity-50"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-5">
+              <h4 className="text-sm font-bold text-slate-900">Appréciations des matières</h4>
+              <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                <label className="block">
+                  <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                    Réglage global (toutes les matières)
+                  </span>
+                  <select
+                    value={configForm.defaultAppreciationMode}
+                    onChange={(event) =>
+                      setConfigForm((current) =>
+                        current
+                          ? { ...current, defaultAppreciationMode: event.target.value as AppreciationMode }
+                          : current,
+                      )
+                    }
+                    className={inputClass}
+                  >
+                    {CONFIG_APPRECIATION_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <p className="mt-1 text-[11px] text-slate-500">
+                Choisissez si les appréciations des matières sont remplies automatiquement par le
+                système ou laissées vides pour être écrites à la main (au bic). Vous pouvez
+                surcharger matière par matière ci-dessous.
+              </p>
+
+              <div className="mt-3 space-y-2">
+                {BULLETIN_SUBJECTS.map((subject) => {
+                  const mode = configForm.subjectModes[subject.id] || '';
+                  return (
+                    <div
+                      key={subject.id}
+                      className="grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_210px_minmax(0,1fr)]"
+                    >
+                      <span className="text-sm text-slate-800">
+                        {subject.name}
+                        {subject.abbr ? (
+                          <span className="ml-1 text-[10px] font-semibold text-amber-700">({subject.abbr})</span>
+                        ) : null}
+                      </span>
+                      <select
+                        value={mode}
+                        onChange={(event) =>
+                          setConfigForm((current) =>
+                            current
+                              ? {
+                                  ...current,
+                                  subjectModes: {
+                                    ...current.subjectModes,
+                                    [subject.id]: event.target.value as '' | AppreciationMode,
+                                  },
+                                }
+                              : current,
+                          )
+                        }
+                        aria-label={`Mode d’appréciation global — ${subject.name}`}
+                        className={inputClass}
+                      >
+                        {CONFIG_SUBJECT_MODE_OPTIONS.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                      {mode === 'custom' ? (
+                        <input
+                          type="text"
+                          value={configForm.subjectTexts[subject.id] || ''}
+                          onChange={(event) =>
+                            setConfigForm((current) =>
+                              current
+                                ? {
+                                    ...current,
+                                    subjectTexts: {
+                                      ...current.subjectTexts,
+                                      [subject.id]: event.target.value,
+                                    },
+                                  }
+                                : current,
+                            )
+                          }
+                          placeholder="Texte affiché pour tous les élèves…"
+                          aria-label={`Texte d’appréciation global — ${subject.name}`}
+                          className={inputClass}
+                        />
+                      ) : (
+                        <span className="text-[11px] text-slate-400">
+                          {mode === ''
+                            ? 'Suit le réglage global'
+                            : mode === 'blank'
+                              ? 'Case vide sur tous les bulletins'
+                              : 'Calculée automatiquement pour tous'}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <h4 className="mt-5 text-sm font-bold text-slate-900">
+                Distinction & appréciation générale
+              </h4>
+              <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                <label className="block">
+                  <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                    Distinction par défaut (tous les bulletins)
+                  </span>
+                  <select
+                    value={configForm.defaultDistinction}
+                    onChange={(event) =>
+                      setConfigForm((current) =>
+                        current ? { ...current, defaultDistinction: event.target.value } : current,
+                      )
+                    }
+                    className={inputClass}
+                  >
+                    {CONFIG_DISTINCTION_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                    Appréciation de la moyenne générale
+                  </span>
+                  <select
+                    value={configForm.generalAppreciationMode}
+                    onChange={(event) =>
+                      setConfigForm((current) =>
+                        current
+                          ? {
+                              ...current,
+                              generalAppreciationMode: event.target.value as AppreciationMode,
+                            }
+                          : current,
+                      )
+                    }
+                    className={inputClass}
+                  >
+                    {CONFIG_GENERAL_APPRECIATION_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {configForm.generalAppreciationMode === 'custom' && (
+                  <label className="block sm:col-span-2">
+                    <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                      Texte de l’appréciation de la moyenne (identique pour tous)
+                    </span>
+                    <input
+                      type="text"
+                      value={configForm.generalAppreciation}
+                      onChange={(event) =>
+                        setConfigForm((current) =>
+                          current ? { ...current, generalAppreciation: event.target.value } : current,
+                        )
+                      }
+                      placeholder="Ex. Semestre satisfaisant, poursuivez vos efforts."
+                      className={inputClass}
+                    />
+                  </label>
+                )}
+              </div>
+
+              <h4 className="mt-5 text-sm font-bold text-slate-900">Édition par défaut</h4>
+              <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                <label className="block">
+                  <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                    Fait à (si l’élève n’a pas de valeur)
+                  </span>
+                  <input
+                    type="text"
+                    value={configForm.lieuEdition}
+                    onChange={(event) =>
+                      setConfigForm((current) =>
+                        current ? { ...current, lieuEdition: event.target.value } : current,
+                      )
+                    }
+                    placeholder="Ex. Lomé"
+                    className={inputClass}
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                    Le (si l’élève n’a pas de valeur)
+                  </span>
+                  <input
+                    type="text"
+                    value={configForm.dateEdition}
+                    onChange={(event) =>
+                      setConfigForm((current) =>
+                        current ? { ...current, dateEdition: event.target.value } : current,
+                      )
+                    }
+                    placeholder="Ex. 20/12/2026"
+                    className={inputClass}
+                  />
+                </label>
+              </div>
+
+              {configError && (
+                <p className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+                  {configError}
+                </p>
+              )}
+            </div>
+
+            <div className="flex justify-end gap-3 border-t border-slate-100 p-4">
+              <button
+                type="button"
+                onClick={closeConfig}
+                disabled={savingConfig}
+                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                onClick={saveConfig}
+                disabled={savingConfig}
+                className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
+              >
+                {savingConfig ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
+                Enregistrer la configuration
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Aperçu / impression du bulletin officiel */}
       {preview && (

@@ -153,3 +153,30 @@ appréciation/distinction sont ignorés et un bandeau le signale.
 - **Espace enseignant (lecture seule)** : liste à cases à cocher → **« Afficher la sélection (N) »**
   ou **« Toute la classe »**, puis Imprimer / PDF.
 - Côté API : `/api/bulletins/render?...&studentIds=id1,id2,id3` (ordre de la classe conservé).
+
+
+## 9. Configuration globale du bulletin (migration 40)
+
+Bouton **« Configuration du bulletin »** (administration → Rapports & bulletins) : l'admin règle
+**une seule fois** pour la classe + l'année + la période, et la configuration s'applique à
+**tous les bulletins** (tous les élèves) :
+
+- **Appréciations des matières** : réglage global **remplies automatiquement** ou
+  **laissées vides (écriture à la main / au bic)**, avec surcharge par matière
+  (`Selon le réglage global` / `Automatique` / `Texte personnalisé` / `Vide`).
+- **Distinction par défaut** : calculée selon la moyenne, aucune, tableau d'honneur,
+  encouragements ou félicitations.
+- **Appréciation de la moyenne générale** : automatique, texte identique pour tous, ou vide.
+- **Édition par défaut** : « Fait à … » / « le … » appliqués quand l'élève n'a pas de valeur.
+
+Les réglages individuels (par élève, pop-up « Modifier le bulletin ») restent disponibles en
+**surcharge** : chaque champ propose `Selon la configuration du bulletin` (défaut = `inherit`),
+`Automatique`, `Personnalisé` ou `Vide`. Dans la base, `NULL` = suivre la configuration.
+
+Table : `bulletin_settings` (une ligne par classe + année + période), migration
+`prisma/sql/40-bulletin-settings.sql` (rend aussi `bulletin_grades.appreciation_mode` et
+`bulletin_summaries.general_appreciation_mode` nullables pour l'héritage ; les valeurs `auto`
+existantes redeviennent `NULL`). Sans cette migration, les notes restent enregistrables
+(repli automatique + bandeau) mais la configuration n'est pas sauvegardée.
+
+API : `GET/PUT /api/admin/bulletin-settings` (admin).

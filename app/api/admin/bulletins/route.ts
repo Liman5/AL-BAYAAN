@@ -5,8 +5,8 @@ import {
   BULLETIN_PERIODS,
   BULLETIN_SUBJECTS,
   BULLETIN_SUBJECT_IDS,
-  normaliseAppreciationMode,
-  normaliseDistinction,
+  normaliseAppreciationChoice,
+  normaliseDistinctionChoice,
   normalisePeriod,
   toNote,
   toText,
@@ -14,8 +14,10 @@ import {
 import {
   BULLETIN_MIGRATION_HINT,
   BULLETIN_OVERRIDES_MIGRATION_HINT,
+  BULLETIN_SETTINGS_MIGRATION_HINT,
   isMissingColumnError,
   isMissingTableError,
+  isNotNullViolation,
   loadBulletinData,
 } from '@/lib/bulletinsServer';
 
@@ -95,6 +97,9 @@ export async function GET(request: NextRequest) {
       message: result.message || null,
       overridesMigrationRequired: Boolean(result.overridesMigrationRequired),
       overridesMessage: result.overridesMessage || null,
+      settingsMigrationRequired: Boolean(result.settingsMigrationRequired),
+      settingsMessage: result.settingsMessage || null,
+      config: result.config,
     },
   });
 }
@@ -175,7 +180,13 @@ export async function PUT(request: NextRequest) {
 
   const now = new Date().toISOString();
   const validSubjectIds = new Set(BULLETIN_SUBJECT_IDS);
-  let overridesWarning = false;
+  let missingOverridesColumns = false;
+  let missingSettingsTable = false;
+
+  const toStoredAppreciationMode = (value: unknown): string | null => {
+    const choice = normaliseAppreciationChoice(value);
+    return choice === 'inherit' ? null : choice;
+  };
 
   const gradesInput =
     body?.grades && typeof body.grades === 'object' ? (body.grades as Record<string, any>) : {};
@@ -195,29 +206,35 @@ export async function PUT(request: NextRequest) {
       compo: toNote(values?.compo),
       professeur: toText(values?.professeur),
       appreciation: toText(values?.appreciation),
-      appreciation_mode: normaliseAppreciationMode(values?.appreciationMode),
+      appreciation_mode: toStoredAppreciationMode(values?.appreciationMode),
       updated_at: now,
     }));
 
   if (gradeRows.length > 0) {
-    let upsertError: any = (
-      await supabase
+    const upsertGrades = (rows: Array<Record<string, unknown>>) =>
+      supabase
         .from('bulletin_grades')
-        .upsert(gradeRows, { onConflict: 'student_id,class_id,academic_year_id,period,subject_id' })
-    ).error;
+        .upsert(rows, { onConflict: 'student_id,class_id,academic_year_id,period,subject_id' });
+
+    let currentRows: Array<Record<string, unknown>> = gradeRows;
+    let upsertError: any = (await upsertGrades(currentRows)).error;
 
     // Migration 39 pas encore appliquée : on enregistre quand même les notes
     // (sans le mode d'appréciation) et on le signale à l'appelant.
     if (upsertError && isMissingColumnError(upsertError)) {
-      overridesWarning = true;
-      const rowsWithoutMode = gradeRows.map(({ appreciation_mode, ...rest }) => rest);
-      upsertError = (
-        await supabase
-          .from('bulletin_grades')
-          .upsert(rowsWithoutMode, {
-            onConflict: 'student_id,class_id,academic_year_id,period,subject_id',
-          })
-      ).error;
+      missingOverridesColumns = true;
+      currentRows = gradeRows.map(({ appreciation_mode, ...rest }) => rest);
+      upsertError = (await upsertGrades(currentRows)).error;
+    }
+
+    // Migration 40 pas encore appliquée : la colonne reste NOT NULL ('auto').
+    if (upsertError && isNotNullViolation(upsertError)) {
+      missingSettingsTable = true;
+      currentRows = gradeRows.map((row) => ({
+        ...row,
+        appreciation_mode: row.appreciation_mode ?? 'auto',
+      }));
+      upsertError = (await upsertGrades(currentRows)).error;
     }
 
     if (upsertError) {
@@ -257,33 +274,42 @@ export async function PUT(request: NextRequest) {
       assiduite: toText(summaryInput.assiduite),
       lieu_edition: toText(summaryInput.lieuEdition),
       date_edition: toText(summaryInput.dateEdition),
-      distinction: normaliseDistinction(summaryInput.distinction),
-      general_appreciation_mode: normaliseAppreciationMode(summaryInput.generalAppreciationMode),
+      distinction: (() => {
+        const choice = normaliseDistinctionChoice(summaryInput.distinction);
+        return choice === 'inherit' ? null : choice;
+      })(),
+      general_appreciation_mode: toStoredAppreciationMode(summaryInput.generalAppreciationMode),
       general_appreciation: toText(summaryInput.generalAppreciation),
       updated_at: now,
     };
 
-    let summaryUpsertError: any = (
-      await supabase
+    const upsertSummary = (row: Record<string, unknown>) =>
+      supabase
         .from('bulletin_summaries')
-        .upsert([summaryRow], { onConflict: 'student_id,class_id,academic_year_id,period' })
-    ).error;
+        .upsert([row], { onConflict: 'student_id,class_id,academic_year_id,period' });
+
+    let currentSummary: Record<string, any> = summaryRow;
+    let summaryUpsertError: any = (await upsertSummary(currentSummary)).error;
 
     if (summaryUpsertError && isMissingColumnError(summaryUpsertError)) {
-      overridesWarning = true;
+      missingOverridesColumns = true;
       const {
         distinction,
         general_appreciation_mode,
         general_appreciation,
         ...summaryWithoutOverrides
       } = summaryRow;
-      summaryUpsertError = (
-        await supabase
-          .from('bulletin_summaries')
-          .upsert([summaryWithoutOverrides], {
-            onConflict: 'student_id,class_id,academic_year_id,period',
-          })
-      ).error;
+      currentSummary = summaryWithoutOverrides;
+      summaryUpsertError = (await upsertSummary(currentSummary)).error;
+    }
+
+    if (summaryUpsertError && isNotNullViolation(summaryUpsertError)) {
+      missingSettingsTable = true;
+      currentSummary = {
+        ...currentSummary,
+        general_appreciation_mode: currentSummary.general_appreciation_mode ?? 'auto',
+      };
+      summaryUpsertError = (await upsertSummary(currentSummary)).error;
     }
 
     if (summaryUpsertError) {
@@ -299,11 +325,16 @@ export async function PUT(request: NextRequest) {
     }
   }
 
+  const warnings: string[] = [];
+  if (missingOverridesColumns) warnings.push(BULLETIN_OVERRIDES_MIGRATION_HINT);
+  if (missingSettingsTable) warnings.push(BULLETIN_SETTINGS_MIGRATION_HINT);
+
   return NextResponse.json({
     success: true,
-    message: overridesWarning
-      ? `Notes enregistrées. ${BULLETIN_OVERRIDES_MIGRATION_HINT}`
-      : 'Notes du bulletin enregistrées.',
+    message:
+      warnings.length > 0
+        ? `Notes enregistrées. ${warnings.join(' ')}`
+        : 'Notes du bulletin enregistrées.',
   });
 }
 

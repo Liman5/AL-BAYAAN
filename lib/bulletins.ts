@@ -122,11 +122,17 @@ export const BULLETIN_DATA_HOOK = '/* __DATA_HOOK__ */';
 // Notes brutes
 // ------------------------------------------------------------
 
-/** Contrôle admin de l'appréciation d'une matière sur le bulletin. */
+/** Mode effectif d'une appréciation : automatique, texte, ou vide (manuscrite). */
 export type AppreciationMode = 'auto' | 'custom' | 'blank';
 
-/** Distinction choisie manuellement (null = calculée automatiquement). */
+/** Choix par bulletin : 'inherit' = suit la configuration globale du bulletin. */
+export type AppreciationChoice = 'inherit' | AppreciationMode;
+
+/** Distinction imposable sur un bulletin. */
 export type BulletinDistinction = 'none' | 'hon' | 'enc' | 'fel';
+
+/** Choix de distinction par bulletin : 'inherit' = config, 'auto' = calculée. */
+export type DistinctionChoice = 'inherit' | 'auto' | BulletinDistinction;
 
 export function normaliseAppreciationMode(value: unknown): AppreciationMode {
   const raw = String(value ?? '').trim().toLowerCase();
@@ -135,6 +141,15 @@ export function normaliseAppreciationMode(value: unknown): AppreciationMode {
   return 'auto';
 }
 
+export function normaliseAppreciationChoice(value: unknown): AppreciationChoice {
+  const raw = String(value ?? '').trim().toLowerCase();
+  if (raw === 'auto') return 'auto';
+  if (raw === 'custom' || raw === 'personnalisee' || raw === 'personnalisée') return 'custom';
+  if (raw === 'blank' || raw === 'vide' || raw === 'manuscrit') return 'blank';
+  return 'inherit';
+}
+
+/** Configuration : null/auto = calculée ; sinon distinction imposée. */
 export function normaliseDistinction(value: unknown): BulletinDistinction | null {
   const raw = String(value ?? '').trim().toLowerCase();
   if (raw === 'none' || raw === 'aucune') return 'none';
@@ -144,6 +159,47 @@ export function normaliseDistinction(value: unknown): BulletinDistinction | null
   return null;
 }
 
+/** Choix par bulletin : 'auto' = calculée, 'inherit' = configuration. */
+export function normaliseDistinctionChoice(value: unknown): DistinctionChoice {
+  const raw = String(value ?? '').trim().toLowerCase();
+  if (raw === 'auto') return 'auto';
+  const imposed = normaliseDistinction(raw);
+  return imposed ?? 'inherit';
+}
+
+/**
+ * Configuration globale d'un bulletin (classe + année + période) :
+ * définit pour TOUS les bulletins quelles zones sont remplies
+ * automatiquement et celles laissées à l'écriture manuscrite.
+ */
+export interface BulletinConfig {
+  /** Mode par défaut des appréciations de matières : 'auto' ou 'blank' (custom via subject*. ). */
+  defaultAppreciationMode: AppreciationMode;
+  /** Surcharge par matière du mode d'appréciation (sinon defaultAppreciationMode). */
+  subjectAppreciationModes: Record<string, AppreciationMode>;
+  /** Textes d'appréciations par matière quand le mode est 'custom'. */
+  subjectAppreciations: Record<string, string>;
+  /** Distinction par défaut (null = calculée d'après la moyenne). */
+  defaultDistinction: BulletinDistinction | null;
+  /** Appréciation de la moyenne générale : 'auto' | 'custom' | 'blank'. */
+  generalAppreciationMode: AppreciationMode;
+  generalAppreciation: string | null;
+  /** Valeurs par défaut « Fait à … » / « le … » (si l'élève n'a rien de saisi). */
+  lieuEdition: string | null;
+  dateEdition: string | null;
+}
+
+export const DEFAULT_BULLETIN_CONFIG: BulletinConfig = {
+  defaultAppreciationMode: 'auto',
+  subjectAppreciationModes: {},
+  subjectAppreciations: {},
+  defaultDistinction: null,
+  generalAppreciationMode: 'auto',
+  generalAppreciation: null,
+  lieuEdition: null,
+  dateEdition: null,
+};
+
 export interface BulletinGradeValues {
   inter1: number | null;
   inter2: number | null;
@@ -152,7 +208,7 @@ export interface BulletinGradeValues {
   compo: number | null;
   professeur: string | null;
   appreciation: string | null;
-  appreciationMode: AppreciationMode;
+  appreciationMode: AppreciationChoice;
 }
 
 export const EMPTY_GRADE_VALUES: BulletinGradeValues = {
@@ -163,7 +219,7 @@ export const EMPTY_GRADE_VALUES: BulletinGradeValues = {
   compo: null,
   professeur: null,
   appreciation: null,
-  appreciationMode: 'auto',
+  appreciationMode: 'inherit',
 };
 
 /** Note /20 valide (0..20, 2 décimales) ou null si vide/invalide. */
@@ -314,10 +370,10 @@ export interface BulletinSummaryInput {
   assiduite: string | null;
   lieuEdition: string | null;
   dateEdition: string | null;
-  /** Distinction choisie par l'admin (null = calculée par le bulletin). */
-  distinction: BulletinDistinction | null;
-  /** Appréciation de la moyenne générale : auto / personnalisée / vide (manuscrite). */
-  generalAppreciationMode: AppreciationMode;
+  /** Distinction : 'inherit' = configuration, 'auto' = calculée, sinon imposée. */
+  distinction: DistinctionChoice;
+  /** Appréciation de la moyenne : 'inherit' = configuration, sinon auto/custom/blank. */
+  generalAppreciationMode: AppreciationChoice;
   generalAppreciation: string | null;
 }
 
@@ -331,8 +387,8 @@ export const EMPTY_SUMMARY_INPUT: Omit<BulletinSummaryInput, 'studentId'> = {
   assiduite: null,
   lieuEdition: null,
   dateEdition: null,
-  distinction: null,
-  generalAppreciationMode: 'auto',
+  distinction: 'inherit',
+  generalAppreciationMode: 'inherit',
   generalAppreciation: null,
 };
 
@@ -400,6 +456,8 @@ export interface BuildBulletinsOptions {
   period: BulletinPeriodKey;
   /** Enseignant par matière (clé = id de matière, ex. « math »). */
   professorsBySubject?: Record<string, string>;
+  /** Configuration globale du bulletin (classe + année + période). */
+  config?: BulletinConfig;
 }
 
 export interface BuildBulletinsResult {
@@ -420,6 +478,7 @@ export interface BuildBulletinsResult {
  */
 export function buildBulletinData(options: BuildBulletinsOptions): BuildBulletinsResult {
   const { students, className, academicYearName, period, professorsBySubject = {} } = options;
+  const config: BulletinConfig = options.config ?? DEFAULT_BULLETIN_CONFIG;
   const periodLabel = BULLETIN_PERIODS[period].label;
 
   const gradeMap = new Map<string, Record<string, BulletinGradeValues>>();
@@ -499,14 +558,24 @@ export function buildBulletinData(options: BuildBulletinsOptions): BuildBulletin
     for (const subject of BULLETIN_SUBJECTS) {
       const values = perStudent[subject.id];
       const note = subjectNotes.get(student.id)![subject.id];
-      // Contrôle admin : 'blank' → espace (case vide pour écriture manuscrite,
-      // sans modifier le gabarit qui retombe sinon sur l'appréciation calculée).
+      // Appréciation imprimée : réglage individuel, sinon configuration globale.
+      // 'blank' → espace (case vide pour écriture manuscrite, sans modifier le
+      // gabarit qui retombe sinon sur l'appréciation calculée).
       let appreciationPrint = '';
-      if (values.appreciationMode === 'blank') {
+      const appreciationChoice: AppreciationChoice = values.appreciationMode || 'inherit';
+      if (appreciationChoice === 'blank') {
         appreciationPrint = ' ';
-      } else if (values.appreciationMode === 'custom') {
+      } else if (appreciationChoice === 'custom') {
         const customText = (values.appreciation || '').trim();
         appreciationPrint = customText ? values.appreciation || '' : ' ';
+      } else if (appreciationChoice === 'inherit') {
+        const mode = config.subjectAppreciationModes?.[subject.id] || config.defaultAppreciationMode || 'auto';
+        if (mode === 'blank') {
+          appreciationPrint = ' ';
+        } else if (mode === 'custom') {
+          const defaultText = (config.subjectAppreciations?.[subject.id] || '').trim();
+          appreciationPrint = defaultText ? config.subjectAppreciations[subject.id] : ' ';
+        }
       }
       gradesPayload[subject.id] = {
         inter1: values.inter1,
@@ -519,6 +588,38 @@ export function buildBulletinData(options: BuildBulletinsOptions): BuildBulletin
         appreciation: appreciationPrint,
       };
     }
+
+    // Distinction : choix individuel, sinon configuration globale.
+    const distinctionChoice: DistinctionChoice = summary?.distinction || 'inherit';
+    let effectiveDistinction: BulletinDistinction | null;
+    if (distinctionChoice === 'auto') effectiveDistinction = null;
+    else if (distinctionChoice !== 'inherit') effectiveDistinction = distinctionChoice;
+    else effectiveDistinction = config.defaultDistinction ?? null;
+
+    // Appréciation de la moyenne générale : individuel, sinon configuration.
+    const generalChoice: AppreciationChoice = summary?.generalAppreciationMode || 'inherit';
+    let generalMode: 'custom' | 'blank' | null = null;
+    let generalText = '';
+    if (generalChoice === 'blank') generalMode = 'blank';
+    else if (generalChoice === 'custom') {
+      const text = (summary?.generalAppreciation || '').trim();
+      if (text) {
+        generalMode = 'custom';
+        generalText = summary?.generalAppreciation || '';
+      } else generalMode = 'blank';
+    } else if (generalChoice === 'inherit') {
+      if (config.generalAppreciationMode === 'blank') generalMode = 'blank';
+      else if (config.generalAppreciationMode === 'custom') {
+        const text = (config.generalAppreciation || '').trim();
+        if (text) {
+          generalMode = 'custom';
+          generalText = config.generalAppreciation || '';
+        } else generalMode = 'blank';
+      }
+    }
+
+    const lieuEdition = summary?.lieuEdition || config.lieuEdition || '';
+    const dateEdition = summary?.dateEdition || config.dateEdition || '';
 
     bulletins.push({
       student: {
@@ -550,14 +651,13 @@ export function buildBulletinData(options: BuildBulletinsOptions): BuildBulletin
         travail: summary?.travail || '',
         conduite: summary?.conduite || '',
         assiduite: summary?.assiduite || '',
-        lieuEdition: summary?.lieuEdition || '',
-        dateEdition: summary?.dateEdition || '',
-        ...(summary?.distinction ? { distinction: summary.distinction } : {}),
-        ...(summary && summary.generalAppreciationMode !== 'auto'
+        lieuEdition,
+        dateEdition,
+        ...(effectiveDistinction ? { distinction: effectiveDistinction } : {}),
+        ...(generalMode
           ? {
-              appreciationGeneraleMode:
-                summary.generalAppreciationMode === 'custom' ? 'custom' : 'blank',
-              appreciationGenerale: summary.generalAppreciation || '',
+              appreciationGeneraleMode: generalMode,
+              appreciationGenerale: generalText,
             }
           : {}),
       },
@@ -698,8 +798,8 @@ export function buildDemoBulletin(options: DemoBulletinOptions = {}): BulletinPa
       assiduite: 'Régulière',
       lieuEdition: null,
       dateEdition: null,
-      distinction: null,
-      generalAppreciationMode: 'auto',
+      distinction: 'inherit',
+      generalAppreciationMode: 'inherit',
       generalAppreciation: null,
     },
   ];

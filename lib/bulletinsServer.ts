@@ -1,13 +1,18 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   BULLETIN_SUBJECTS,
+  DEFAULT_BULLETIN_CONFIG,
   EMPTY_GRADE_VALUES,
   buildBulletinData,
+  normaliseAppreciationChoice,
   normaliseAppreciationMode,
   normaliseDistinction,
+  normaliseDistinctionChoice,
   normalisePeriod,
   toNote,
   toText,
+  type AppreciationMode,
+  type BulletinConfig,
   type BulletinGradeInput,
   type BulletinPayload,
   type BulletinPeriodKey,
@@ -35,6 +40,9 @@ export const BULLETIN_MIGRATION_HINT =
 export const BULLETIN_OVERRIDES_MIGRATION_HINT =
   'Colonnes de contrôle du bulletin absentes : exécutez prisma/sql/39-bulletin-overrides.sql dans Supabase → SQL Editor pour enregistrer les appréciations manuscrites/personnalisées et les distinctions choisies.';
 
+export const BULLETIN_SETTINGS_MIGRATION_HINT =
+  'Table de configuration du bulletin absente : exécutez prisma/sql/40-bulletin-settings.sql dans Supabase → SQL Editor pour enregistrer la configuration globale du bulletin.';
+
 export function isMissingColumnError(error: unknown): boolean {
   const value = error as { code?: string; message?: string } | null;
   const text = `${value?.code || ''} ${value?.message || ''}`.toLowerCase();
@@ -44,6 +52,13 @@ export function isMissingColumnError(error: unknown): boolean {
     (text.includes('column') && text.includes('does not exist')) ||
     (text.includes('could not find') && text.includes('column'))
   );
+}
+
+/** Violation NOT NULL (colonnes pas encore rendues héritables par la migration 40). */
+export function isNotNullViolation(error: unknown): boolean {
+  const value = error as { code?: string; message?: string } | null;
+  const text = `${value?.code || ''} ${value?.message || ''}`.toLowerCase();
+  return text.includes('23502') || text.includes('not-null') || text.includes('null value in column');
 }
 
 export function isMissingTableError(error: unknown): boolean {
@@ -89,6 +104,9 @@ export interface BulletinsLoadResult {
   migrationRequired?: boolean;
   overridesMigrationRequired?: boolean;
   overridesMessage?: string;
+  settingsMigrationRequired?: boolean;
+  settingsMessage?: string;
+  config: BulletinConfig;
   period: BulletinPeriodKey;
   academicYear: BulletinYear | null;
   classInfo: BulletinsClassInfo | null;
@@ -165,6 +183,81 @@ async function loadProfessors(
   return result;
 }
 
+export interface LoadedBulletinSettings {
+  config: BulletinConfig;
+  migrationRequired: boolean;
+  rowExists: boolean;
+}
+
+function asRecord<T>(value: unknown): Record<string, T> {
+  if (!value) return {};
+  if (typeof value === 'string') {
+    try {
+      const parsed = JSON.parse(value);
+      return parsed && typeof parsed === 'object' ? (parsed as Record<string, T>) : {};
+    } catch {
+      return {};
+    }
+  }
+  return typeof value === 'object' ? (value as Record<string, T>) : {};
+}
+
+/** Configuration globale du bulletin (classe + année + période). */
+export async function loadBulletinSettings(
+  supabase: SupabaseClient,
+  classId: string,
+  academicYearId: string,
+  period: string,
+): Promise<LoadedBulletinSettings> {
+  const defaultConfig: BulletinConfig = {
+    ...DEFAULT_BULLETIN_CONFIG,
+    subjectAppreciationModes: {},
+    subjectAppreciations: {},
+  };
+
+  const { data, error } = await supabase
+    .from('bulletin_settings')
+    .select('*')
+    .eq('class_id', classId)
+    .eq('academic_year_id', academicYearId)
+    .eq('period', period)
+    .maybeSingle();
+
+  if (error) {
+    const missing = isMissingTableError(error) || isMissingColumnError(error);
+    return { config: defaultConfig, migrationRequired: missing, rowExists: false };
+  }
+  if (!data) return { config: defaultConfig, migrationRequired: false, rowExists: false };
+
+  const rawModes = asRecord<unknown>(data.subject_appreciation_modes);
+  const subjectAppreciationModes: Record<string, AppreciationMode> = {};
+  for (const [key, value] of Object.entries(rawModes)) {
+    subjectAppreciationModes[key] = normaliseAppreciationMode(value);
+  }
+
+  const rawTexts = asRecord<unknown>(data.subject_appreciations);
+  const subjectAppreciations: Record<string, string> = {};
+  for (const [key, value] of Object.entries(rawTexts)) {
+    const text = toText(value);
+    if (text) subjectAppreciations[key] = text;
+  }
+
+  return {
+    config: {
+      defaultAppreciationMode: normaliseAppreciationMode(data.default_appreciation_mode),
+      subjectAppreciationModes,
+      subjectAppreciations,
+      defaultDistinction: normaliseDistinction(data.default_distinction),
+      generalAppreciationMode: normaliseAppreciationMode(data.general_appreciation_mode),
+      generalAppreciation: toText(data.general_appreciation),
+      lieuEdition: toText(data.lieu_edition),
+      dateEdition: toText(data.date_edition),
+    },
+    migrationRequired: false,
+    rowExists: true,
+  };
+}
+
 /** Charge tout ce qu'il faut pour afficher / imprimer les bulletins d'une classe. */
 export async function loadBulletinData(
   options: LoadBulletinOptions,
@@ -180,6 +273,7 @@ export async function loadBulletinData(
     period,
     academicYear: null,
     classInfo: null,
+    config: { ...DEFAULT_BULLETIN_CONFIG, subjectAppreciationModes: {}, subjectAppreciations: {} },
     rows: [],
     bulletins: [],
     classStats: emptyStats,
@@ -314,6 +408,9 @@ export async function loadBulletinData(
     else return fail(400, (summaryError as any).message);
   }
 
+  // --- Configuration globale du bulletin (classe + année + période) ---
+  const settings = await loadBulletinSettings(supabase, classId, academicYear.id, period);
+
   const gradeInputs: BulletinGradeInput[] = ((gradeRows || []) as any[]).map((row) => ({
     studentId: String(row.student_id),
     subjectId: String(row.subject_id),
@@ -324,7 +421,10 @@ export async function loadBulletinData(
     compo: toNote(row.compo),
     professeur: toText(row.professeur),
     appreciation: toText(row.appreciation),
-    appreciationMode: normaliseAppreciationMode(row.appreciation_mode),
+    appreciationMode:
+      row.appreciation_mode === null || row.appreciation_mode === undefined
+        ? 'inherit'
+        : normaliseAppreciationChoice(row.appreciation_mode),
   }));
 
   const summaries: BulletinSummaryInput[] = ((summaryRows || []) as any[]).map((row) => ({
@@ -338,8 +438,11 @@ export async function loadBulletinData(
     assiduite: toText(row.assiduite),
     lieuEdition: toText(row.lieu_edition),
     dateEdition: toText(row.date_edition),
-    distinction: normaliseDistinction(row.distinction),
-    generalAppreciationMode: normaliseAppreciationMode(row.general_appreciation_mode),
+    distinction: normaliseDistinctionChoice(row.distinction),
+    generalAppreciationMode:
+      row.general_appreciation_mode === null || row.general_appreciation_mode === undefined
+        ? 'inherit'
+        : normaliseAppreciationChoice(row.general_appreciation_mode),
     generalAppreciation: toText(row.general_appreciation),
   }));
 
@@ -353,6 +456,7 @@ export async function loadBulletinData(
     academicYearName: academicYear.name,
     period,
     professorsBySubject,
+    config: settings.config,
   });
 
   return {
@@ -361,6 +465,9 @@ export async function loadBulletinData(
     message: migrationRequired ? BULLETIN_MIGRATION_HINT : undefined,
     overridesMigrationRequired,
     overridesMessage: overridesMigrationRequired ? BULLETIN_OVERRIDES_MIGRATION_HINT : undefined,
+    settingsMigrationRequired: settings.migrationRequired,
+    settingsMessage: settings.migrationRequired ? BULLETIN_SETTINGS_MIGRATION_HINT : undefined,
+    config: settings.config,
     period,
     academicYear,
     classInfo,
@@ -371,7 +478,7 @@ export async function loadBulletinData(
 }
 
 /** Valeurs brutes (édition admin) d'un élève, toutes matières remplies. */
-export function emptyGradesBySubject(): Record<string, { inter1: null; inter2: null; inter3: null; dev: null; compo: null; professeur: null; appreciation: null; appreciationMode: 'auto' }> {
+export function emptyGradesBySubject(): Record<string, { inter1: null; inter2: null; inter3: null; dev: null; compo: null; professeur: null; appreciation: null; appreciationMode: 'inherit' }> {
   const result: Record<string, any> = {};
   for (const subject of BULLETIN_SUBJECTS) result[subject.id] = { ...EMPTY_GRADE_VALUES };
   return result;
