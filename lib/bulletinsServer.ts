@@ -3,6 +3,8 @@ import {
   BULLETIN_SUBJECTS,
   EMPTY_GRADE_VALUES,
   buildBulletinData,
+  normaliseAppreciationMode,
+  normaliseDistinction,
   normalisePeriod,
   toNote,
   toText,
@@ -30,14 +32,32 @@ import {
 export const BULLETIN_MIGRATION_HINT =
   'Tables du bulletin absentes : exécutez « npm run db:sql prisma/sql/38-bulletins.sql » (ou collez ce fichier dans Supabase → SQL Editor).';
 
-export function isMissingTableError(error: unknown): boolean {
+export const BULLETIN_OVERRIDES_MIGRATION_HINT =
+  'Colonnes de contrôle du bulletin absentes : exécutez prisma/sql/39-bulletin-overrides.sql dans Supabase → SQL Editor pour enregistrer les appréciations manuscrites/personnalisées et les distinctions choisies.';
+
+export function isMissingColumnError(error: unknown): boolean {
   const value = error as { code?: string; message?: string } | null;
   const text = `${value?.code || ''} ${value?.message || ''}`.toLowerCase();
   return (
+    text.includes('42703') ||
+    text.includes('pgrst204') ||
+    (text.includes('column') && text.includes('does not exist')) ||
+    (text.includes('could not find') && text.includes('column'))
+  );
+}
+
+export function isMissingTableError(error: unknown): boolean {
+  const value = error as { code?: string; message?: string } | null;
+  const text = `${value?.code || ''} ${value?.message || ''}`.toLowerCase();
+  // Erreur de COLONNE (migration 39 non appliquée) ≠ table manquante.
+  if (text.includes('42703') || text.includes('pgrst204')) return false;
+  return (
     text.includes('42p01') ||
     text.includes('pgrst205') ||
-    text.includes('does not exist') ||
-    text.includes('schema cache')
+    (text.includes('relation') && text.includes('does not exist')) ||
+    (text.includes('table') && text.includes('does not exist')) ||
+    text.includes('could not find the table') ||
+    (text.includes('schema cache') && !text.includes('column'))
   );
 }
 
@@ -67,6 +87,8 @@ export interface BulletinsLoadResult {
   status?: number;
   message?: string;
   migrationRequired?: boolean;
+  overridesMigrationRequired?: boolean;
+  overridesMessage?: string;
   period: BulletinPeriodKey;
   academicYear: BulletinYear | null;
   classInfo: BulletinsClassInfo | null;
@@ -221,31 +243,75 @@ export async function loadBulletinData(
 
   // --- Notes brutes du bulletin ---
   let migrationRequired = false;
-  const { data: gradeRows, error: gradeError } = await supabase
-    .from('bulletin_grades')
-    .select('student_id, subject_id, inter1, inter2, inter3, dev, compo, professeur, appreciation')
-    .eq('class_id', classId)
-    .eq('academic_year_id', academicYear.id)
-    .eq('period', period);
+  let overridesMigrationRequired = false;
+
+  const GRADE_COLUMNS_FULL =
+    'student_id, subject_id, inter1, inter2, inter3, dev, compo, professeur, appreciation, appreciation_mode';
+  const GRADE_COLUMNS_BASE =
+    'student_id, subject_id, inter1, inter2, inter3, dev, compo, professeur, appreciation';
+
+  let gradeRows: any[] | null = null;
+  let gradeError: unknown = null;
+  {
+    const primary = await supabase
+      .from('bulletin_grades')
+      .select(GRADE_COLUMNS_FULL)
+      .eq('class_id', classId)
+      .eq('academic_year_id', academicYear.id)
+      .eq('period', period);
+    gradeRows = primary.data as any[] | null;
+    gradeError = primary.error;
+    if (gradeError && isMissingColumnError(gradeError) && !isMissingTableError(gradeError)) {
+      overridesMigrationRequired = true;
+      const fallback = await supabase
+        .from('bulletin_grades')
+        .select(GRADE_COLUMNS_BASE)
+        .eq('class_id', classId)
+        .eq('academic_year_id', academicYear.id)
+        .eq('period', period);
+      gradeRows = fallback.data as any[] | null;
+      gradeError = fallback.error;
+    }
+  }
 
   if (gradeError) {
     if (isMissingTableError(gradeError)) migrationRequired = true;
-    else return fail(400, gradeError.message);
+    else return fail(400, (gradeError as any).message);
   }
 
   // --- Vie scolaire du bulletin ---
-  const { data: summaryRows, error: summaryError } = await supabase
-    .from('bulletin_summaries')
-    .select(
-      'student_id, retards, absences, sanctions, observations, travail, conduite, assiduite, lieu_edition, date_edition',
-    )
-    .eq('class_id', classId)
-    .eq('academic_year_id', academicYear.id)
-    .eq('period', period);
+  const SUMMARY_COLUMNS_FULL =
+    'student_id, retards, absences, sanctions, observations, travail, conduite, assiduite, lieu_edition, date_edition, distinction, general_appreciation_mode, general_appreciation';
+  const SUMMARY_COLUMNS_BASE =
+    'student_id, retards, absences, sanctions, observations, travail, conduite, assiduite, lieu_edition, date_edition';
+
+  let summaryRows: any[] | null = null;
+  let summaryError: unknown = null;
+  {
+    const primary = await supabase
+      .from('bulletin_summaries')
+      .select(SUMMARY_COLUMNS_FULL)
+      .eq('class_id', classId)
+      .eq('academic_year_id', academicYear.id)
+      .eq('period', period);
+    summaryRows = primary.data as any[] | null;
+    summaryError = primary.error;
+    if (summaryError && isMissingColumnError(summaryError) && !isMissingTableError(summaryError)) {
+      overridesMigrationRequired = true;
+      const fallback = await supabase
+        .from('bulletin_summaries')
+        .select(SUMMARY_COLUMNS_BASE)
+        .eq('class_id', classId)
+        .eq('academic_year_id', academicYear.id)
+        .eq('period', period);
+      summaryRows = fallback.data as any[] | null;
+      summaryError = fallback.error;
+    }
+  }
 
   if (summaryError) {
     if (isMissingTableError(summaryError)) migrationRequired = true;
-    else return fail(400, summaryError.message);
+    else return fail(400, (summaryError as any).message);
   }
 
   const gradeInputs: BulletinGradeInput[] = ((gradeRows || []) as any[]).map((row) => ({
@@ -258,6 +324,7 @@ export async function loadBulletinData(
     compo: toNote(row.compo),
     professeur: toText(row.professeur),
     appreciation: toText(row.appreciation),
+    appreciationMode: normaliseAppreciationMode(row.appreciation_mode),
   }));
 
   const summaries: BulletinSummaryInput[] = ((summaryRows || []) as any[]).map((row) => ({
@@ -271,6 +338,9 @@ export async function loadBulletinData(
     assiduite: toText(row.assiduite),
     lieuEdition: toText(row.lieu_edition),
     dateEdition: toText(row.date_edition),
+    distinction: normaliseDistinction(row.distinction),
+    generalAppreciationMode: normaliseAppreciationMode(row.general_appreciation_mode),
+    generalAppreciation: toText(row.general_appreciation),
   }));
 
   const professorsBySubject = await loadProfessors(supabase, classId);
@@ -289,6 +359,8 @@ export async function loadBulletinData(
     ok: true,
     migrationRequired,
     message: migrationRequired ? BULLETIN_MIGRATION_HINT : undefined,
+    overridesMigrationRequired,
+    overridesMessage: overridesMigrationRequired ? BULLETIN_OVERRIDES_MIGRATION_HINT : undefined,
     period,
     academicYear,
     classInfo,
@@ -299,7 +371,7 @@ export async function loadBulletinData(
 }
 
 /** Valeurs brutes (édition admin) d'un élève, toutes matières remplies. */
-export function emptyGradesBySubject(): Record<string, { inter1: null; inter2: null; inter3: null; dev: null; compo: null; professeur: null; appreciation: null }> {
+export function emptyGradesBySubject(): Record<string, { inter1: null; inter2: null; inter3: null; dev: null; compo: null; professeur: null; appreciation: null; appreciationMode: 'auto' }> {
   const result: Record<string, any> = {};
   for (const subject of BULLETIN_SUBJECTS) result[subject.id] = { ...EMPTY_GRADE_VALUES };
   return result;

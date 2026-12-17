@@ -86,6 +86,10 @@ export async function GET(request: NextRequest) {
     const academicYearId = url.searchParams.get('academicYearId');
     const period = normalisePeriod(url.searchParams.get('period'));
     const studentId = (url.searchParams.get('studentId') || '').trim();
+    const studentIdsParam = (url.searchParams.get('studentIds') || '')
+      .split(',')
+      .map((value) => value.trim())
+      .filter(Boolean);
     const demo = url.searchParams.get('demo') === '1';
 
     const adminGuard = await requireAdmin();
@@ -132,7 +136,19 @@ export async function GET(request: NextRequest) {
         );
       }
 
-      if (studentId) {
+      if (studentIdsParam.length > 0) {
+        // Sélection de plusieurs élèves (ordre de la classe conservé).
+        const wanted = new Set(studentIdsParam);
+        payloads = result.rows
+          .map((row, index) => (wanted.has(row.student.id) ? result.bulletins[index] : null))
+          .filter((bulletin): bulletin is BulletinPayload => bulletin !== null);
+        if (payloads.length === 0) {
+          return NextResponse.json(
+            { success: false, message: 'Aucun élève sélectionné n’appartient à cette classe.' },
+            { status: 404 },
+          );
+        }
+      } else if (studentId) {
         const index = result.rows.findIndex((row) => row.student.id === studentId);
         if (index < 0) {
           return NextResponse.json(

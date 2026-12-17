@@ -122,6 +122,28 @@ export const BULLETIN_DATA_HOOK = '/* __DATA_HOOK__ */';
 // Notes brutes
 // ------------------------------------------------------------
 
+/** Contrôle admin de l'appréciation d'une matière sur le bulletin. */
+export type AppreciationMode = 'auto' | 'custom' | 'blank';
+
+/** Distinction choisie manuellement (null = calculée automatiquement). */
+export type BulletinDistinction = 'none' | 'hon' | 'enc' | 'fel';
+
+export function normaliseAppreciationMode(value: unknown): AppreciationMode {
+  const raw = String(value ?? '').trim().toLowerCase();
+  if (raw === 'custom' || raw === 'personnalisee' || raw === 'personnalisée') return 'custom';
+  if (raw === 'blank' || raw === 'vide' || raw === 'manuscrit') return 'blank';
+  return 'auto';
+}
+
+export function normaliseDistinction(value: unknown): BulletinDistinction | null {
+  const raw = String(value ?? '').trim().toLowerCase();
+  if (raw === 'none' || raw === 'aucune') return 'none';
+  if (raw === 'hon' || raw === 'honneur') return 'hon';
+  if (raw === 'enc' || raw === 'encouragements') return 'enc';
+  if (raw === 'fel' || raw === 'felicitations' || raw === 'félicitations') return 'fel';
+  return null;
+}
+
 export interface BulletinGradeValues {
   inter1: number | null;
   inter2: number | null;
@@ -130,6 +152,7 @@ export interface BulletinGradeValues {
   compo: number | null;
   professeur: string | null;
   appreciation: string | null;
+  appreciationMode: AppreciationMode;
 }
 
 export const EMPTY_GRADE_VALUES: BulletinGradeValues = {
@@ -140,6 +163,7 @@ export const EMPTY_GRADE_VALUES: BulletinGradeValues = {
   compo: null,
   professeur: null,
   appreciation: null,
+  appreciationMode: 'auto',
 };
 
 /** Note /20 valide (0..20, 2 décimales) ou null si vide/invalide. */
@@ -290,6 +314,11 @@ export interface BulletinSummaryInput {
   assiduite: string | null;
   lieuEdition: string | null;
   dateEdition: string | null;
+  /** Distinction choisie par l'admin (null = calculée par le bulletin). */
+  distinction: BulletinDistinction | null;
+  /** Appréciation de la moyenne générale : auto / personnalisée / vide (manuscrite). */
+  generalAppreciationMode: AppreciationMode;
+  generalAppreciation: string | null;
 }
 
 export const EMPTY_SUMMARY_INPUT: Omit<BulletinSummaryInput, 'studentId'> = {
@@ -302,6 +331,9 @@ export const EMPTY_SUMMARY_INPUT: Omit<BulletinSummaryInput, 'studentId'> = {
   assiduite: null,
   lieuEdition: null,
   dateEdition: null,
+  distinction: null,
+  generalAppreciationMode: 'auto',
+  generalAppreciation: null,
 };
 
 export interface BulletinGradePayload {
@@ -343,6 +375,11 @@ export interface BulletinPayload {
     assiduite: string;
     lieuEdition: string;
     dateEdition: string;
+    /** Distinction imposée par l'admin ('none' = aucune ; absent = automatique). */
+    distinction?: BulletinDistinction;
+    /** Contrôle de la pastille d'appréciation de la moyenne (auto si absent). */
+    appreciationGeneraleMode?: 'custom' | 'blank';
+    appreciationGenerale?: string;
   };
 }
 
@@ -402,6 +439,7 @@ export function buildBulletinData(options: BuildBulletinsOptions): BuildBulletin
       compo: grade.compo,
       professeur: grade.professeur,
       appreciation: grade.appreciation,
+      appreciationMode: grade.appreciationMode ?? 'auto',
     };
   }
 
@@ -461,6 +499,15 @@ export function buildBulletinData(options: BuildBulletinsOptions): BuildBulletin
     for (const subject of BULLETIN_SUBJECTS) {
       const values = perStudent[subject.id];
       const note = subjectNotes.get(student.id)![subject.id];
+      // Contrôle admin : 'blank' → espace (case vide pour écriture manuscrite,
+      // sans modifier le gabarit qui retombe sinon sur l'appréciation calculée).
+      let appreciationPrint = '';
+      if (values.appreciationMode === 'blank') {
+        appreciationPrint = ' ';
+      } else if (values.appreciationMode === 'custom') {
+        const customText = (values.appreciation || '').trim();
+        appreciationPrint = customText ? values.appreciation || '' : ' ';
+      }
       gradesPayload[subject.id] = {
         inter1: values.inter1,
         inter2: values.inter2,
@@ -469,7 +516,7 @@ export function buildBulletinData(options: BuildBulletinsOptions): BuildBulletin
         compo: values.compo,
         rang: note !== null ? subjectRanks.get(student.id)![subject.id] ?? '' : '',
         professeur: values.professeur || professorsBySubject[subject.id] || '',
-        appreciation: values.appreciation || '',
+        appreciation: appreciationPrint,
       };
     }
 
@@ -505,6 +552,14 @@ export function buildBulletinData(options: BuildBulletinsOptions): BuildBulletin
         assiduite: summary?.assiduite || '',
         lieuEdition: summary?.lieuEdition || '',
         dateEdition: summary?.dateEdition || '',
+        ...(summary?.distinction ? { distinction: summary.distinction } : {}),
+        ...(summary && summary.generalAppreciationMode !== 'auto'
+          ? {
+              appreciationGeneraleMode:
+                summary.generalAppreciationMode === 'custom' ? 'custom' : 'blank',
+              appreciationGenerale: summary.generalAppreciation || '',
+            }
+          : {}),
       },
     });
 
@@ -538,7 +593,46 @@ export function injectBulletinData(templateHtml: string, bulletins: BulletinPayl
     .replace(/\u2028/g, '\\u2028')
     .replace(/\u2029/g, '\\u2029');
   const injection = `window.BULLETINS = ${json};`;
-  return templateHtml.replace(BULLETIN_DATA_HOOK, () => injection);
+  let html = templateHtml.replace(BULLETIN_DATA_HOOK, () => injection);
+
+  // Post-traitement (sans modifier le gabarit) : distinction imposée par
+  // l'admin + pastille d'appréciation de la moyenne (personnalisée ou masquée).
+  // Le script fonctionne sur le DOM déjà rendu par le moteur du gabarit.
+  const overrideScript = `<script>
+(function () {
+  try {
+    var pages = document.querySelectorAll('#root > section.page');
+    var list = window.BULLETINS || [];
+    var rank = { none: -1, hon: 0, enc: 1, fel: 2 };
+    for (var i = 0; i < pages.length; i++) {
+      var page = pages[i];
+      var sm = (list[i] && list[i].summary) || {};
+      if (sm.distinction && Object.prototype.hasOwnProperty.call(rank, sm.distinction)) {
+        var want = rank[sm.distinction];
+        var boxes = page.querySelectorAll('.decision .chk span i');
+        for (var b = 0; b < boxes.length; b++) {
+          if (b === want) boxes[b].classList.add('on');
+          else boxes[b].classList.remove('on');
+        }
+      }
+      var gen = page.querySelector('.avg .rk .m');
+      if (gen && sm.appreciationGeneraleMode) {
+        if (sm.appreciationGeneraleMode === 'blank') gen.style.display = 'none';
+        else if (sm.appreciationGeneraleMode === 'custom') {
+          gen.textContent = sm.appreciationGenerale || '';
+        }
+      }
+    }
+  } catch (e) {}
+})();
+</script>`;
+
+  if (html.includes('</body>')) {
+    html = html.replace('</body>', () => `${overrideScript}\n</body>`);
+  } else {
+    html += overrideScript;
+  }
+  return html;
 }
 
 // ------------------------------------------------------------
@@ -604,6 +698,9 @@ export function buildDemoBulletin(options: DemoBulletinOptions = {}): BulletinPa
       assiduite: 'Régulière',
       lieuEdition: null,
       dateEdition: null,
+      distinction: null,
+      generalAppreciationMode: 'auto',
+      generalAppreciation: null,
     },
   ];
 

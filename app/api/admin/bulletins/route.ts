@@ -5,12 +5,16 @@ import {
   BULLETIN_PERIODS,
   BULLETIN_SUBJECTS,
   BULLETIN_SUBJECT_IDS,
+  normaliseAppreciationMode,
+  normaliseDistinction,
   normalisePeriod,
   toNote,
   toText,
 } from '@/lib/bulletins';
 import {
   BULLETIN_MIGRATION_HINT,
+  BULLETIN_OVERRIDES_MIGRATION_HINT,
+  isMissingColumnError,
   isMissingTableError,
   loadBulletinData,
 } from '@/lib/bulletinsServer';
@@ -89,6 +93,8 @@ export async function GET(request: NextRequest) {
       bulletins: result.bulletins,
       migrationRequired: Boolean(result.migrationRequired),
       message: result.message || null,
+      overridesMigrationRequired: Boolean(result.overridesMigrationRequired),
+      overridesMessage: result.overridesMessage || null,
     },
   });
 }
@@ -169,6 +175,7 @@ export async function PUT(request: NextRequest) {
 
   const now = new Date().toISOString();
   const validSubjectIds = new Set(BULLETIN_SUBJECT_IDS);
+  let overridesWarning = false;
 
   const gradesInput =
     body?.grades && typeof body.grades === 'object' ? (body.grades as Record<string, any>) : {};
@@ -188,18 +195,36 @@ export async function PUT(request: NextRequest) {
       compo: toNote(values?.compo),
       professeur: toText(values?.professeur),
       appreciation: toText(values?.appreciation),
+      appreciation_mode: normaliseAppreciationMode(values?.appreciationMode),
       updated_at: now,
     }));
 
   if (gradeRows.length > 0) {
-    const { error } = await supabase
-      .from('bulletin_grades')
-      .upsert(gradeRows, { onConflict: 'student_id,class_id,academic_year_id,period,subject_id' });
-    if (error) {
+    let upsertError: any = (
+      await supabase
+        .from('bulletin_grades')
+        .upsert(gradeRows, { onConflict: 'student_id,class_id,academic_year_id,period,subject_id' })
+    ).error;
+
+    // Migration 39 pas encore appliquée : on enregistre quand même les notes
+    // (sans le mode d'appréciation) et on le signale à l'appelant.
+    if (upsertError && isMissingColumnError(upsertError)) {
+      overridesWarning = true;
+      const rowsWithoutMode = gradeRows.map(({ appreciation_mode, ...rest }) => rest);
+      upsertError = (
+        await supabase
+          .from('bulletin_grades')
+          .upsert(rowsWithoutMode, {
+            onConflict: 'student_id,class_id,academic_year_id,period,subject_id',
+          })
+      ).error;
+    }
+
+    if (upsertError) {
       return NextResponse.json(
         {
           success: false,
-          message: isMissingTableError(error) ? BULLETIN_MIGRATION_HINT : error.message,
+          message: isMissingTableError(upsertError) ? BULLETIN_MIGRATION_HINT : upsertError.message,
         },
         { status: 400 },
       );
@@ -232,23 +257,53 @@ export async function PUT(request: NextRequest) {
       assiduite: toText(summaryInput.assiduite),
       lieu_edition: toText(summaryInput.lieuEdition),
       date_edition: toText(summaryInput.dateEdition),
+      distinction: normaliseDistinction(summaryInput.distinction),
+      general_appreciation_mode: normaliseAppreciationMode(summaryInput.generalAppreciationMode),
+      general_appreciation: toText(summaryInput.generalAppreciation),
       updated_at: now,
     };
 
-    const { error } = await supabase
-      .from('bulletin_summaries')
-      .upsert([summaryRow], { onConflict: 'student_id,class_id,academic_year_id,period' });
-    if (error) {
+    let summaryUpsertError: any = (
+      await supabase
+        .from('bulletin_summaries')
+        .upsert([summaryRow], { onConflict: 'student_id,class_id,academic_year_id,period' })
+    ).error;
+
+    if (summaryUpsertError && isMissingColumnError(summaryUpsertError)) {
+      overridesWarning = true;
+      const {
+        distinction,
+        general_appreciation_mode,
+        general_appreciation,
+        ...summaryWithoutOverrides
+      } = summaryRow;
+      summaryUpsertError = (
+        await supabase
+          .from('bulletin_summaries')
+          .upsert([summaryWithoutOverrides], {
+            onConflict: 'student_id,class_id,academic_year_id,period',
+          })
+      ).error;
+    }
+
+    if (summaryUpsertError) {
       return NextResponse.json(
         {
           success: false,
-          message: isMissingTableError(error) ? BULLETIN_MIGRATION_HINT : error.message,
+          message: isMissingTableError(summaryUpsertError)
+            ? BULLETIN_MIGRATION_HINT
+            : summaryUpsertError.message,
         },
         { status: 400 },
       );
     }
   }
 
-  return NextResponse.json({ success: true, message: 'Notes du bulletin enregistrées.' });
+  return NextResponse.json({
+    success: true,
+    message: overridesWarning
+      ? `Notes enregistrées. ${BULLETIN_OVERRIDES_MIGRATION_HINT}`
+      : 'Notes du bulletin enregistrées.',
+  });
 }
 

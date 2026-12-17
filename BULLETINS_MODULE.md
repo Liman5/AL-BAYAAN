@@ -117,3 +117,39 @@ Si nécessaire, cocher « Arrière-plans graphiques ».
 | `prisma/sql/38-bulletins.sql` | migration (tables `bulletin_grades`, `bulletin_summaries`) |
 | `data/bulletins/apercu-eleve-fictif.html` | aperçu autonome généré pour vérifier le rendu (ouvrir dans un navigateur) |
 
+
+
+## 7. Contrôle administrateur du bulletin (migration 39)
+
+L'administration peut ajuster le contenu imprimé, sans toucher au design du gabarit :
+
+- **Appréciations par matière** : `Automatique (calculée)` · `Texte personnalisé` ·
+  `Vide (à écrire à la main / au bic)` — boutons rapides « Tout automatique » et
+  « Tout laisser vide (manuscrit) ».
+- **Distinction du conseil des professeurs** : `Automatique (selon la moyenne)` · `Aucune` ·
+  `Tableau d'honneur` · `Encouragements` · `Félicitations`.
+- **Appréciation de la moyenne générale** : automatique, personnalisée ou vide.
+- Déjà présents : retards, absences, sanctions, observations, travail, conduite, assiduité,
+  fait à / le.
+
+Toute modification est enregistrée en base (`bulletin_grades.appreciation_mode`,
+`bulletin_summaries.distinction`, `general_appreciation_mode`, `general_appreciation`) et
+répercutée sur **tous** les bulletins générés (élève, sélection, classe, espace enseignant).
+
+> Pour la distinction et l'appréciation de la moyenne, le rendu applique un petit script de
+> post-traitement sur le DOM déjà rendu par le gabarit (le fichier HTML reste strictement
+> identique). L'appréciation « vide » d'une matière est envoyée comme un espace pour que le
+> gabarit n'affiche pas l'appréciation calculée.
+
+Migration à exécuter une fois dans Supabase → SQL Editor : `prisma/sql/39-bulletin-overrides.sql`.
+Sans elle, les notes restent enregistrables (repli automatique) mais les réglages
+appréciation/distinction sont ignorés et un bandeau le signale.
+
+## 8. Sélection des élèves à imprimer
+
+- **Administration** : cases à cocher dans la liste (avec « tout sélectionner ») →
+  **« Imprimer la sélection (N) »** génère un PDF A4 des seuls élèves cochés ;
+  **« Bulletins de la classe (PDF) »** imprime toute la classe.
+- **Espace enseignant (lecture seule)** : liste à cases à cocher → **« Afficher la sélection (N) »**
+  ou **« Toute la classe »**, puis Imprimer / PDF.
+- Côté API : `/api/bulletins/render?...&studentIds=id1,id2,id3` (ordre de la classe conservé).

@@ -18,6 +18,7 @@ import {
   BULLETIN_PERIODS,
   BULLETIN_SUBJECTS,
   DEFAULT_BULLETIN_PERIOD,
+  type AppreciationMode,
   type BulletinGradeValues,
   type BulletinPeriodKey,
 } from '@/lib/bulletins';
@@ -58,6 +59,9 @@ interface SummaryRow {
   assiduite: string | null;
   lieuEdition: string | null;
   dateEdition: string | null;
+  distinction?: string | null;
+  generalAppreciationMode?: string | null;
+  generalAppreciation?: string | null;
 }
 
 interface StudentRow {
@@ -89,10 +93,23 @@ interface BulletinData {
   };
   migrationRequired: boolean;
   message: string | null;
+  overridesMigrationRequired?: boolean;
+  overridesMessage?: string | null;
 }
 
 interface EntryFormState {
-  grades: Record<string, { inter1: string; inter2: string; inter3: string; dev: string; compo: string }>;
+  grades: Record<
+    string,
+    {
+      inter1: string;
+      inter2: string;
+      inter3: string;
+      dev: string;
+      compo: string;
+      appreciationMode: AppreciationMode;
+      appreciation: string;
+    }
+  >;
   retards: string;
   absences: string;
   sanctions: string;
@@ -102,7 +119,25 @@ interface EntryFormState {
   assiduite: string;
   lieuEdition: string;
   dateEdition: string;
+  /** Distinction du conseil : '' = automatique, 'none' | 'hon' | 'enc' | 'fel'. */
+  distinction: string;
+  generalAppreciationMode: AppreciationMode;
+  generalAppreciation: string;
 }
+
+const APPRECIATION_MODE_OPTIONS: Array<{ value: AppreciationMode; label: string }> = [
+  { value: 'auto', label: 'Automatique (calculée)' },
+  { value: 'custom', label: 'Texte personnalisé' },
+  { value: 'blank', label: 'Vide (à écrire à la main)' },
+];
+
+const DISTINCTION_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: '', label: 'Automatique (selon la moyenne)' },
+  { value: 'none', label: 'Aucune distinction' },
+  { value: 'hon', label: "Tableau d'honneur" },
+  { value: 'enc', label: 'Encouragements' },
+  { value: 'fel', label: 'Félicitations' },
+];
 
 const SUMMARY_FIELDS: Array<{ key: keyof Omit<EntryFormState, 'grades'>; label: string; type?: string }> = [
   { key: 'retards', label: 'Retards (fois)', type: 'number' },
@@ -149,6 +184,7 @@ export default function BulletinsModule() {
   const [saving, setSaving] = useState(false);
   const [entryError, setEntryError] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ title: string; url: string } | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   // --- Classes (réutilise l'API admin des classes) ---
@@ -194,6 +230,7 @@ export default function BulletinsModule() {
         return;
       }
       setData(payload.data as BulletinData);
+      setSelectedIds([]);
     } catch (err: any) {
       setError(err?.message || 'Chargement des bulletins impossible.');
     } finally {
@@ -257,6 +294,29 @@ export default function BulletinsModule() {
     });
   };
 
+  const openSelectionPreview = () => {
+    if (!data?.class || selectedIds.length === 0) return;
+    openPreview(`${data.documentLabel} — ${selectedIds.length} élève(s) sélectionné(s)`, {
+      classId: data.class.id,
+      studentIds: selectedIds.join(','),
+      ...(data.academicYear ? { academicYearId: data.academicYear.id } : {}),
+    });
+  };
+
+  const toggleSelected = (studentId: string) => {
+    setSelectedIds((current) =>
+      current.includes(studentId)
+        ? current.filter((id) => id !== studentId)
+        : [...current, studentId],
+    );
+  };
+
+  const toggleSelectAll = () => {
+    if (!data) return;
+    const allIds = data.students.map((student) => student.id);
+    setSelectedIds((current) => (current.length === allIds.length ? [] : allIds));
+  };
+
   const printPreview = () => {
     iframeRef.current?.contentWindow?.print();
   };
@@ -274,6 +334,8 @@ export default function BulletinsModule() {
         inter3: numToStr(values?.inter3),
         dev: numToStr(values?.dev),
         compo: numToStr(values?.compo),
+        appreciationMode: (values?.appreciationMode || 'auto') as AppreciationMode,
+        appreciation: values?.appreciation && values.appreciation.trim() ? values.appreciation : '',
       };
     }
     const summary = student.summary;
@@ -288,6 +350,9 @@ export default function BulletinsModule() {
       assiduite: summary?.assiduite || '',
       lieuEdition: summary?.lieuEdition || '',
       dateEdition: summary?.dateEdition || '',
+      distinction: summary?.distinction || '',
+      generalAppreciationMode: (summary?.generalAppreciationMode || 'auto') as AppreciationMode,
+      generalAppreciation: summary?.generalAppreciation || '',
     });
     setEditing(student);
   };
@@ -314,6 +379,31 @@ export default function BulletinsModule() {
     );
   };
 
+  const updateSubjectAppreciation = (
+    subjectId: string,
+    patch: { appreciationMode?: AppreciationMode; appreciation?: string },
+  ) => {
+    setEntryForm((current) =>
+      current
+        ? {
+            ...current,
+            grades: { ...current.grades, [subjectId]: { ...current.grades[subjectId], ...patch } },
+          }
+        : current,
+    );
+  };
+
+  const setAllAppreciationModes = (mode: AppreciationMode) => {
+    setEntryForm((current) => {
+      if (!current) return current;
+      const grades: EntryFormState['grades'] = {};
+      for (const subject of BULLETIN_SUBJECTS) {
+        grades[subject.id] = { ...current.grades[subject.id], appreciationMode: mode };
+      }
+      return { ...current, grades };
+    });
+  };
+
   const saveEntry = async () => {
     if (!editing || !entryForm || !data?.class || saving) return;
     setSaving(true);
@@ -338,6 +428,9 @@ export default function BulletinsModule() {
             assiduite: entryForm.assiduite,
             lieuEdition: entryForm.lieuEdition,
             dateEdition: entryForm.dateEdition,
+            distinction: entryForm.distinction || null,
+            generalAppreciationMode: entryForm.generalAppreciationMode,
+            generalAppreciation: entryForm.generalAppreciation,
           },
         }),
       });
@@ -373,7 +466,9 @@ export default function BulletinsModule() {
             <p className="mt-1 text-sm text-slate-600">
               Modèle officiel AL-BAYAAN (design, logo et mise en page inchangés). Les moyennes,
               appréciations et distinctions sont calculées par le bulletin à partir des notes
-              saisies.
+              saisies — et l’administration peut tout ajuster (« Saisir les notes ») : notes,
+              appréciations par matière (automatiques, personnalisées ou vides pour écriture
+              manuscrite), distinction, vie scolaire.
             </p>
             <div className="mt-3 flex flex-wrap items-end gap-3">
               <label className="block">
@@ -432,6 +527,15 @@ export default function BulletinsModule() {
             </button>
             <button
               type="button"
+              onClick={openSelectionPreview}
+              disabled={selectedIds.length === 0}
+              className="inline-flex items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Printer size={14} />
+              Imprimer la sélection ({selectedIds.length})
+            </button>
+            <button
+              type="button"
               onClick={openClassPreview}
               disabled={!data?.students?.length}
               className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
@@ -459,6 +563,12 @@ export default function BulletinsModule() {
           <span>{data.message}</span>
         </div>
       )}
+      {data?.overridesMigrationRequired && (
+        <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <AlertTriangle size={18} className="mt-0.5 shrink-0" />
+          <span>{data.overridesMessage}</span>
+        </div>
+      )}
 
       {/* Statistiques de la classe */}
       {data && (
@@ -477,6 +587,15 @@ export default function BulletinsModule() {
           <table className="min-w-full divide-y divide-slate-100">
             <thead className="bg-slate-50">
               <tr>
+                <th className="w-10 px-3 py-3 text-center">
+                  <input
+                    type="checkbox"
+                    aria-label="Sélectionner tous les élèves"
+                    checked={Boolean(data?.students?.length) && selectedIds.length === data?.students?.length}
+                    onChange={toggleSelectAll}
+                    className="h-4 w-4 cursor-pointer accent-emerald-700"
+                  />
+                </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Élève</th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Matricule</th>
                 <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wider text-slate-500">Moyenne /20</th>
@@ -487,21 +606,33 @@ export default function BulletinsModule() {
             <tbody className="divide-y divide-slate-50 bg-white">
               {loadingData ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-10 text-center text-sm text-slate-500">
+                  <td colSpan={6} className="px-4 py-10 text-center text-sm text-slate-500">
                     <Loader2 size={18} className="mx-auto mb-2 animate-spin" />
                     Chargement des bulletins…
                   </td>
                 </tr>
               ) : !data || data.students.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-10 text-center text-sm text-slate-500">
+                  <td colSpan={6} className="px-4 py-10 text-center text-sm text-slate-500">
                     Aucun élève inscrit dans cette classe
                     {data?.academicYear ? ` pour l’année ${data.academicYear.name}` : ''}.
                   </td>
                 </tr>
               ) : (
                 data.students.map((student) => (
-                  <tr key={student.id} className="hover:bg-emerald-50/30">
+                  <tr
+                    key={student.id}
+                    className={selectedIds.includes(student.id) ? 'bg-emerald-50/50' : 'hover:bg-emerald-50/30'}
+                  >
+                    <td className="px-3 py-3 text-center">
+                      <input
+                        type="checkbox"
+                        aria-label={`Sélectionner ${student.lastName} ${student.firstName}`}
+                        checked={selectedIds.includes(student.id)}
+                        onChange={() => toggleSelected(student.id)}
+                        className="h-4 w-4 cursor-pointer accent-emerald-700"
+                      />
+                    </td>
                     <td className="whitespace-nowrap px-4 py-3 text-sm font-semibold text-slate-900">
                       {student.lastName} {student.firstName}
                     </td>
@@ -558,7 +689,7 @@ export default function BulletinsModule() {
             <div className="flex items-start justify-between gap-3 border-b border-slate-100 p-5">
               <div>
                 <h3 className="text-base font-bold text-slate-900">
-                  Notes du bulletin — {editing.lastName} {editing.firstName}
+                  Modifier le bulletin — {editing.lastName} {editing.firstName}
                 </h3>
                 <p className="mt-1 text-xs text-slate-500">
                   {data.documentLabel} · {data.class.name}
@@ -624,10 +755,153 @@ export default function BulletinsModule() {
               </div>
 
 
+              <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50/60 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="text-sm font-bold text-slate-900">
+                    Appréciations par matière (contrôle du bulletin)
+                  </h4>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setAllAppreciationModes('auto')}
+                      className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+                    >
+                      Tout automatique
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAllAppreciationModes('blank')}
+                      className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] font-semibold text-amber-900 transition-colors hover:bg-amber-100"
+                    >
+                      Tout laisser vide (manuscrit)
+                    </button>
+                  </div>
+                </div>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Pour chaque matière : appréciation calculée par le bulletin, texte de votre choix,
+                  ou case laissée vide pour être remplie à la main sur le bulletin imprimé.
+                </p>
+                <div className="mt-3 space-y-2">
+                  {BULLETIN_SUBJECTS.map((subject) => {
+                    const values = entryForm.grades[subject.id];
+                    const mode = values?.appreciationMode || 'auto';
+                    return (
+                      <div
+                        key={subject.id}
+                        className="grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_190px_minmax(0,1fr)]"
+                      >
+                        <span className="text-sm text-slate-800">
+                          {subject.name}
+                          {subject.abbr ? (
+                            <span className="ml-1 text-[10px] font-semibold text-amber-700">({subject.abbr})</span>
+                          ) : null}
+                        </span>
+                        <select
+                          value={mode}
+                          onChange={(event) =>
+                            updateSubjectAppreciation(subject.id, {
+                              appreciationMode: event.target.value as AppreciationMode,
+                            })
+                          }
+                          aria-label={`Mode d’appréciation — ${subject.name}`}
+                          className={inputClass}
+                        >
+                          {APPRECIATION_MODE_OPTIONS.map((option) => (
+                            <option key={option.value} value={option.value}>
+                              {option.label}
+                            </option>
+                          ))}
+                        </select>
+                        {mode === 'custom' ? (
+                          <input
+                            type="text"
+                            value={values?.appreciation || ''}
+                            onChange={(event) =>
+                              updateSubjectAppreciation(subject.id, { appreciation: event.target.value })
+                            }
+                            placeholder="Ex. Bon travail, élève sérieux…"
+                            aria-label={`Appréciation personnalisée — ${subject.name}`}
+                            className={inputClass}
+                          />
+                        ) : (
+                          <span className="text-[11px] text-slate-400">
+                            {mode === 'blank'
+                              ? 'Case vide sur le bulletin (écriture manuscrite)'
+                              : 'Calculée automatiquement'}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
               <h4 className="mt-5 text-sm font-bold text-slate-900">
-                Vie scolaire & appréciations du bulletin
+                Vie scolaire, distinction & appréciation générale
               </h4>
               <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <label className="block">
+                  <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                    Distinction (conseil des professeurs)
+                  </span>
+                  <select
+                    value={entryForm.distinction}
+                    onChange={(event) =>
+                      setEntryForm((current) =>
+                        current ? { ...current, distinction: event.target.value } : current,
+                      )
+                    }
+                    className={inputClass}
+                  >
+                    {DISTINCTION_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                    Appréciation de la moyenne générale
+                  </span>
+                  <select
+                    value={entryForm.generalAppreciationMode}
+                    onChange={(event) =>
+                      setEntryForm((current) =>
+                        current
+                          ? { ...current, generalAppreciationMode: event.target.value as AppreciationMode }
+                          : current,
+                      )
+                    }
+                    className={inputClass}
+                  >
+                    {APPRECIATION_MODE_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {entryForm.generalAppreciationMode === 'custom' && (
+                  <label className="block">
+                    <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                      Texte de l’appréciation de la moyenne
+                    </span>
+                    <input
+                      type="text"
+                      value={entryForm.generalAppreciation}
+                      onChange={(event) =>
+                        setEntryForm((current) =>
+                          current ? { ...current, generalAppreciation: event.target.value } : current,
+                        )
+                      }
+                      placeholder="Ex. Semestre satisfaisant, poursuivez vos efforts."
+                      className={inputClass}
+                    />
+                  </label>
+                )}
+              </div>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {SUMMARY_FIELDS.map((field) => (
                   <label key={field.key} className="block">
                     <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
@@ -648,7 +922,9 @@ export default function BulletinsModule() {
               </div>
               <p className="mt-2 text-[11px] text-slate-400">
                 Le rang (matière et général), la moyenne de classe, la plus forte / plus faible
-                moyenne, les appréciations et les distinctions sont calculés automatiquement.
+                moyenne, les appréciations et les distinctions sont calculés automatiquement —
+                sauf ceux que vous imposez ci-dessus. Toute modification est répercutée sur tous les
+                bulletins générés (élève, sélection, classe, espace enseignant).
               </p>
               {entryError && (
                 <p className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
