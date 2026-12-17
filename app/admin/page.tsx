@@ -17,7 +17,7 @@ import { TeacherList, TeacherForm } from '@/components/admin/teacher-management'
 import { ClassList, ClassDetail } from '@/components/admin/class-management';
 import PassageAnneeModule from '@/components/admin/passage-annee';
 import ClassForm, { type ClassFormValues } from '@/components/admin/class-form';
-import { GradeReport, GradeReportsList } from '@/components/admin/grade-reports';
+import BulletinsModule from '@/components/admin/bulletins-module';
 import StudentDossier from '@/components/admin/student-dossier';
 import PaymentsModule from '@/components/admin/payments-module';
 import SiteImagesManager from '@/components/admin/site-images-manager';
@@ -195,7 +195,6 @@ export default function AdminDashboard() {
   const [showTeacherForm, setShowTeacherForm] = useState(false);
   const [selectedTeacher, setSelectedTeacher] = useState<Teacher | undefined>();
   const [teacherDossierId, setTeacherDossierId] = useState<string | null>(null);
-  const [selectedReport, setSelectedReport] = useState<StudentGradeReport | undefined>();
   const [selectedClass, setSelectedClass] = useState<Class | undefined>();
   const [dossierStudent, setDossierStudent] = useState<Student | null>(null);
   const [showClassForm, setShowClassForm] = useState(false);
@@ -633,7 +632,7 @@ export default function AdminDashboard() {
     teachers: 'Enseignants',
     classes: 'Classes',
     sections: 'Sections',
-    reports: 'Rapports',
+    reports: 'Bulletins',
     payments: 'Paiements',
     passages: 'Passages d\'années',
     images: 'Images du site',
@@ -910,71 +909,8 @@ export default function AdminDashboard() {
             </div>
           )}
 
-          {/* Page Rapports */}
-          {currentPage === 'reports' && (
-            <div className="space-y-4 sm:space-y-6">
-              <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
-                <div className="flex-1">
-                  <AdminSearchBar
-                    placeholder="Rechercher élève..."
-                    value={searchQuery}
-                    onSearch={setSearchQuery}
-                  />
-                </div>
-              </div>
-
-              <div className="flex flex-col sm:flex-row gap-2 sm:gap-4">
-                <select
-                  value={classFilter}
-                  onChange={(e) => setClassFilter(e.target.value)}
-                  className="flex-1 px-4 py-2 border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
-                >
-                  <option value="">Toutes les classes</option>
-                  {classes.map((cls) => (
-                    <option key={cls.id} value={cls.id}>
-                      {cls.name}
-                    </option>
-                  ))}
-                </select>
-
-                <select
-                  value={termFilter}
-                  onChange={(e) => setTermFilter(e.target.value)}
-                  className="flex-1 px-4 py-2 border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
-                >
-                  <option value="">Tous les trimestres</option>
-                  <option value="first">1er Trimestre</option>
-                  <option value="second">2e Trimestre</option>
-                  <option value="third">3e Trimestre</option>
-                  <option value="final">Résultats Finaux</option>
-                </select>
-              </div>
-
-              {selectedReport ? (
-                <div className="space-y-4">
-                  <button
-                    onClick={() => setSelectedReport(undefined)}
-                    className="text-gray-600 hover:text-gray-900 font-medium text-sm"
-                  >
-                    ← Retour
-                  </button>
-                  <GradeReport
-                    report={selectedReport}
-                    onPrint={() => window.print()}
-                    onDownload={() => alert('Téléchargement PDF - Fonctionnalité à implémenter')}
-                  />
-                </div>
-              ) : (
-                <GradeReportsList
-                  reports={reports}
-                  onViewReport={setSelectedReport}
-                  searchQuery={searchQuery}
-                  classFilter={classFilter}
-                  termFilter={termFilter as any}
-                />
-              )}
-            </div>
-          )}
+          {/* Page Bulletins officiels (1er semestre) */}
+          {currentPage === 'reports' && <BulletinsModule />}
 
           {/* Page Passages d'Années */}
           {currentPage === 'passages' && (

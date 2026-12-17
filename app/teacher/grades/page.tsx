@@ -8,6 +8,7 @@ import { Home, Users, FileText, BarChart3, Calendar, Download, TrendingUp, Trend
 import { getAuthUserIdFromCookie } from '@/lib/authClient';
 import { fetchTeacherClasses, fetchTeacherGrades, fetchTeacherHomeworks } from '@/services/db.service';
 import { getTeacherRoleLabel } from '@/lib/teacher';
+import BulletinReadonly from '@/components/teacher/bulletin-readonly';
 
 const navItems = [
   { label: 'Accueil', href: '/teacher/dashboard', icon: <Home size={20} /> },
@@ -186,6 +187,9 @@ export default function GradesPage() {
             </div>
           ))}
         </div>
+
+        {/* Bulletin officiel du 1er semestre (lecture seule) */}
+        <BulletinReadonly classes={dbClasses} students={allDbStudents} />
 
         {/* Tableau des notes par élève */}
         <Card className="overflow-hidden border-slate-200 p-0 shadow-sm">

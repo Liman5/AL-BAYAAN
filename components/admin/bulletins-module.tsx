@@ -1,0 +1,758 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  ExternalLink,
+  Eye,
+  FileText,
+  Loader2,
+  Pencil,
+  Printer,
+  Save,
+  Users,
+  X,
+} from 'lucide-react';
+import { fetchAdminClasses } from '@/services/db.service';
+import {
+  BULLETIN_PERIODS,
+  BULLETIN_SUBJECTS,
+  DEFAULT_BULLETIN_PERIOD,
+  type BulletinGradeValues,
+  type BulletinPeriodKey,
+} from '@/lib/bulletins';
+
+// ============================================================
+// AL-BAYAAN — Administration des bulletins officiels
+//
+// Le bulletin imprimé est le gabarit HTML officiel
+// (data/bulletins/bulletin-modele.html) servi par
+// /api/bulletins/render : design, couleurs, logo et mise en page
+// strictement inchangés.
+//
+// Ici, l'administration :
+//   * choisit la classe (6e) et la période (1er semestre) ;
+//   * saisit les notes brutes (Int.1, Int.2, Int.3, Dev., Compo)
+//     et la vie scolaire (retards, absences, appréciations…) ;
+//   * génère le bulletin d'un élève ou de toute la classe ;
+//   * l'imprime / l'exporte en PDF A4 (arrière-plans activés).
+// ============================================================
+
+interface ClassOption {
+  id: string;
+  name: string;
+  level?: string;
+  academic_year_id?: string;
+  academic_years?: { id: string; name: string } | { id: string; name: string }[] | null;
+  student_enrollments?: Array<{ student_id?: string; academic_year_id?: string; status?: string }>;
+}
+
+interface SummaryRow {
+  studentId: string;
+  retards: number | null;
+  absences: number | null;
+  sanctions: string | null;
+  observations: string | null;
+  travail: string | null;
+  conduite: string | null;
+  assiduite: string | null;
+  lieuEdition: string | null;
+  dateEdition: string | null;
+}
+
+interface StudentRow {
+  id: string;
+  matricule: string;
+  firstName: string;
+  lastName: string;
+  gender: string;
+  dateOfBirth: string;
+  status: string;
+  moyenne: number | null;
+  rang: string;
+  grades: Record<string, BulletinGradeValues>;
+  summary: SummaryRow | null;
+}
+
+interface BulletinData {
+  period: BulletinPeriodKey;
+  periodLabel: string;
+  documentLabel: string;
+  academicYear: { id: string; name: string } | null;
+  class: { id: string; name: string; level: string } | null;
+  students: StudentRow[];
+  classStats: {
+    effectif: number;
+    moyenneClasse: number | null;
+    plusForte: number | null;
+    plusFaible: number | null;
+  };
+  migrationRequired: boolean;
+  message: string | null;
+}
+
+interface EntryFormState {
+  grades: Record<string, { inter1: string; inter2: string; inter3: string; dev: string; compo: string }>;
+  retards: string;
+  absences: string;
+  sanctions: string;
+  observations: string;
+  travail: string;
+  conduite: string;
+  assiduite: string;
+  lieuEdition: string;
+  dateEdition: string;
+}
+
+const SUMMARY_FIELDS: Array<{ key: keyof Omit<EntryFormState, 'grades'>; label: string; type?: string }> = [
+  { key: 'retards', label: 'Retards (fois)', type: 'number' },
+  { key: 'absences', label: 'Absences (h)', type: 'number' },
+  { key: 'sanctions', label: 'Sanctions' },
+  { key: 'observations', label: 'Observations' },
+  { key: 'travail', label: 'Travail' },
+  { key: 'conduite', label: 'Conduite' },
+  { key: 'assiduite', label: 'Assiduité' },
+  { key: 'lieuEdition', label: 'Fait à' },
+  { key: 'dateEdition', label: 'Le' },
+];
+
+const inputClass =
+  'w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200';
+
+function numToStr(value: number | null | undefined): string {
+  return value === null || value === undefined ? '' : String(value);
+}
+
+function formatAverage(value: number | null | undefined): string {
+  if (value === null || value === undefined) return '—';
+  return value.toFixed(2).replace('.', ',');
+}
+
+function yearNameOf(cls: ClassOption): string {
+  const year = Array.isArray(cls.academic_years) ? cls.academic_years[0] : cls.academic_years;
+  return year?.name || '';
+}
+
+export default function BulletinsModule() {
+  const [classes, setClasses] = useState<ClassOption[]>([]);
+  const [loadingClasses, setLoadingClasses] = useState(true);
+  const [selectedClassId, setSelectedClassId] = useState('');
+  const [period, setPeriod] = useState<BulletinPeriodKey>(DEFAULT_BULLETIN_PERIOD);
+
+  const [data, setData] = useState<BulletinData | null>(null);
+  const [loadingData, setLoadingData] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const [editing, setEditing] = useState<StudentRow | null>(null);
+  const [entryForm, setEntryForm] = useState<EntryFormState | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [entryError, setEntryError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{ title: string; url: string } | null>(null);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+
+  // --- Classes (réutilise l'API admin des classes) ---
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const list = ((await fetchAdminClasses()) as ClassOption[]) || [];
+        if (cancelled) return;
+        setClasses(list);
+        // Priorité : classe de 6e de l'année la plus récente.
+        const sorted = [...list].sort((a, b) => yearNameOf(b).localeCompare(yearNameOf(a)));
+        const sixieme = sorted.find((cls) => /6\s*(e|ème|eme)/i.test(cls.name));
+        const initial = sixieme || sorted[0];
+        if (initial) setSelectedClassId(initial.id);
+      } catch {
+        if (!cancelled) setError('Impossible de charger les classes.');
+      } finally {
+        if (!cancelled) setLoadingClasses(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const loadData = useCallback(async () => {
+    if (!selectedClassId) {
+      setData(null);
+      return;
+    }
+    setLoadingData(true);
+    setError(null);
+    try {
+      const response = await fetch(
+        `/api/admin/bulletins?classId=${encodeURIComponent(selectedClassId)}&period=${period}`,
+        { cache: 'no-store' },
+      );
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload?.success) {
+        setData(null);
+        setError(payload?.message || `Chargement impossible (HTTP ${response.status}).`);
+        return;
+      }
+      setData(payload.data as BulletinData);
+    } catch (err: any) {
+      setError(err?.message || 'Chargement des bulletins impossible.');
+    } finally {
+      setLoadingData(false);
+    }
+  }, [selectedClassId, period]);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  // --- Fermeture des modales (Échap + défilement bloqué) ---
+  useEffect(() => {
+    if (!preview && !editing) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return;
+      if (preview) setPreview(null);
+      else if (editing && !saving) {
+        setEditing(null);
+        setEntryForm(null);
+      }
+    }
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [preview, editing, saving]);
+
+
+  // --- Aperçu / impression ---
+  const openPreview = (title: string, params: Record<string, string>) => {
+    const search = new URLSearchParams({ period, ...params });
+    setPreview({ title, url: `/api/bulletins/render?${search.toString()}` });
+  };
+
+  const openDemo = () => {
+    setPreview({
+      title: 'Bulletin — élève fictif (test de rendu)',
+      url: `/api/bulletins/render?demo=1&period=${period}`,
+    });
+  };
+
+  const openClassPreview = () => {
+    if (!data?.class) return;
+    openPreview(`${data.documentLabel} — ${data.class.name} (toute la classe)`, {
+      classId: data.class.id,
+      ...(data.academicYear ? { academicYearId: data.academicYear.id } : {}),
+    });
+  };
+
+  const openStudentPreview = (student: StudentRow) => {
+    if (!data?.class) return;
+    const name = `${student.lastName} ${student.firstName}`.trim() || student.matricule;
+    openPreview(`${data.documentLabel} — ${name}`, {
+      classId: data.class.id,
+      studentId: student.id,
+      ...(data.academicYear ? { academicYearId: data.academicYear.id } : {}),
+    });
+  };
+
+  const printPreview = () => {
+    iframeRef.current?.contentWindow?.print();
+  };
+
+  // --- Saisie des notes ---
+  const openEditor = (student: StudentRow) => {
+    setEntryError(null);
+    setNotice(null);
+    const grades: EntryFormState['grades'] = {};
+    for (const subject of BULLETIN_SUBJECTS) {
+      const values = student.grades?.[subject.id];
+      grades[subject.id] = {
+        inter1: numToStr(values?.inter1),
+        inter2: numToStr(values?.inter2),
+        inter3: numToStr(values?.inter3),
+        dev: numToStr(values?.dev),
+        compo: numToStr(values?.compo),
+      };
+    }
+    const summary = student.summary;
+    setEntryForm({
+      grades,
+      retards: numToStr(summary?.retards),
+      absences: numToStr(summary?.absences),
+      sanctions: summary?.sanctions || '',
+      observations: summary?.observations || '',
+      travail: summary?.travail || '',
+      conduite: summary?.conduite || '',
+      assiduite: summary?.assiduite || '',
+      lieuEdition: summary?.lieuEdition || '',
+      dateEdition: summary?.dateEdition || '',
+    });
+    setEditing(student);
+  };
+
+  const closeEditor = () => {
+    if (saving) return;
+    setEditing(null);
+    setEntryForm(null);
+    setEntryError(null);
+  };
+
+  const updateGradeCell = (
+    subjectId: string,
+    field: 'inter1' | 'inter2' | 'inter3' | 'dev' | 'compo',
+    value: string,
+  ) => {
+    setEntryForm((current) =>
+      current
+        ? {
+            ...current,
+            grades: { ...current.grades, [subjectId]: { ...current.grades[subjectId], [field]: value } },
+          }
+        : current,
+    );
+  };
+
+  const saveEntry = async () => {
+    if (!editing || !entryForm || !data?.class || saving) return;
+    setSaving(true);
+    setEntryError(null);
+    try {
+      const response = await fetch('/api/admin/bulletins', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          classId: data.class.id,
+          academicYearId: data.academicYear?.id,
+          period,
+          studentId: editing.id,
+          grades: entryForm.grades,
+          summary: {
+            retards: entryForm.retards,
+            absences: entryForm.absences,
+            sanctions: entryForm.sanctions,
+            observations: entryForm.observations,
+            travail: entryForm.travail,
+            conduite: entryForm.conduite,
+            assiduite: entryForm.assiduite,
+            lieuEdition: entryForm.lieuEdition,
+            dateEdition: entryForm.dateEdition,
+          },
+        }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload?.success) {
+        setEntryError(payload?.message || `Enregistrement impossible (HTTP ${response.status}).`);
+        return;
+      }
+      setEditing(null);
+      setEntryForm(null);
+      setNotice(payload.message || 'Notes du bulletin enregistrées.');
+      await loadData();
+    } catch (err: any) {
+      setEntryError(err?.message || 'Enregistrement impossible.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+
+  const stats = data?.classStats;
+  const selectedClass = classes.find((cls) => cls.id === selectedClassId);
+
+  return (
+    <div className="space-y-5">
+      {/* En-tête : classe, période, actions */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="flex-1">
+            <h2 className="text-xl font-bold text-slate-900">
+              Bulletins officiels — {BULLETIN_PERIODS[period].documentLabel.replace('Bulletin du ', '')}
+            </h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Modèle officiel AL-BAYAAN (design, logo et mise en page inchangés). Les moyennes,
+              appréciations et distinctions sont calculées par le bulletin à partir des notes
+              saisies.
+            </p>
+            <div className="mt-3 flex flex-wrap items-end gap-3">
+              <label className="block">
+                <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Classe
+                </span>
+                <select
+                  value={selectedClassId}
+                  onChange={(event) => setSelectedClassId(event.target.value)}
+                  disabled={loadingClasses}
+                  className="min-w-[240px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200"
+                >
+                  {loadingClasses ? <option>Chargement…</option> : null}
+                  {!loadingClasses && classes.length === 0 ? <option>Aucune classe</option> : null}
+                  {classes.map((cls) => (
+                    <option key={cls.id} value={cls.id}>
+                      {cls.name}
+                      {yearNameOf(cls) ? ` — ${yearNameOf(cls)}` : ''}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Période
+                </span>
+                <select
+                  value={period}
+                  onChange={(event) => setPeriod(event.target.value as BulletinPeriodKey)}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200"
+                >
+                  {(Object.keys(BULLETIN_PERIODS) as BulletinPeriodKey[]).map((key) => (
+                    <option key={key} value={key}>
+                      {BULLETIN_PERIODS[key].documentLabel}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {data?.academicYear ? (
+                <p className="pb-2 text-xs text-slate-500">
+                  Année scolaire <span className="font-semibold text-slate-700">{data.academicYear.name}</span>
+                  {selectedClass ? ` · ${selectedClass.name}` : ''}
+                </p>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={openDemo}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+            >
+              <Eye size={14} />
+              Élève fictif (test)
+            </button>
+            <button
+              type="button"
+              onClick={openClassPreview}
+              disabled={!data?.students?.length}
+              className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Printer size={16} />
+              Bulletins de la classe (PDF)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {notice && (
+        <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+          {notice}
+        </p>
+      )}
+      {error && (
+        <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
+          {error}
+        </p>
+      )}
+      {data?.migrationRequired && (
+        <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <AlertTriangle size={18} className="mt-0.5 shrink-0" />
+          <span>{data.message}</span>
+        </div>
+      )}
+
+      {/* Statistiques de la classe */}
+      {data && (
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <StatBox label="Élèves (effectif)" value={String(stats?.effectif ?? data.students.length)} icon={<Users size={18} />} />
+          <StatBox label="Moyenne de la classe" value={formatAverage(stats?.moyenneClasse)} icon={<FileText size={18} />} />
+          <StatBox label="Plus forte moyenne" value={formatAverage(stats?.plusForte)} icon={<FileText size={18} />} />
+          <StatBox label="Plus faible moyenne" value={formatAverage(stats?.plusFaible)} icon={<FileText size={18} />} />
+        </div>
+      )}
+
+
+      {/* Liste des élèves */}
+      <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-slate-100">
+            <thead className="bg-slate-50">
+              <tr>
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Élève</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Matricule</th>
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wider text-slate-500">Moyenne /20</th>
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wider text-slate-500">Rang</th>
+                <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-50 bg-white">
+              {loadingData ? (
+                <tr>
+                  <td colSpan={5} className="px-4 py-10 text-center text-sm text-slate-500">
+                    <Loader2 size={18} className="mx-auto mb-2 animate-spin" />
+                    Chargement des bulletins…
+                  </td>
+                </tr>
+              ) : !data || data.students.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-4 py-10 text-center text-sm text-slate-500">
+                    Aucun élève inscrit dans cette classe
+                    {data?.academicYear ? ` pour l’année ${data.academicYear.name}` : ''}.
+                  </td>
+                </tr>
+              ) : (
+                data.students.map((student) => (
+                  <tr key={student.id} className="hover:bg-emerald-50/30">
+                    <td className="whitespace-nowrap px-4 py-3 text-sm font-semibold text-slate-900">
+                      {student.lastName} {student.firstName}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-slate-600">
+                      {student.matricule || '—'}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-center text-sm font-bold text-emerald-800">
+                      {formatAverage(student.moyenne)}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-center text-sm text-slate-700">
+                      {student.rang || '—'}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-right">
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => openEditor(student)}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+                        >
+                          <Pencil size={14} />
+                          Saisir les notes
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openStudentPreview(student)}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100"
+                        >
+                          <Printer size={14} />
+                          Bulletin (PDF)
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+
+      {/* Modale de saisie des notes */}
+      {editing && entryForm && data?.class && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Notes du bulletin de ${editing.lastName} ${editing.firstName}`}
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeEditor();
+          }}
+        >
+          <div className="flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 p-5">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  Notes du bulletin — {editing.lastName} {editing.firstName}
+                </h3>
+                <p className="mt-1 text-xs text-slate-500">
+                  {data.documentLabel} · {data.class.name}
+                  {data.academicYear ? ` · ${data.academicYear.name}` : ''} · notes sur 20 (un champ
+                  vide = case vide sur le bulletin).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeEditor}
+                disabled={saving}
+                aria-label="Fermer"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 disabled:opacity-50"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-5">
+              <div className="overflow-x-auto rounded-2xl border border-slate-200">
+                <table className="min-w-full divide-y divide-slate-100">
+                  <thead className="bg-slate-50">
+                    <tr>
+                      <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Matière</th>
+                      <th className="px-2 py-2 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">Int. 1</th>
+                      <th className="px-2 py-2 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">Int. 2</th>
+                      <th className="px-2 py-2 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">Int. 3</th>
+                      <th className="px-2 py-2 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">Dev.</th>
+                      <th className="px-2 py-2 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">Compo</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-50 bg-white">
+                    {BULLETIN_SUBJECTS.map((subject) => (
+                      <tr key={subject.id} className={subject.group === 'opt' ? 'bg-amber-50/40' : undefined}>
+                        <td className="px-3 py-2 text-sm font-medium text-slate-800">
+                          {subject.name}
+                          {subject.abbr ? (
+                            <span className="ml-1 text-[10px] font-semibold text-amber-700">({subject.abbr})</span>
+                          ) : null}
+                          <span className="ml-1.5 text-[10px] text-slate-400">
+                            {subject.group === 'opt' ? 'facultative' : `coef ${subject.coef}`}
+                          </span>
+                        </td>
+                        {(['inter1', 'inter2', 'inter3', 'dev', 'compo'] as const).map((field) => (
+                          <td key={field} className="px-1.5 py-1.5">
+                            <input
+                              type="number"
+                              min={0}
+                              max={20}
+                              step={0.01}
+                              inputMode="decimal"
+                              value={entryForm.grades[subject.id]?.[field] ?? ''}
+                              onChange={(event) => updateGradeCell(subject.id, field, event.target.value)}
+                              aria-label={`${subject.name} ${field}`}
+                              className="w-20 rounded-lg border border-slate-300 bg-white px-2 py-1 text-center text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200"
+                            />
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+
+              <h4 className="mt-5 text-sm font-bold text-slate-900">
+                Vie scolaire & appréciations du bulletin
+              </h4>
+              <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {SUMMARY_FIELDS.map((field) => (
+                  <label key={field.key} className="block">
+                    <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                      {field.label}
+                    </span>
+                    <input
+                      type={field.type || 'text'}
+                      value={entryForm[field.key]}
+                      onChange={(event) =>
+                        setEntryForm((current) =>
+                          current ? { ...current, [field.key]: event.target.value } : current,
+                        )
+                      }
+                      className={inputClass}
+                    />
+                  </label>
+                ))}
+              </div>
+              <p className="mt-2 text-[11px] text-slate-400">
+                Le rang (matière et général), la moyenne de classe, la plus forte / plus faible
+                moyenne, les appréciations et les distinctions sont calculés automatiquement.
+              </p>
+              {entryError && (
+                <p className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+                  {entryError}
+                </p>
+              )}
+            </div>
+
+            <div className="flex justify-end gap-3 border-t border-slate-100 p-4">
+              <button
+                type="button"
+                onClick={closeEditor}
+                disabled={saving}
+                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                onClick={saveEntry}
+                disabled={saving}
+                className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
+              >
+                {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
+                Enregistrer les notes
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+
+      {/* Aperçu / impression du bulletin officiel */}
+      {preview && (
+        <div
+          className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-950/85 p-3 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label={preview.title}
+        >
+          <div className="flex h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4">
+              <div className="min-w-0 flex-1">
+                <h3 className="truncate text-sm font-bold text-slate-900 sm:text-base">
+                  {preview.title}
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  A4 prêt à imprimer — le logo en filigrane et les fonds sont conservés (activez
+                  « Arrière-plans graphiques » si le navigateur le demande).
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <a
+                  href={preview.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+                >
+                  <ExternalLink size={14} />
+                  Nouvel onglet
+                </a>
+                <button
+                  type="button"
+                  onClick={printPreview}
+                  className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-800"
+                >
+                  <Printer size={16} />
+                  Imprimer / PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreview(null)}
+                  aria-label="Fermer"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+            </div>
+            <iframe
+              ref={iframeRef}
+              src={preview.url}
+              title={preview.title}
+              className="w-full flex-1 border-0 bg-slate-200"
+              style={{ minHeight: 0 }}
+            />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function StatBox({ label, value, icon }: { label: string; value: string; icon: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+        {icon}
+      </span>
+      <div>
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</p>
+        <p className="text-lg font-bold text-slate-900">{value}</p>
+      </div>
+    </div>
+  );
+}
+

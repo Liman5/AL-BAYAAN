@@ -1,0 +1,307 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import {
+  BULLETIN_SUBJECTS,
+  EMPTY_GRADE_VALUES,
+  buildBulletinData,
+  normalisePeriod,
+  toNote,
+  toText,
+  type BulletinGradeInput,
+  type BulletinPayload,
+  type BulletinPeriodKey,
+  type BulletinRow,
+  type BulletinStudentInput,
+  type BulletinSummaryInput,
+} from '@/lib/bulletins';
+
+// ============================================================
+// AL-BAYAAN — Chargement des données d'un bulletin (serveur)
+//
+// Sources :
+//   * classes + student_enrollments + students + users
+//   * bulletin_grades    (notes brutes : inter1/inter2/inter3/dev/compo)
+//   * bulletin_summaries (vie scolaire du bulletin)
+//   * class_assignments  (nom de l'enseignant par matière)
+//
+// Les rangs et statistiques de classe sont calculés par
+// buildBulletinData() dans lib/bulletins.ts.
+// ============================================================
+
+export const BULLETIN_MIGRATION_HINT =
+  'Tables du bulletin absentes : exécutez « npm run db:sql prisma/sql/38-bulletins.sql » (ou collez ce fichier dans Supabase → SQL Editor).';
+
+export function isMissingTableError(error: unknown): boolean {
+  const value = error as { code?: string; message?: string } | null;
+  const text = `${value?.code || ''} ${value?.message || ''}`.toLowerCase();
+  return (
+    text.includes('42p01') ||
+    text.includes('pgrst205') ||
+    text.includes('does not exist') ||
+    text.includes('schema cache')
+  );
+}
+
+function normalize(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+export interface BulletinYear {
+  id: string;
+  name: string;
+}
+
+export interface BulletinsClassInfo {
+  id: string;
+  name: string;
+  level: string;
+  academicYearId: string | null;
+}
+
+export interface BulletinsLoadResult {
+  ok: boolean;
+  status?: number;
+  message?: string;
+  migrationRequired?: boolean;
+  period: BulletinPeriodKey;
+  academicYear: BulletinYear | null;
+  classInfo: BulletinsClassInfo | null;
+  rows: BulletinRow[];
+  bulletins: BulletinPayload[];
+  classStats: {
+    effectif: number;
+    moyenneClasse: number | null;
+    plusForte: number | null;
+    plusFaible: number | null;
+  };
+}
+
+export interface LoadBulletinOptions {
+  supabase: SupabaseClient;
+  classId: string;
+  academicYearId?: string | null;
+  period?: string | null;
+}
+
+async function fetchYear(supabase: SupabaseClient, id: string): Promise<BulletinYear | null> {
+  const { data } = await supabase.from('academic_years').select('id, name').eq('id', id).maybeSingle();
+  return data ? { id: String(data.id), name: String(data.name) } : null;
+}
+
+async function resolveYear(
+  supabase: SupabaseClient,
+  requestedId: string | null | undefined,
+  classYearId: string | null,
+): Promise<BulletinYear | null> {
+  for (const candidate of [requestedId, classYearId]) {
+    if (candidate) {
+      const year = await fetchYear(supabase, candidate);
+      if (year) return year;
+    }
+  }
+  const { data } = await supabase
+    .from('academic_years')
+    .select('id, name, is_active, start_date')
+    .order('start_date', { ascending: false });
+  const years = (data || []) as Array<{ id: string; name: string; is_active?: boolean }>;
+  const active = years.find((year) => year.is_active) || years[0];
+  return active ? { id: String(active.id), name: String(active.name) } : null;
+}
+
+/** Enseignant de chaque matière (class_assignments → users). */
+async function loadProfessors(
+  supabase: SupabaseClient,
+  classId: string,
+): Promise<Record<string, string>> {
+  const { data, error } = await supabase
+    .from('class_assignments')
+    .select('subject, teacher_profiles ( users ( first_name, last_name ) )')
+    .eq('class_id', classId);
+  if (error || !Array.isArray(data)) return {};
+
+  const assignments = data
+    .map((row: any) => {
+      const profile = Array.isArray(row.teacher_profiles) ? row.teacher_profiles[0] : row.teacher_profiles;
+      const user = Array.isArray(profile?.users) ? profile.users[0] : profile?.users;
+      const name = `${user?.first_name || ''} ${user?.last_name || ''}`.trim();
+      return { subject: normalize(String(row.subject || '')), name };
+    })
+    .filter((row: { subject: string; name: string }) => row.subject && row.name);
+
+  const result: Record<string, string> = {};
+  for (const subject of BULLETIN_SUBJECTS) {
+    const aliases = [subject.id, subject.name, ...(subject.aliases || [])].map(normalize);
+    const match = assignments.find((assignment: { subject: string }) =>
+      aliases.some((alias) => alias.length > 1 && (assignment.subject.includes(alias) || alias.includes(assignment.subject))),
+    );
+    if (match) result[subject.id] = match.name;
+  }
+  return result;
+}
+
+/** Charge tout ce qu'il faut pour afficher / imprimer les bulletins d'une classe. */
+export async function loadBulletinData(
+  options: LoadBulletinOptions,
+): Promise<BulletinsLoadResult> {
+  const { supabase, classId } = options;
+  const period = normalisePeriod(options.period);
+  const emptyStats = { effectif: 0, moyenneClasse: null, plusForte: null, plusFaible: null };
+
+  const fail = (status: number, message: string): BulletinsLoadResult => ({
+    ok: false,
+    status,
+    message,
+    period,
+    academicYear: null,
+    classInfo: null,
+    rows: [],
+    bulletins: [],
+    classStats: emptyStats,
+  });
+
+  const { data: classRow, error: classError } = await supabase
+    .from('classes')
+    .select('id, name, level, academic_year_id')
+    .eq('id', classId)
+    .maybeSingle();
+
+  if (classError) return fail(400, classError.message);
+  if (!classRow) return fail(404, 'Classe introuvable.');
+
+  const classInfo: BulletinsClassInfo = {
+    id: String(classRow.id),
+    name: String(classRow.name),
+    level: String(classRow.level ?? ''),
+    academicYearId: classRow.academic_year_id ? String(classRow.academic_year_id) : null,
+  };
+
+  const academicYear = await resolveYear(supabase, options.academicYearId, classInfo.academicYearId);
+  if (!academicYear) return fail(400, 'Année scolaire introuvable.');
+
+  // --- Élèves inscrits dans la classe pour l'année ---
+  const { data: enrollmentRows, error: enrollmentError } = await supabase
+    .from('student_enrollments')
+    .select(
+      'student_id, status, students ( id, matricule, gender, date_of_birth, status, users ( first_name, last_name ) )',
+    )
+    .eq('class_id', classId)
+    .eq('academic_year_id', academicYear.id);
+
+  if (enrollmentError) return fail(400, enrollmentError.message);
+
+  const seen = new Set<string>();
+  const students: BulletinStudentInput[] = [];
+  for (const row of (enrollmentRows || []) as any[]) {
+    const enrollmentStatus = String(row?.status ?? '').toLowerCase();
+    if (enrollmentStatus && enrollmentStatus !== 'active') continue;
+    const student = Array.isArray(row.students) ? row.students[0] : row.students;
+    if (!student?.id || seen.has(student.id)) continue;
+    seen.add(student.id);
+    const user = Array.isArray(student.users) ? student.users[0] : student.users;
+    students.push({
+      id: String(student.id),
+      matricule: student.matricule ? String(student.matricule) : null,
+      firstName: String(user?.first_name ?? ''),
+      lastName: String(user?.last_name ?? ''),
+      gender: student.gender ? String(student.gender) : null,
+      dateOfBirth: student.date_of_birth ? String(student.date_of_birth) : null,
+      status: student.status ? String(student.status) : null,
+      lieuNaissance: null,
+    });
+  }
+  students.sort((a, b) =>
+    `${a.lastName} ${a.firstName}`.localeCompare(`${b.lastName} ${b.firstName}`, 'fr', {
+      sensitivity: 'base',
+    }),
+  );
+
+  // --- Notes brutes du bulletin ---
+  let migrationRequired = false;
+  const { data: gradeRows, error: gradeError } = await supabase
+    .from('bulletin_grades')
+    .select('student_id, subject_id, inter1, inter2, inter3, dev, compo, professeur, appreciation')
+    .eq('class_id', classId)
+    .eq('academic_year_id', academicYear.id)
+    .eq('period', period);
+
+  if (gradeError) {
+    if (isMissingTableError(gradeError)) migrationRequired = true;
+    else return fail(400, gradeError.message);
+  }
+
+  // --- Vie scolaire du bulletin ---
+  const { data: summaryRows, error: summaryError } = await supabase
+    .from('bulletin_summaries')
+    .select(
+      'student_id, retards, absences, sanctions, observations, travail, conduite, assiduite, lieu_edition, date_edition',
+    )
+    .eq('class_id', classId)
+    .eq('academic_year_id', academicYear.id)
+    .eq('period', period);
+
+  if (summaryError) {
+    if (isMissingTableError(summaryError)) migrationRequired = true;
+    else return fail(400, summaryError.message);
+  }
+
+  const gradeInputs: BulletinGradeInput[] = ((gradeRows || []) as any[]).map((row) => ({
+    studentId: String(row.student_id),
+    subjectId: String(row.subject_id),
+    inter1: toNote(row.inter1),
+    inter2: toNote(row.inter2),
+    inter3: toNote(row.inter3),
+    dev: toNote(row.dev),
+    compo: toNote(row.compo),
+    professeur: toText(row.professeur),
+    appreciation: toText(row.appreciation),
+  }));
+
+  const summaries: BulletinSummaryInput[] = ((summaryRows || []) as any[]).map((row) => ({
+    studentId: String(row.student_id),
+    retards: row.retards === null || row.retards === undefined ? null : Number(row.retards),
+    absences: row.absences === null || row.absences === undefined ? null : Number(row.absences),
+    sanctions: toText(row.sanctions),
+    observations: toText(row.observations),
+    travail: toText(row.travail),
+    conduite: toText(row.conduite),
+    assiduite: toText(row.assiduite),
+    lieuEdition: toText(row.lieu_edition),
+    dateEdition: toText(row.date_edition),
+  }));
+
+  const professorsBySubject = await loadProfessors(supabase, classId);
+
+  const built = buildBulletinData({
+    students,
+    grades: gradeInputs,
+    summaries,
+    className: classInfo.name,
+    academicYearName: academicYear.name,
+    period,
+    professorsBySubject,
+  });
+
+  return {
+    ok: true,
+    migrationRequired,
+    message: migrationRequired ? BULLETIN_MIGRATION_HINT : undefined,
+    period,
+    academicYear,
+    classInfo,
+    rows: built.rows,
+    bulletins: built.bulletins,
+    classStats: built.classStats,
+  };
+}
+
+/** Valeurs brutes (édition admin) d'un élève, toutes matières remplies. */
+export function emptyGradesBySubject(): Record<string, { inter1: null; inter2: null; inter3: null; dev: null; compo: null; professeur: null; appreciation: null }> {
+  const result: Record<string, any> = {};
+  for (const subject of BULLETIN_SUBJECTS) result[subject.id] = { ...EMPTY_GRADE_VALUES };
+  return result;
+}
+
