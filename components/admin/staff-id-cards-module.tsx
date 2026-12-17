@@ -117,7 +117,8 @@ export default function StaffIdCardsModule() {
     setPeople((current) =>
       current.map((item) => (item.profileId === person.profileId ? person : item)),
     );
-    setEditing(person);
+    // La pop-up d'édition se ferme après l'enregistrement.
+    setEditing(null);
     setNotice({ type: 'success', text: 'Carte mise Ã  jour.' });
   };
 

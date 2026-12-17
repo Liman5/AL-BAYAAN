@@ -121,11 +121,11 @@ export default function TeacherIdCardPage() {
               </button>
               <button
                 type="button"
-                onClick={() => setEditing((current) => !current)}
+                onClick={() => setEditing(true)}
                 className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
               >
                 <Pencil size={16} />
-                {editing ? 'Fermer le formulaire' : 'Modifier mes informations'}
+                Modifier mes informations
               </button>
             </div>
 
@@ -141,7 +141,10 @@ export default function TeacherIdCardPage() {
                 person={person}
                 mode="teacher"
                 onCancel={() => setEditing(false)}
-                onSaved={(updated) => setPerson(updated)}
+                onSaved={(updated) => {
+                  setPerson(updated);
+                  setEditing(false);
+                }}
               />
             )}
           </div>

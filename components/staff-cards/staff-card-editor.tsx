@@ -79,6 +79,22 @@ export default function StaffCardEditor({ person, mode, onCancel, onSaved }: Sta
     };
   }, []);
 
+  // Modale : bloque le défilement de la page derrière et ferme avec Échap.
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !saving && !uploading && !cropSource) onCancel();
+    }
+    document.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [saving, uploading, cropSource, onCancel]);
+
   const update = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
   };
@@ -192,13 +208,25 @@ export default function StaffCardEditor({ person, mode, onCancel, onSaved }: Sta
 
   return (
     <>
-      <form
-        onSubmit={handleSubmit}
-        className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+      <div
+        className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="staff-card-editor-title"
+        onMouseDown={(event) => {
+          // Un clic sur le fond (hors du formulaire) ferme la pop-up.
+          if (event.target === event.currentTarget && !saving && !uploading && !cropSource) {
+            onCancel();
+          }
+        }}
       >
+        <form
+          onSubmit={handleSubmit}
+          className="max-h-[92vh] w-full max-w-3xl space-y-5 overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl sm:p-6"
+        >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="text-base font-bold text-slate-900">
+          <h3 id="staff-card-editor-title" className="text-base font-bold text-slate-900 sm:text-lg">
             Modifier la carte de {person.firstName} {person.lastName}
           </h3>
           <p className="mt-1 text-xs text-slate-500">
@@ -448,7 +476,8 @@ export default function StaffCardEditor({ person, mode, onCancel, onSaved }: Sta
           Enregistrer
         </button>
       </div>
-      </form>
+        </form>
+      </div>
 
       {cropSource && (
         <StaffPhotoCropper
