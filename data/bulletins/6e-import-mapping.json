@@ -1,0 +1,100 @@
+{
+  "classeId": "cls-6eme-a-20262027",
+  "classeNom": "6ème A",
+  "anneeId": "ay-2026-2027",
+  "anneeNom": "2026-2027",
+  "sectionId": "sec-french",
+  "eleves": [
+    {
+      "reference": "E01",
+      "nomJson": "MOUMOUNI Aïssa",
+      "studentId": "stu-ar-ddccfedb1bc3",
+      "action": "existant",
+      "nomRegistre": "Moumouni Aïcha"
+    },
+    {
+      "reference": "E02",
+      "nomJson": "TLHOUSSA Safoura",
+      "studentId": "stu-6e-e02",
+      "action": "créé",
+      "nomRegistre": "TLHOUSSA Safoura"
+    },
+    {
+      "reference": "E03",
+      "nomJson": "YOUSSOUFOU Wassila",
+      "studentId": "stu-ar-55f0cd85eb68",
+      "action": "existant",
+      "nomRegistre": "Youssouf Wassila"
+    },
+    {
+      "reference": "E04",
+      "nomJson": "ADAMOU Fawziyat",
+      "studentId": "stu-ar-e2f81b5569db",
+      "action": "existant",
+      "nomRegistre": "Adam Fawzia"
+    },
+    {
+      "reference": "E05",
+      "nomJson": "Zéinabou Mounir",
+      "studentId": "stu-ar-1e0a6c1b810e",
+      "action": "existant",
+      "nomRegistre": "Mounir Zaynab"
+    },
+    {
+      "reference": "E06",
+      "nomJson": "MOUSSA Mohamed",
+      "studentId": "stu-ar-04630e65df4b",
+      "action": "existant",
+      "nomRegistre": "Mohamed Moussa"
+    },
+    {
+      "reference": "E07",
+      "nomJson": "MOUSSA Firdaous",
+      "studentId": "stu-ar-2f100d7c8fde",
+      "action": "existant",
+      "nomRegistre": "Moussa Firdaous"
+    },
+    {
+      "reference": "E08",
+      "nomJson": "MAÏMOUNA Ismaël",
+      "studentId": "stu-ar-2dc18e781c2d",
+      "action": "existant",
+      "nomRegistre": "Ismaïl Maïmouna"
+    },
+    {
+      "reference": "E09",
+      "nomJson": "ABOUBACAR Kadjidja",
+      "studentId": "stu-6e-e09",
+      "action": "créé",
+      "nomRegistre": "ABOUBACAR Kadjidja"
+    },
+    {
+      "reference": "E10",
+      "nomJson": "NASSIROU Amina",
+      "studentId": "stu-6e-e10",
+      "action": "créé",
+      "nomRegistre": "NASSIROU Amina"
+    },
+    {
+      "reference": "E11",
+      "nomJson": "YOUSSOUFOU Aïcha",
+      "studentId": "stu-ar-0aea8b1fded4",
+      "action": "existant",
+      "nomRegistre": "Youssouf Aïcha"
+    },
+    {
+      "reference": "E12",
+      "nomJson": "IDRISSA Noura",
+      "studentId": "stu-ar-3b3786b84b77",
+      "action": "existant",
+      "nomRegistre": "Idriss Annoura"
+    },
+    {
+      "reference": "E13",
+      "nomJson": "ABDOULHAQUE Adam",
+      "studentId": "stu-ar-c5a8bba33835",
+      "action": "existant",
+      "nomRegistre": "Adam Abdelhaq"
+    }
+  ]
+}

@@ -1,0 +1,1151 @@
+{
+  "projet": "AL-BAYAAN",
+  "classe": "6e",
+  "annee_scolaire": null,
+  "periode": null,
+  "confidentialite": "Données scolaires nominatives : usage interne autorisé uniquement.",
+  "avertissements": [
+    "Transcription manuscrite et rapprochement provisoire des personnes ; confirmer chaque identité avec le registre des élèves et leur identifiant existant.",
+    "Les références E01–E13 sont locales au fichier ; elles ne sont pas des identifiants de base de données.",
+    "L'année scolaire, la période/trimestre et les coefficients ne figurent pas sur les feuilles. Les obtenir depuis la période réelle du projet ; ne pas les inventer.",
+    "Les barèmes devoir/composition sur 20 sont provisoires, non imprimés sur les feuilles. Vérifier dans le système. Les barèmes des interrogations FR et ECM sont également à confirmer.",
+    "Ne jamais transformer une valeur null ou un élève non présent sur la feuille en note 0. Les zéros écrits sont des notes réelles.",
+    "Les champs_a_verifier contiennent des lectures proposées : suspendre leur import jusqu'à validation humaine.",
+    "Importer les cinq évaluations distinctes ; ne pas recalculer ou convertir les notes sans appliquer les règles existantes du projet et les barèmes confirmés."
+  ],
+  "matieres": {
+    "HG": {
+      "nom": "Histoire-Géographie",
+      "source": "1000153675.jpg",
+      "bareme_interrogations": 20,
+      "statut_bareme_interrogations": "déduit des valeurs (jusqu'à 20)",
+      "bareme_devoir": 20,
+      "bareme_composition": 20
+    },
+    "ANG": {
+      "nom": "Anglais",
+      "source": "1000153676.jpg",
+      "bareme_interrogations": 20,
+      "statut_bareme_interrogations": "déduit des valeurs (jusqu'à 20)",
+      "bareme_devoir": 20,
+      "bareme_composition": 20
+    },
+    "FR": {
+      "nom": "Français",
+      "source": "1000153677.jpg",
+      "bareme_interrogations": 10,
+      "statut_bareme_interrogations": "probable, non inscrit explicitement ; à confirmer",
+      "bareme_devoir": 20,
+      "bareme_composition": 20
+    },
+    "ECM": {
+      "nom": "Éducation civique et morale",
+      "source": "1000153678.jpg",
+      "bareme_interrogations": 10,
+      "statut_bareme_interrogations": "probable, non inscrit explicitement ; à confirmer",
+      "bareme_devoir": 20,
+      "bareme_composition": 20
+    },
+    "SVT": {
+      "nom": "Sciences de la vie et de la Terre",
+      "source": "1000153696.jpg",
+      "bareme_interrogations": 10,
+      "statut_bareme_interrogations": "inscrit sur la feuille",
+      "bareme_devoir": 20,
+      "bareme_composition": 20
+    },
+    "MATH": {
+      "nom": "Mathématiques",
+      "source": "1000153697.jpg",
+      "bareme_interrogations": 10,
+      "statut_bareme_interrogations": "inscrit sur la feuille",
+      "bareme_devoir": 20,
+      "bareme_composition": 20
+    }
+  },
+  "eleves": [
+    {
+      "reference_temporaire": "E01",
+      "nom_affiche_provisoire": "MOUMOUNI Aïssa",
+      "observation_identite": "Aïcha sur HG et anglais ; Aïssa sur les quatre autres feuilles. Confirmer prénom exact.",
+      "matieres": {
+        "HG": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "MOUMOUNI Aïcha",
+          "notes": {
+            "interrogation_1": 17,
+            "interrogation_2": 18,
+            "interrogation_3": 12,
+            "devoir": 14,
+            "composition": 11
+          },
+          "champs_a_verifier": [
+            {
+              "champ": "interrogation_1",
+              "valeur_proposee": 17,
+              "motif": "Chiffre retouché, lecture probable 17."
+            },
+            {
+              "champ": "devoir",
+              "valeur_proposee": 14,
+              "motif": "Rature, lecture probable 14."
+            }
+          ]
+        },
+        "ANG": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "MOUMOUNI Aïcha",
+          "notes": {
+            "interrogation_1": 13,
+            "interrogation_2": 17,
+            "interrogation_3": 12,
+            "devoir": 17,
+            "composition": 16
+          },
+          "champs_a_verifier": []
+        },
+        "FR": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "MOUMOUNI Aïssa",
+          "notes": {
+            "interrogation_1": 7,
+            "interrogation_2": 6,
+            "interrogation_3": 7,
+            "devoir": 8.5,
+            "composition": 6.5
+          },
+          "champs_a_verifier": []
+        },
+        "ECM": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "MOUMOUNI Aïssa",
+          "notes": {
+            "interrogation_1": 6,
+            "interrogation_2": 1.5,
+            "interrogation_3": 7,
+            "devoir": 17,
+            "composition": 6.5
+          },
+          "champs_a_verifier": []
+        },
+        "SVT": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "MOUMOUNI AÏSSA",
+          "notes": {
+            "interrogation_1": 5,
+            "interrogation_2": 6,
+            "interrogation_3": 0,
+            "devoir": 15,
+            "composition": 11
+          },
+          "champs_a_verifier": []
+        },
+        "MATH": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "MOUMOUNI AÏSSA",
+          "notes": {
+            "interrogation_1": 10,
+            "interrogation_2": 0,
+            "interrogation_3": 6,
+            "devoir": 16,
+            "composition": 8
+          },
+          "champs_a_verifier": []
+        }
+      }
+    },
+    {
+      "reference_temporaire": "E02",
+      "nom_affiche_provisoire": "TLHOUSSA Safoura",
+      "observation_identite": "Orthographe TLHOUSSA à confronter au registre.",
+      "matieres": {
+        "HG": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "TLHOUSSA Safoura",
+          "notes": {
+            "interrogation_1": 18,
+            "interrogation_2": 18,
+            "interrogation_3": 16,
+            "devoir": 12,
+            "composition": 15
+          },
+          "champs_a_verifier": []
+        },
+        "ANG": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "TLHOUSSA Safoura",
+          "notes": {
+            "interrogation_1": 14,
+            "interrogation_2": 17,
+            "interrogation_3": 15,
+            "devoir": 13,
+            "composition": 17
+          },
+          "champs_a_verifier": [
+            {
+              "champ": "interrogation_3",
+              "valeur_proposee": 15,
+              "motif": "Lecture probable 15 ; chiffre final à confirmer (15 ou 16)."
+            }
+          ]
+        },
+        "FR": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "TLHOUSSA Safoura",
+          "notes": {
+            "interrogation_1": 8,
+            "interrogation_2": 6,
+            "interrogation_3": 7,
+            "devoir": 11,
+            "composition": 10.5
+          },
+          "champs_a_verifier": [
+            {
+              "champ": "devoir",
+              "valeur_proposee": 11,
+              "motif": "Correction manuscrite, lecture probable 11."
+            }
+          ]
+        },
+        "ECM": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "TLHOUSSA Safoura",
+          "notes": {
+            "interrogation_1": 4,
+            "interrogation_2": 1,
+            "interrogation_3": 8,
+            "devoir": 18.5,
+            "composition": 6.5
+          },
+          "champs_a_verifier": []
+        },
+        "SVT": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "TLHOUSSA SAFOURA",
+          "notes": {
+            "interrogation_1": 0,
+            "interrogation_2": 2,
+            "interrogation_3": 9,
+            "devoir": 13,
+            "composition": 14
+          },
+          "champs_a_verifier": []
+        },
+        "MATH": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "TLHOUSSA SAFOURA",
+          "notes": {
+            "interrogation_1": 6,
+            "interrogation_2": 0,
+            "interrogation_3": 0,
+            "devoir": 15,
+            "composition": 3
+          },
+          "champs_a_verifier": []
+        }
+      }
+    },
+    {
+      "reference_temporaire": "E03",
+      "nom_affiche_provisoire": "YOUSSOUFOU Wassila",
+      "observation_identite": "Youssouf/Youssoufou ; ordre inversé sur HG et anglais.",
+      "matieres": {
+        "HG": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "WASSILA Youssouf",
+          "notes": {
+            "interrogation_1": 14,
+            "interrogation_2": 15,
+            "interrogation_3": 15,
+            "devoir": 10,
+            "composition": 12
+          },
+          "champs_a_verifier": []
+        },
+        "ANG": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "WASSILA Youssouf",
+          "notes": {
+            "interrogation_1": 20,
+            "interrogation_2": 17,
+            "interrogation_3": 10,
+            "devoir": 13,
+            "composition": 13
+          },
+          "champs_a_verifier": [
+            {
+              "champ": "devoir",
+              "valeur_proposee": 13,
+              "motif": "Rature, lecture probable 13."
+            }
+          ]
+        },
+        "FR": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "YOUSSOUFOU Wassila",
+          "notes": {
+            "interrogation_1": 7,
+            "interrogation_2": 6,
+            "interrogation_3": 7,
+            "devoir": 9,
+            "composition": 8.5
+          },
+          "champs_a_verifier": []
+        },
+        "ECM": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "YOUSSOUFOU Wassila",
+          "notes": {
+            "interrogation_1": 4,
+            "interrogation_2": 3,
+            "interrogation_3": 7,
+            "devoir": 18,
+            "composition": 3
+          },
+          "champs_a_verifier": []
+        },
+        "SVT": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "YOUSSOUF WASSILA",
+          "notes": {
+            "interrogation_1": 3,
+            "interrogation_2": 0,
+            "interrogation_3": 0,
+            "devoir": 13,
+            "composition": 8
+          },
+          "champs_a_verifier": []
+        },
+        "MATH": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "YOUSSOUF WASSILA",
+          "notes": {
+            "interrogation_1": 4,
+            "interrogation_2": 7,
+            "interrogation_3": 0,
+            "devoir": 12.5,
+            "composition": 3
+          },
+          "champs_a_verifier": []
+        }
+      }
+    },
+    {
+      "reference_temporaire": "E04",
+      "nom_affiche_provisoire": "ADAMOU Fawziyat",
+      "observation_identite": "Ordre inversé sur HG.",
+      "matieres": {
+        "HG": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "FAWZIYAT Adamou",
+          "notes": {
+            "interrogation_1": 18,
+            "interrogation_2": 17,
+            "interrogation_3": 20,
+            "devoir": 15,
+            "composition": 16
+          },
+          "champs_a_verifier": []
+        },
+        "ANG": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "ADAMOU Fawziyat",
+          "notes": {
+            "interrogation_1": 20,
+            "interrogation_2": 18,
+            "interrogation_3": 12,
+            "devoir": 18,
+            "composition": 17
+          },
+          "champs_a_verifier": []
+        },
+        "FR": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "ADAMOU Fawziyat",
+          "notes": {
+            "interrogation_1": 4,
+            "interrogation_2": 5,
+            "interrogation_3": 7,
+            "devoir": 8.5,
+            "composition": 13.5
+          },
+          "champs_a_verifier": []
+        },
+        "ECM": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "ADAMOU Fawziyat",
+          "notes": {
+            "interrogation_1": 5,
+            "interrogation_2": 3,
+            "interrogation_3": 7,
+            "devoir": 18,
+            "composition": 8.5
+          },
+          "champs_a_verifier": []
+        },
+        "SVT": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "ADAMOU FAWZIYAT",
+          "notes": {
+            "interrogation_1": 5,
+            "interrogation_2": 0,
+            "interrogation_3": 1,
+            "devoir": 18,
+            "composition": 12
+          },
+          "champs_a_verifier": [
+            {
+              "champ": "interrogation_3",
+              "valeur_proposee": 1,
+              "motif": "Chiffre retouché, lecture probable 1."
+            }
+          ]
+        },
+        "MATH": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "ADAMOU FAWZIYAT",
+          "notes": {
+            "interrogation_1": 8,
+            "interrogation_2": 0,
+            "interrogation_3": 0,
+            "devoir": 16,
+            "composition": 6
+          },
+          "champs_a_verifier": []
+        }
+      }
+    },
+    {
+      "reference_temporaire": "E05",
+      "nom_affiche_provisoire": "Zéinabou Mounir",
+      "observation_identite": "MANOURI ZENABOU en SVT et mathématiques : orthographe et ordre à confirmer.",
+      "matieres": {
+        "HG": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "Zéinabou Mounir",
+          "notes": {
+            "interrogation_1": 10,
+            "interrogation_2": 17,
+            "interrogation_3": 18,
+            "devoir": 14,
+            "composition": 18
+          },
+          "champs_a_verifier": []
+        },
+        "ANG": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "ZÉINABOU Mounir",
+          "notes": {
+            "interrogation_1": 12,
+            "interrogation_2": 16,
+            "interrogation_3": 14,
+            "devoir": 14,
+            "composition": 14
+          },
+          "champs_a_verifier": []
+        },
+        "FR": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "ZÉINABOU Mounir",
+          "notes": {
+            "interrogation_1": 7,
+            "interrogation_2": 7,
+            "interrogation_3": 8,
+            "devoir": 8.5,
+            "composition": 13
+          },
+          "champs_a_verifier": []
+        },
+        "ECM": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "ZÉINABOU Mounir",
+          "notes": {
+            "interrogation_1": 5.5,
+            "interrogation_2": 4,
+            "interrogation_3": 7,
+            "devoir": 17,
+            "composition": 7.5
+          },
+          "champs_a_verifier": []
+        },
+        "SVT": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "MANOURI ZENABOU",
+          "notes": {
+            "interrogation_1": 6,
+            "interrogation_2": 4,
+            "interrogation_3": 0,
+            "devoir": 11,
+            "composition": 8
+          },
+          "champs_a_verifier": []
+        },
+        "MATH": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "MANOURI ZENABOU",
+          "notes": {
+            "interrogation_1": 9,
+            "interrogation_2": 0,
+            "interrogation_3": 4,
+            "devoir": 14.5,
+            "composition": 5
+          },
+          "champs_a_verifier": [
+            {
+              "champ": "interrogation_3",
+              "valeur_proposee": 4,
+              "motif": "Chiffre retouché, lecture probable 4."
+            },
+            {
+              "champ": "composition",
+              "valeur_proposee": 5,
+              "motif": "Chiffre retouché, lecture probable 5."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "reference_temporaire": "E06",
+      "nom_affiche_provisoire": "MOUSSA Mohamed",
+      "observation_identite": "MOHAMED MOUSSA en SVT et mathématiques ; vérifier l'ordre officiel.",
+      "matieres": {
+        "HG": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "Moussa Mohamed",
+          "notes": {
+            "interrogation_1": 18,
+            "interrogation_2": 19,
+            "interrogation_3": 10,
+            "devoir": 13,
+            "composition": 14
+          },
+          "champs_a_verifier": []
+        },
+        "ANG": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "MOUSSA Mohamed",
+          "notes": {
+            "interrogation_1": 12,
+            "interrogation_2": 17,
+            "interrogation_3": 10,
+            "devoir": 13,
+            "composition": 13
+          },
+          "champs_a_verifier": [
+            {
+              "champ": "interrogation_2",
+              "valeur_proposee": 17,
+              "motif": "Rature, lecture probable 17."
+            }
+          ]
+        },
+        "FR": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "MOUSSA Mohamed",
+          "notes": {
+            "interrogation_1": 6.5,
+            "interrogation_2": 7,
+            "interrogation_3": 7,
+            "devoir": 10.5,
+            "composition": 13
+          },
+          "champs_a_verifier": [
+            {
+              "champ": "interrogation_1",
+              "valeur_proposee": 6.5,
+              "motif": "Correction manuscrite, lecture probable 6,5."
+            }
+          ]
+        },
+        "ECM": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "MOUSSA Mohamed",
+          "notes": {
+            "interrogation_1": 4,
+            "interrogation_2": 4,
+            "interrogation_3": 7,
+            "devoir": 19,
+            "composition": 8
+          },
+          "champs_a_verifier": []
+        },
+        "SVT": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "MOHAMED MOUSSA",
+          "notes": {
+            "interrogation_1": 9,
+            "interrogation_2": 7,
+            "interrogation_3": 0,
+            "devoir": 10,
+            "composition": 4
+          },
+          "champs_a_verifier": []
+        },
+        "MATH": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "MOHAMED MOUSSA",
+          "notes": {
+            "interrogation_1": 10,
+            "interrogation_2": 6,
+            "interrogation_3": 4,
+            "devoir": 10,
+            "composition": 12
+          },
+          "champs_a_verifier": []
+        }
+      }
+    },
+    {
+      "reference_temporaire": "E07",
+      "nom_affiche_provisoire": "MOUSSA Firdaous",
+      "observation_identite": "Variantes Firdaousse, Fridosse.",
+      "matieres": {
+        "HG": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "MOUSSA Firdaous",
+          "notes": {
+            "interrogation_1": 16,
+            "interrogation_2": 17,
+            "interrogation_3": 15,
+            "devoir": 14,
+            "composition": 13
+          },
+          "champs_a_verifier": []
+        },
+        "ANG": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "MOUSSA Firdaous",
+          "notes": {
+            "interrogation_1": 18,
+            "interrogation_2": 16,
+            "interrogation_3": 16,
+            "devoir": 14,
+            "composition": 14
+          },
+          "champs_a_verifier": []
+        },
+        "FR": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "MOUSSA Firdaous",
+          "notes": {
+            "interrogation_1": 7,
+            "interrogation_2": 7,
+            "interrogation_3": 8,
+            "devoir": 7,
+            "composition": 9
+          },
+          "champs_a_verifier": []
+        },
+        "ECM": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "MOUSSA Firdaousse",
+          "notes": {
+            "interrogation_1": 5,
+            "interrogation_2": 2,
+            "interrogation_3": 8,
+            "devoir": 18.5,
+            "composition": 10
+          },
+          "champs_a_verifier": []
+        },
+        "SVT": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "MOUSSA FRIDOSSE",
+          "notes": {
+            "interrogation_1": 0,
+            "interrogation_2": 3,
+            "interrogation_3": 6,
+            "devoir": 15,
+            "composition": 5
+          },
+          "champs_a_verifier": []
+        },
+        "MATH": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "MOUSSA FRIDOSSE",
+          "notes": {
+            "interrogation_1": 0,
+            "interrogation_2": 6,
+            "interrogation_3": 0,
+            "devoir": 10,
+            "composition": 9
+          },
+          "champs_a_verifier": []
+        }
+      }
+    },
+    {
+      "reference_temporaire": "E08",
+      "nom_affiche_provisoire": "MAÏMOUNA Ismaël",
+      "observation_identite": "Ordre et orthographe officiels à vérifier ; figure uniquement en HG et anglais.",
+      "matieres": {
+        "HG": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "MAÏMOUNA Ismaël",
+          "notes": {
+            "interrogation_1": 20,
+            "interrogation_2": 16,
+            "interrogation_3": 16,
+            "devoir": 15,
+            "composition": null
+          },
+          "champs_a_verifier": [],
+          "observation": "Composition notée '?' sur la feuille : note inconnue, ne pas saisir 0."
+        },
+        "ANG": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "MAÏMOUNA Ismaël",
+          "notes": {
+            "interrogation_1": 18,
+            "interrogation_2": 16,
+            "interrogation_3": 14,
+            "devoir": 17,
+            "composition": null
+          },
+          "champs_a_verifier": [],
+          "observation": "Composition notée '?' sur la feuille : note inconnue, ne pas saisir 0."
+        },
+        "FR": {
+          "statut": "non_present_sur_la_feuille",
+          "notes": null
+        },
+        "ECM": {
+          "statut": "non_present_sur_la_feuille",
+          "notes": null
+        },
+        "SVT": {
+          "statut": "non_present_sur_la_feuille",
+          "notes": null
+        },
+        "MATH": {
+          "statut": "non_present_sur_la_feuille",
+          "notes": null
+        }
+      }
+    },
+    {
+      "reference_temporaire": "E09",
+      "nom_affiche_provisoire": "ABOUBACAR Kadjidja",
+      "observation_identite": "Variantes ABOUBAKAR KADIJATOU en SVT et ABOUBAKAR KADIJA en mathématiques.",
+      "matieres": {
+        "HG": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "ABOUBACAR Kadjidja",
+          "notes": {
+            "interrogation_1": 16,
+            "interrogation_2": 16,
+            "interrogation_3": 14,
+            "devoir": 14,
+            "composition": 17
+          },
+          "champs_a_verifier": []
+        },
+        "ANG": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "ABOUBACAR Kadjidja",
+          "notes": {
+            "interrogation_1": 12,
+            "interrogation_2": 15,
+            "interrogation_3": 12,
+            "devoir": 12,
+            "composition": 13
+          },
+          "champs_a_verifier": []
+        },
+        "FR": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "ABOUBACAR Kadjidja",
+          "notes": {
+            "interrogation_1": 7,
+            "interrogation_2": 8,
+            "interrogation_3": 8,
+            "devoir": 10.5,
+            "composition": 13.5
+          },
+          "champs_a_verifier": []
+        },
+        "ECM": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "ABOUBACAR Kadjidja",
+          "notes": {
+            "interrogation_1": 6,
+            "interrogation_2": 2,
+            "interrogation_3": 7,
+            "devoir": 19.5,
+            "composition": 10
+          },
+          "champs_a_verifier": []
+        },
+        "SVT": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "ABOUBAKAR KADIJATOU",
+          "notes": {
+            "interrogation_1": 5,
+            "interrogation_2": 6,
+            "interrogation_3": 0,
+            "devoir": 11,
+            "composition": 8
+          },
+          "champs_a_verifier": []
+        },
+        "MATH": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "ABOUBAKAR KADIJA",
+          "notes": {
+            "interrogation_1": 9,
+            "interrogation_2": 7,
+            "interrogation_3": 6,
+            "devoir": 10.5,
+            "composition": 9
+          },
+          "champs_a_verifier": [
+            {
+              "champ": "interrogation_1",
+              "valeur_proposee": 9,
+              "motif": "Lecture probable 9 ; chiffre manuscrit à vérifier."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "reference_temporaire": "E10",
+      "nom_affiche_provisoire": "NASSIROU Amina",
+      "observation_identite": null,
+      "matieres": {
+        "HG": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "NASSIROU Amina",
+          "notes": {
+            "interrogation_1": 20,
+            "interrogation_2": 17,
+            "interrogation_3": 20,
+            "devoir": 15,
+            "composition": 17
+          },
+          "champs_a_verifier": []
+        },
+        "ANG": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "NASSIROU Amina",
+          "notes": {
+            "interrogation_1": 14,
+            "interrogation_2": 16,
+            "interrogation_3": 16,
+            "devoir": 17,
+            "composition": 16
+          },
+          "champs_a_verifier": []
+        },
+        "FR": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "NASSIROU Amina",
+          "notes": {
+            "interrogation_1": 6,
+            "interrogation_2": 7,
+            "interrogation_3": 7,
+            "devoir": 13,
+            "composition": 11
+          },
+          "champs_a_verifier": []
+        },
+        "ECM": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "NASSIROU Amina",
+          "notes": {
+            "interrogation_1": 6,
+            "interrogation_2": 4,
+            "interrogation_3": 7,
+            "devoir": 18.5,
+            "composition": 6.5
+          },
+          "champs_a_verifier": []
+        },
+        "SVT": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "NASSIROU AMINA",
+          "notes": {
+            "interrogation_1": 3,
+            "interrogation_2": 0,
+            "interrogation_3": 5,
+            "devoir": 15,
+            "composition": 7
+          },
+          "champs_a_verifier": []
+        },
+        "MATH": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "NASSIROU AMINA",
+          "notes": {
+            "interrogation_1": 0,
+            "interrogation_2": 6,
+            "interrogation_3": 7,
+            "devoir": 17,
+            "composition": 10
+          },
+          "champs_a_verifier": []
+        }
+      }
+    },
+    {
+      "reference_temporaire": "E11",
+      "nom_affiche_provisoire": "YOUSSOUFOU Aïcha",
+      "observation_identite": "Variantes Youssouf/Youssoufou.",
+      "matieres": {
+        "HG": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "Youssoufou Aïcha",
+          "notes": {
+            "interrogation_1": 14,
+            "interrogation_2": 18,
+            "interrogation_3": 12,
+            "devoir": 13,
+            "composition": 13
+          },
+          "champs_a_verifier": []
+        },
+        "ANG": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "YOUSSOUF Aïcha",
+          "notes": {
+            "interrogation_1": 14,
+            "interrogation_2": 16,
+            "interrogation_3": 16,
+            "devoir": 13,
+            "composition": 14
+          },
+          "champs_a_verifier": []
+        },
+        "FR": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "YOUSSOUFOU Aïcha",
+          "notes": {
+            "interrogation_1": 5,
+            "interrogation_2": 6,
+            "interrogation_3": 5,
+            "devoir": 10,
+            "composition": 10.5
+          },
+          "champs_a_verifier": []
+        },
+        "ECM": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "YOUSSOUFOU Aïcha",
+          "notes": {
+            "interrogation_1": 4,
+            "interrogation_2": 3,
+            "interrogation_3": 7,
+            "devoir": 18,
+            "composition": 4
+          },
+          "champs_a_verifier": []
+        },
+        "SVT": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "YOUSSOUF Aïcha",
+          "notes": {
+            "interrogation_1": 1,
+            "interrogation_2": 7,
+            "interrogation_3": 4,
+            "devoir": 11,
+            "composition": 8
+          },
+          "champs_a_verifier": []
+        },
+        "MATH": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "YOUSSOUF AÏCHA",
+          "notes": {
+            "interrogation_1": 7,
+            "interrogation_2": 0,
+            "interrogation_3": 0,
+            "devoir": 4,
+            "composition": 4
+          },
+          "champs_a_verifier": []
+        }
+      }
+    },
+    {
+      "reference_temporaire": "E12",
+      "nom_affiche_provisoire": "IDRISSA Noura",
+      "observation_identite": "Variantes Amoura, Anouara Noura (lecture incertaine) ; confirmer prénom complet.",
+      "matieres": {
+        "HG": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "IDRISSA Amoura",
+          "notes": {
+            "interrogation_1": 12,
+            "interrogation_2": 18,
+            "interrogation_3": 20,
+            "devoir": 14,
+            "composition": 13
+          },
+          "champs_a_verifier": []
+        },
+        "ANG": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "IDRISSA Amoura",
+          "notes": {
+            "interrogation_1": 12,
+            "interrogation_2": 17,
+            "interrogation_3": 12,
+            "devoir": 18,
+            "composition": 16
+          },
+          "champs_a_verifier": []
+        },
+        "FR": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "IDRISSA Anouara Noura (lecture incertaine)",
+          "notes": {
+            "interrogation_1": 7,
+            "interrogation_2": 6,
+            "interrogation_3": 8,
+            "devoir": 9.5,
+            "composition": 14.5
+          },
+          "champs_a_verifier": []
+        },
+        "ECM": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "IDRISSA Amoura",
+          "notes": {
+            "interrogation_1": 5,
+            "interrogation_2": 2,
+            "interrogation_3": 8,
+            "devoir": 18.5,
+            "composition": 4.5
+          },
+          "champs_a_verifier": []
+        },
+        "SVT": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "IDRISSA NOURA",
+          "notes": {
+            "interrogation_1": 4,
+            "interrogation_2": 9,
+            "interrogation_3": 0,
+            "devoir": 16,
+            "composition": 11
+          },
+          "champs_a_verifier": []
+        },
+        "MATH": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "IDRISSA NOURA",
+          "notes": {
+            "interrogation_1": 0,
+            "interrogation_2": 8,
+            "interrogation_3": 8,
+            "devoir": 15,
+            "composition": 8
+          },
+          "champs_a_verifier": []
+        }
+      }
+    },
+    {
+      "reference_temporaire": "E13",
+      "nom_affiche_provisoire": "ABDOULHAQUE Adam",
+      "observation_identite": "ADAM ABDOUL-HAQUE en SVT ; ADAMOU ABDOUL-HAQUE en mathématiques. Confirmer nom et prénom.",
+      "matieres": {
+        "HG": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "ABDOULHAQUE Adam",
+          "notes": {
+            "interrogation_1": 18,
+            "interrogation_2": 18,
+            "interrogation_3": 14,
+            "devoir": 16,
+            "composition": 15
+          },
+          "champs_a_verifier": [
+            {
+              "champ": "interrogation_3",
+              "valeur_proposee": 14,
+              "motif": "Rature, lecture probable 14."
+            }
+          ]
+        },
+        "ANG": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "ABDOULHAQUE Adam",
+          "notes": {
+            "interrogation_1": 17,
+            "interrogation_2": 16,
+            "interrogation_3": 18,
+            "devoir": 18,
+            "composition": 17
+          },
+          "champs_a_verifier": []
+        },
+        "FR": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "ABDOULHAQUE Adam",
+          "notes": {
+            "interrogation_1": 8,
+            "interrogation_2": 7,
+            "interrogation_3": 7,
+            "devoir": 11,
+            "composition": 13.5
+          },
+          "champs_a_verifier": []
+        },
+        "ECM": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "ABDOULHAQUE Adam",
+          "notes": {
+            "interrogation_1": 5.5,
+            "interrogation_2": 5.5,
+            "interrogation_3": 8,
+            "devoir": 18.5,
+            "composition": 6.5
+          },
+          "champs_a_verifier": []
+        },
+        "SVT": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "ADAM ABDOUL-HAQUE",
+          "notes": {
+            "interrogation_1": 9,
+            "interrogation_2": 7,
+            "interrogation_3": 0,
+            "devoir": 18,
+            "composition": 9
+          },
+          "champs_a_verifier": []
+        },
+        "MATH": {
+          "statut": "releve",
+          "nom_lu_sur_feuille": "ADAMOU ABDOUL-HAQUE",
+          "notes": {
+            "interrogation_1": 10,
+            "interrogation_2": 8,
+            "interrogation_3": 2,
+            "devoir": 18,
+            "composition": 5
+          },
+          "champs_a_verifier": [
+            {
+              "champ": "interrogation_1",
+              "valeur_proposee": 10,
+              "motif": "Chiffre retouché, lecture probable 10."
+            },
+            {
+              "champ": "interrogation_3",
+              "valeur_proposee": 2,
+              "motif": "Rature, lecture probable 2."
+            },
+            {
+              "champ": "devoir",
+              "valeur_proposee": 18,
+              "motif": "Chiffre retouché, lecture probable 18."
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
