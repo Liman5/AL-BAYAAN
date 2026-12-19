@@ -13,6 +13,13 @@ async function getSupabase() {
   }
 }
 
+// Envoyer le jeton réel uniquement aux API administratives protégées.
+export async function getSessionHeaders(): Promise<Record<string, string>> {
+  const supabase = await getSupabase();
+  const token = (await supabase?.auth.getSession())?.data.session?.access_token;
+  return token ? { Authorization: 'Bearer ' + token } : {};
+}
+
 // Détermine le rôle d'un utilisateur via l'API serveur
 // ⚠️ Utilise la clé service_role (bypass RLS) pour être fiable à 100%
 export async function getUserRoleByUserId(userId: string): Promise<string | null> {

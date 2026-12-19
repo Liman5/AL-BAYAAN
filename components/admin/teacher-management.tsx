@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { predefinedTeacherSubjects, parseTeacherSubjects, teacherSubjectMaxLength, uniqueSubjects } from '@/lib/teacherSubjects';
 import { Teacher, ClassAssignment } from '@/types/admin';
 import { Edit2, Trash2, Eye, Plus, Check, X, UserCheck, UserX, Clock } from 'lucide-react';
 
@@ -156,11 +157,12 @@ export const TeacherList: React.FC<TeacherListProps> = ({
 
 interface TeacherFormProps {
   teacher?: Teacher;
+  knownSubjects?: string[];
   onSubmit?: (teacher: Teacher) => void;
   onCancel?: () => void;
 }
 
-export const TeacherForm: React.FC<TeacherFormProps> = ({ teacher, onSubmit, onCancel }) => {
+export const TeacherForm: React.FC<TeacherFormProps> = ({ teacher, knownSubjects = [], onSubmit, onCancel }) => {
   const [formData, setFormData] = useState<Partial<Teacher>>(
     teacher || {
       firstName: '',
@@ -177,13 +179,19 @@ export const TeacherForm: React.FC<TeacherFormProps> = ({ teacher, onSubmit, onC
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
+  const [customSubject, setCustomSubject] = useState('');
+  const [subjectError, setSubjectError] = useState('');
+  const choices = uniqueSubjects([...predefinedTeacherSubjects, ...knownSubjects]);
   const handleAddSubject = (subject: string) => {
-    if (subject && !formData.subjects?.includes(subject)) {
-      setFormData((prev) => ({
-        ...prev,
-        subjects: [...(prev.subjects || []), subject],
-      }));
+    if (!subject.trim()) return;
+    const values = parseTeacherSubjects([...(formData.subjects ?? []), subject]);
+    if (!values) {
+      setSubjectError('Matière invalide ou limite de 40 matières atteinte.');
+      return;
     }
+    setFormData((prev) => ({ ...prev, subjects: values }));
+    setSubjectError(values.length === (formData.subjects?.length ?? 0) ? 'Cette matière est déjà ajoutée.' : '');
+    setCustomSubject('');
   };
 
   const handleRemoveSubject = (subject: string) => {
@@ -269,19 +277,28 @@ export const TeacherForm: React.FC<TeacherFormProps> = ({ teacher, onSubmit, onC
         <label className="block text-sm font-medium text-gray-700 mb-2">Matières enseignées</label>
         <div className="flex gap-2 mb-3">
           <select
+            aria-label="Choisir une matière existante"
+            value=""
             onChange={(e) => handleAddSubject(e.target.value)}
             className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
             <option value="">Ajouter une matière</option>
-            <option>Mathématiques</option>
-            <option>Français</option>
-            <option>Sciences Naturelles</option>
-            <option>Anglais</option>
-            <option>Histoire</option>
-            <option>Géographie</option>
-            <option>Éducation Physique</option>
+            {choices.map((subject) => <option key={subject}>{subject}</option>)}
           </select>
         </div>
+        <div className="mb-3 flex flex-wrap items-end gap-2">
+          <label className="flex-1 min-w-48 text-sm font-medium text-gray-700">
+            Nouvelle matière
+            <input className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2"
+              placeholder="Ex. Éducation civique ou Computer Science"
+              value={customSubject} maxLength={teacherSubjectMaxLength}
+              onChange={(e) => setCustomSubject(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddSubject(customSubject); } }} />
+          </label>
+          <button type="button" disabled={!customSubject.trim()} onClick={() => handleAddSubject(customSubject)}
+            className="rounded-lg bg-blue-100 px-4 py-2 text-sm font-semibold text-blue-800 disabled:opacity-50">Ajouter</button>
+        </div>
+        {subjectError && <p role="status" className="mb-2 text-sm text-amber-800">{subjectError}</p>}
         {formData.subjects && formData.subjects.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {formData.subjects.map((subject) => (

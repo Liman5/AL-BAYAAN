@@ -1,5 +1,6 @@
 
-import { createClient } from '@supabase/supabase-js';
+import { requireVerifiedAdmin } from '@/lib/verifiedAdmin';
+import { loadStudentAttendanceReport } from '@/lib/studentAttendanceServer';
 import { NextResponse } from 'next/server';
 
 // ============================================================
@@ -8,16 +9,13 @@ import { NextResponse } from 'next/server';
 // Utilise service_role (bypass RLS) — vérité unique
 // ============================================================
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL as string;
-const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY as string;
-
 export const runtime = 'nodejs';
 
 export async function GET(request: Request) {
   try {
-    if (!supabaseUrl || !serviceRoleKey) {
-      return NextResponse.json({ success: false, message: 'Configuration Supabase manquante.' }, { status: 500 });
-    }
+    const guard = await requireVerifiedAdmin(request);
+    if (!guard.ok) return guard.response;
+    const supabaseAdmin = guard.supabase;
 
     const url = new URL(request.url);
     const studentId = url.searchParams.get('studentId');
@@ -27,19 +25,23 @@ export async function GET(request: Request) {
       return NextResponse.json({ success: false, message: 'studentId manquant.' }, { status: 400 });
     }
 
-    const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey, {
-      auth: { autoRefreshToken: false, persistSession: false },
-    });
-
-    // 1. Profil + users
-    const { data: student } = await supabaseAdmin
+    const report = url.searchParams.get('report') === 'attendance';
+    const { data: student, error: studentError } = await supabaseAdmin
       .from('students')
-      .select('*, users (*)')
+      .select('id,school_id,matricule,status,date_of_birth,registration_date,address,parent_id,users(first_name,last_name,email,phone,school_id)')
       .eq('id', studentId)
       .maybeSingle();
+    if (studentError) throw new Error('Impossible de charger le dossier élève.');
+    const profile = student?.users as { first_name?: string; last_name?: string; email?: string; school_id?: string } | null;
+    const school = student?.school_id || profile?.school_id;
 
-    if (!student) {
+    if (!student || (guard.schoolId && school !== guard.schoolId)) {
       return NextResponse.json({ success: false, message: 'Élève introuvable.' }, { status: 404 });
+    }
+
+    if (report) {
+      const data = await loadStudentAttendanceReport(supabaseAdmin, studentId, url.searchParams.get('yearId'), url.searchParams.get('preferredYear'));
+      return NextResponse.json({ success: true, data }, { headers: { 'Cache-Control': 'private, no-store' } });
     }
 
     // 1b. Charger le parent manuellement via parent_id (plus fiable que la jointure FK)
@@ -47,7 +49,7 @@ export async function GET(request: Request) {
     if (student.parent_id) {
       const { data: parentData } = await supabaseAdmin
         .from('parents')
-        .select('*')
+        .select('full_name,phone,email')
         .eq('id', student.parent_id)
         .maybeSingle();
       studentParent = parentData;
@@ -55,11 +57,11 @@ export async function GET(request: Request) {
 
     // Fallback 1 : chercher un parent dont l'email correspond à celui de l'élève
     if (!studentParent) {
-      const studentEmail = student.users?.email;
+      const studentEmail = profile?.email;
       if (studentEmail) {
         const { data: parentByEmail } = await supabaseAdmin
           .from('parents')
-          .select('*')
+          .select('full_name,phone,email')
           .eq('email', studentEmail)
           .maybeSingle();
         if (parentByEmail) {
@@ -70,11 +72,11 @@ export async function GET(request: Request) {
 
     // Fallback 2 : chercher un parent dont le nom contient le nom de famille de l'élève
     if (!studentParent) {
-      const lastName = student.users?.last_name;
+      const lastName = profile?.last_name;
       if (lastName) {
         const { data: parentByLastName } = await supabaseAdmin
           .from('parents')
-          .select('*')
+          .select('full_name,phone,email')
           .ilike('full_name', '%' + lastName + '%')
           .maybeSingle();
         if (parentByLastName) {
@@ -83,31 +85,14 @@ export async function GET(request: Request) {
       }
     }
 
-    // Si un parent a été trouvé par fallback, l'associer à l'élève
-    if (studentParent && !student.parent_id) {
-      await supabaseAdmin.from('students').update({ parent_id: studentParent.id }).eq('id', studentId);
-    }
-    student.parents = studentParent;
 
     // 2. Notes / Présences / Paiement / Soumissions en parallèle
-    const [gradesRes, attendanceRes, terminalAttendanceRes, paymentRes, submissionsRes] = await Promise.all([
+    const [gradesRes, paymentRes, submissionsRes] = await Promise.all([
       supabaseAdmin
         .from('student_grades')
         .select('*')
         .eq('student_id', studentId)
         .order('grade_date', { ascending: false }),
-      supabaseAdmin
-        .from('attendance_records')
-        .select('*')
-        .eq('student_id', studentId)
-        .order('date', { ascending: false }),
-      // Pointages enregistrés par le scanner d'entrée (terminal Android)
-      supabaseAdmin
-        .from('terminal_attendance_events')
-        .select('id, local_date, scanned_at, session, status, terminal_id')
-        .eq('student_id', studentId)
-        .order('scanned_at', { ascending: false })
-        .limit(60),
       supabaseAdmin
         .from('student_payments')
         .select('*')
@@ -145,10 +130,8 @@ export async function GET(request: Request) {
     return NextResponse.json({
       success: true,
       data: {
-        student,
+        student: { ...student, parents: studentParent },
         grades: gradesRes.data || [],
-        attendance: attendanceRes.data || [],   // ✅ VRAIES présences de la base
-        terminalAttendance: terminalAttendanceRes.data || [], // ✅ pointages QR
         payment: paymentRes.data || null,
         homeworks,
         submissions: submissionsRes.data || [],

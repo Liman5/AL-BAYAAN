@@ -13,6 +13,7 @@ import AdminSidebar, { type AdminPage } from '@/components/admin/admin-sidebar';
 import AdminDashboardView from '@/components/admin/admin-dashboard';
 import { AdminSearchBar, StatCard } from '@/components/admin/admin-layout';
 import { StudentList, StudentForm } from '@/components/admin/student-management';
+import { getSessionHeaders } from '@/services/auth.service';
 import { TeacherList, TeacherForm } from '@/components/admin/teacher-management';
 import { ClassList, ClassDetail } from '@/components/admin/class-management';
 import PassageAnneeModule from '@/components/admin/passage-annee';
@@ -507,8 +508,19 @@ export default function AdminDashboard() {
     if (selectedTeacher) {
       // Les informations de carte (date de naissance, profession, photo…)
       // se modifient dans le module « Cartes d'identité ».
-      setTeachers(teachers.map((t) => (t.id === teacher.id ? teacher : t)));
-      setShowTeacherForm(false);
+      try {
+        const response = await fetch('/api/admin/teachers/subjects', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', ...await getSessionHeaders() },
+          body: JSON.stringify({ profileId: teacher.id, subjects: teacher.subjects }),
+        });
+        const payload = await response.json();
+        if (!response.ok || !payload.success) throw new Error(payload.message || 'Enregistrement impossible.');
+        await loadTeachersFromDb();
+        setShowTeacherForm(false);
+      } catch (error) {
+        alert(error instanceof Error ? error.message : 'Enregistrement impossible.');
+      }
       return;
     }
 
@@ -517,13 +529,14 @@ export default function AdminDashboard() {
     try {
       const response = await fetch('/api/admin/staff-cards', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...await getSessionHeaders() },
         body: JSON.stringify({
           firstName: teacher.firstName,
           lastName: teacher.lastName,
           email: teacher.email || undefined,
           phone: teacher.phone || undefined,
           status: teacher.status,
+          subjects: teacher.subjects,
         }),
       });
       const payload = await response.json();
@@ -816,6 +829,7 @@ export default function AdminDashboard() {
                 />
               ) : showTeacherForm ? (
                 <TeacherForm
+                  knownSubjects={teachers.flatMap((teacher) => teacher.subjects)}
                   teacher={selectedTeacher}
                   onSubmit={handleSubmitTeacher}
                   onCancel={() => setShowTeacherForm(false)}

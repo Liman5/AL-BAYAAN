@@ -1,5 +1,7 @@
 import { randomUUID } from 'crypto';
 import { NextResponse } from 'next/server';
+import { parseTeacherSubjects } from '@/lib/teacherSubjects';
+import { requireVerifiedAdmin } from '@/lib/verifiedAdmin';
 import { requireAdmin } from '@/lib/adminGuard';
 import { getAdminClient } from '@/lib/terminalAuth';
 import { applyStaffCardUpdates } from '@/lib/staffCardUpdates';
@@ -125,6 +127,15 @@ export async function POST(request: Request) {
     const supabase = getAdminClient();
     const body = await request.json().catch(() => ({}));
     const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+    const subjects = body?.subjects === undefined ? [] : parseTeacherSubjects(body.subjects);
+    if (!subjects) return NextResponse.json({ success: false, message: 'Liste de matières invalide.' }, { status: 400 });
+    if (body?.subjects !== undefined) {
+      const verified = await requireVerifiedAdmin(request);
+      if (!verified.ok) return verified.response;
+      if (verified.userId !== guard.admin.userId) {
+        return NextResponse.json({ success: false, message: 'Session administrateur incohérente.' }, { status: 403 });
+      }
+    }
 
     const firstName = text(body?.firstName);
     const lastName = text(body?.lastName);
@@ -210,7 +221,7 @@ export async function POST(request: Request) {
         matricule: candidate,
         hire_date: now,
         status,
-        subjects: [],
+        subjects,
         specializations: [],
         notes: null,
         user_id: userId,

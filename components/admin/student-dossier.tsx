@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { User, BookOpen, FileText, Calendar, TrendingUp, AlertCircle, CheckCircle2, XCircle, Clock, Wallet, ArrowLeft, CreditCard, Loader2, QrCode } from 'lucide-react';
+import { User, BookOpen, FileText, Calendar, TrendingUp, Clock, Wallet, ArrowLeft, CreditCard, Loader2, Printer } from 'lucide-react';
 import { getCurrentAcademicYear } from '@/lib/schoolData';
+import { getSessionHeaders } from '@/services/auth.service';
+import StudentAttendanceReport from './student-attendance-report';
 
 interface StudentDossierProps {
   student: {
@@ -36,74 +38,34 @@ const tabConfigs: { id: Tab; label: string; icon: React.ReactNode }[] = [
   { id: 'payments', label: 'Paiements', icon: <Wallet size={18} /> },
 ];
 
-const statusLabels: Record<string, { label: string; color: string }> = {
-  present: { label: 'Présent', color: 'bg-emerald-100 text-emerald-700' },
-  absent: { label: 'Absent', color: 'bg-red-100 text-red-700' },
-  late: { label: 'Retard', color: 'bg-amber-100 text-amber-700' },
-  excused: { label: 'Excusé', color: 'bg-blue-100 text-blue-700' },
-};
-
-/**
- * Fusionne les **appels de classe** (attendance_records) et les **pointages du
- * scanner d'entrée** (terminal_attendance_events) en une seule journée par date.
- *
- * Règle : un appel enregistré par un enseignant fait foi ; à défaut, le
- * pointage du scanner détermine le statut (présent / en retard). C'est ce qui
- * permet aux compteurs « Présents / Retards » de refléter les deux sources.
- */
-function mergeAttendance(records: any[], scans: any[]) {
-  const byDate = new Map<string, { date: string; status: string; source: 'appel' | 'scanner' }>();
-
-  for (const scan of scans || []) {
-    const date = scan.local_date || (scan.scanned_at ? String(scan.scanned_at).slice(0, 10) : '');
-    if (!date) continue;
-    byDate.set(date, { date, status: scan.status, source: 'scanner' });
-  }
-
-  for (const record of records || []) {
-    const date = record.date ? String(record.date).slice(0, 10) : '';
-    if (!date) continue;
-    // L'appel de l'enseignant remplace l'information du scanner pour ce jour.
-    byDate.set(date, { date, status: record.status, source: 'appel' });
-  }
-
-  const entries = Array.from(byDate.values()).sort((a, b) => b.date.localeCompare(a.date));
-
-  return {
-    present: entries.filter((e) => e.status === 'present').length,
-    late: entries.filter((e) => e.status === 'late').length,
-    absent: entries.filter((e) => e.status === 'absent').length,
-    excused: entries.filter((e) => e.status === 'excused').length,
-    total: entries.length,
-    entries,
-  };
-}
-
-/** Nombre de jours affichés dans l'onglet Présence (le reste est archivé). */
-const VISIBLE_ATTENDANCE_DAYS = 5;
-
-
 export default function StudentDossier({ student, onBack }: StudentDossierProps) {
   const [activeTab, setActiveTab] = useState<Tab>('info');
   const academicYear = student.academicYear || getCurrentAcademicYear();
   const [db, setDb] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setDb(null);
+    setLoadError('');
     (async () => {
       try {
         const res = await fetch(
           `/api/admin/student-detail?studentId=${encodeURIComponent(student.id)}${student.classId ? `&classId=${encodeURIComponent(student.classId)}` : ''}`,
-          { cache: 'no-store' }
+          { cache: 'no-store', signal: controller.signal, headers: await getSessionHeaders() }
         );
         const result = await res.json();
-        if (result.success && result.data) setDb(result.data);
+        if (!res.ok || !result.success) throw new Error(result.message || 'Dossier indisponible.');
+        if (!controller.signal.aborted) setDb(result.data);
       } catch (e) {
-        console.error('Erreur chargement dossier:', e);
+        if (!controller.signal.aborted) setLoadError(e instanceof Error ? e.message : 'Dossier indisponible.');
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     })();
+    return () => controller.abort();
   }, [student.id, student.classId]);
 
   // Données transformées depuis la BASE
@@ -116,9 +78,6 @@ export default function StudentDossier({ student, onBack }: StudentDossierProps)
     teacherName: g.teacher_id || 'Enseignant',
     assignmentType: g.grade_type || 'note',
   }));
-  const attendance = mergeAttendance(db?.attendance || [], db?.terminalAttendance || []);
-  const visibleAttendance = attendance.entries.slice(0, VISIBLE_ATTENDANCE_DAYS);
-  const archivedAttendance = Math.max(0, attendance.entries.length - VISIBLE_ATTENDANCE_DAYS);
   const homeworks = (db?.homeworks || []).map((h: any) => ({
     id: h.id,
     title: h.title,
@@ -184,6 +143,10 @@ export default function StudentDossier({ student, onBack }: StudentDossierProps)
     );
   }
 
+  if (loadError) return <div className="space-y-4"><p role="alert" className="rounded-xl bg-red-50 p-4 text-red-800">{loadError}</p>
+    {onBack && <button type="button" onClick={onBack} className="rounded-lg border px-4 py-2">Retour</button>}
+  </div>;
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -223,8 +186,9 @@ export default function StudentDossier({ student, onBack }: StudentDossierProps)
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="mb-2 flex items-center gap-2 text-sm font-medium text-slate-600"><Calendar size={16} className="text-amber-600" /> Présence</div>
-          <p className="text-3xl font-bold text-slate-900">{attendance.total}</p>
-          <p className="mt-1 text-xs text-slate-500">{attendance.absent + attendance.late + attendance.excused} absences/retards</p>
+          <button type="button" onClick={() => setActiveTab('attendance')} className="text-sm font-semibold text-emerald-800 underline">
+            Voir le relevé mensuel ou annuel
+          </button>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="mb-2 flex items-center gap-2 text-sm font-medium text-slate-600"><Wallet size={16} className="text-purple-600" /> Paiement</div>
@@ -244,6 +208,13 @@ export default function StudentDossier({ student, onBack }: StudentDossierProps)
 
       {/* Content */}
       <div className="space-y-6">
+        {activeTab === 'info' && (
+          <button type="button" onClick={() => setActiveTab('attendance')}
+            className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold text-emerald-800">
+            <Printer size={16} /> Ouvrir le relevé de présence
+          </button>
+        )}
+
         {activeTab === 'info' && (
           <div className="grid gap-6 lg:grid-cols-2">
             <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -322,48 +293,8 @@ export default function StudentDossier({ student, onBack }: StudentDossierProps)
         )}
 
         {activeTab === 'attendance' && (
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h3 className="mb-6 flex items-center gap-2 text-lg font-bold text-slate-900"><Calendar size={18} className="text-amber-600" /> Présence — {academicYear}</h3>
-            <div className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
-              <div className="rounded-2xl bg-emerald-50 p-4 text-center"><p className="flex items-center justify-center gap-1 text-2xl font-bold text-emerald-700"><CheckCircle2 size={18} />{attendance.present}</p><p className="text-xs font-medium text-emerald-800">Présents</p></div>
-              <div className="rounded-2xl bg-amber-50 p-4 text-center"><p className="flex items-center justify-center gap-1 text-2xl font-bold text-amber-700"><Clock size={18} />{attendance.late}</p><p className="text-xs font-medium text-amber-800">Retards</p></div>
-              <div className="rounded-2xl bg-red-50 p-4 text-center"><p className="flex items-center justify-center gap-1 text-2xl font-bold text-red-700"><XCircle size={18} />{attendance.absent}</p><p className="text-xs font-medium text-red-800">Absences</p></div>
-              <div className="rounded-2xl bg-blue-50 p-4 text-center"><p className="flex items-center justify-center gap-1 text-2xl font-bold text-blue-700"><AlertCircle size={18} />{attendance.excused}</p><p className="text-xs font-medium text-blue-800">Excusés</p></div>
-            </div>
-            {visibleAttendance.length > 0 ? (
-              <div className="space-y-2">
-                {visibleAttendance.map((r) => {
-                  const s = statusLabels[r.status] || statusLabels.present;
-                  return (
-                    <div
-                      key={`${r.date}-${r.source}`}
-                      className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/40 px-4 py-2 text-sm"
-                    >
-                      <span className="font-medium text-slate-700">
-                        {new Date(r.date).toLocaleDateString('fr-FR')}
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                        {r.source === 'scanner' ? <QrCode size={11} /> : null}
-                        {r.source === 'scanner' ? 'Scanner' : 'Appel'}
-                      </span>
-                      <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${s.color}`}>
-                        {s.label}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="py-8 text-center text-sm text-slate-500">Aucun enregistrement de présence.</p>
-            )}
-
-            {archivedAttendance > 0 && (
-              <p className="mt-3 rounded-xl bg-slate-50 px-4 py-2 text-center text-[11px] text-slate-500">
-                {archivedAttendance} journée(s) plus ancienne(s) archivée(s) : conservées en base,
-                non affichées ici.
-              </p>
-            )}
-          </div>
+          <StudentAttendanceReport key={student.id} studentId={student.id} name={studentInfo.firstName + ' ' + studentInfo.lastName}
+            matricule={student.matricule} preferredYear={academicYear} />
         )}
 
         {activeTab === 'payments' && (
