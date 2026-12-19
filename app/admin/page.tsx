@@ -680,8 +680,6 @@ export default function AdminDashboard() {
           teachers: stats.activeTeachers,
           classes: stats.totalClasses,
         }}
-        userName="Administrateur"
-        userEmail="admin@albayan.edu"
       />
 
       <div className="flex min-w-0 flex-1 flex-col">

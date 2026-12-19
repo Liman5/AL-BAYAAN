@@ -15,7 +15,6 @@ import {
   LayoutDashboard,
   LogOut,
   QrCode,
-  School,
   Smartphone,
   Users,
   X,
@@ -95,8 +94,6 @@ interface AdminSidebarProps {
   isOpen?: boolean;
   onClose?: () => void;
   badges?: Partial<Record<'students' | 'teachers' | 'classes', number>>;
-  userName?: string;
-  userEmail?: string;
 }
 
 export default function AdminSidebar({
@@ -105,8 +102,6 @@ export default function AdminSidebar({
   isOpen = false,
   onClose,
   badges = {},
-  userName = 'Administrateur',
-  userEmail = 'admin@albayan.edu',
 }: AdminSidebarProps) {
   const { images } = useSiteImages();
 
@@ -167,17 +162,7 @@ export default function AdminSidebar({
           </button>
         </div>
 
-        {/* Établissement */}
-        <div className="relative mx-4 mt-4 rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
-          <div className="flex items-center gap-2 text-amber-300">
-            <School size={16} />
-            <span className="text-[11px] font-bold uppercase tracking-[0.16em]">Établissement</span>
-          </div>
-          <p className="mt-1.5 text-sm font-semibold text-white">Institut islamique AL-BAYAAN</p>
-          <p className="text-xs text-emerald-200/70">Adresse de l’école</p>
-        </div>
-
-        <nav className="relative flex-1 overflow-y-auto px-4 py-5">
+        <nav className="relative min-h-0 flex-1 overflow-y-auto px-4 py-5">
           {NAV_GROUPS.map((group) => (
             <div key={group.label} className="mb-5 last:mb-0">
               <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-200/50">
@@ -227,26 +212,11 @@ export default function AdminSidebar({
           ))}
         </nav>
 
-        {/* Utilisateur */}
-        <div className="relative border-t border-white/10 px-4 py-4">
-          <div className="flex items-center gap-3 rounded-2xl bg-white/5 px-3 py-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-amber-300 to-amber-500 text-sm font-bold text-emerald-950">
-              {userName
-                .split(' ')
-                .map((part) => part[0])
-                .join('')
-                .slice(0, 2)
-                .toUpperCase() || 'AD'}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold">{userName}</p>
-              <p className="truncate text-[11px] text-emerald-200/65">{userEmail}</p>
-            </div>
-          </div>
+        <div className="relative shrink-0 border-t border-white/10 px-4 py-2.5">
           <button
             type="button"
             onClick={handleLogout}
-            className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-white/5 px-4 py-2.5 text-sm font-medium text-emerald-100/80 transition-colors hover:bg-red-500/20 hover:text-red-200"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-white/5 px-4 py-2.5 text-sm font-medium text-emerald-100/80 transition-colors hover:bg-red-500/20 hover:text-red-200"
           >
             <LogOut size={16} />
             Déconnexion
