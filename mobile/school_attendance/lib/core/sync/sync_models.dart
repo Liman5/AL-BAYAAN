@@ -1,3 +1,5 @@
+import '../utils/scanner_schedule.dart';
+
 import 'dart:convert';
 
 /// États de synchronisation affichés à l'opérateur.
@@ -238,6 +240,7 @@ class ScannerConfigDto {
     this.showSchoolName = true,
     this.showTime = true,
     this.attendanceStartTime,
+    this.sessionSchedules,
     this.lateAfterTime,
     this.timezone,
     this.session,
@@ -257,6 +260,7 @@ class ScannerConfigDto {
       showSchoolName: flag('show_school_name', true),
       showTime: flag('show_time', true),
       attendanceStartTime: json['attendance_start_time'] as String?,
+      sessionSchedules: parseScannerSchedule(json['session_schedules']),
       lateAfterTime: json['late_after_time'] as String?,
       timezone: json['timezone'] as String?,
       session: json['session'] as String?,
@@ -272,10 +276,10 @@ class ScannerConfigDto {
   final bool showSchoolName;
   final bool showTime;
   final String? attendanceStartTime;
+  final Map<String, ScannerWindow>? sessionSchedules;
   final String? lateAfterTime;
   final String? timezone;
   final String? session;
   final int configVersion;
   final bool notifyParents;
 }
-

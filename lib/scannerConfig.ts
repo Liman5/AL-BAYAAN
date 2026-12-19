@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { ScannerSchedule } from './scannerSessionSchedules';
 
 // ============================================================
 // AL-BAYAAN — Configuration scanner + chargement des élèves
@@ -23,6 +24,7 @@ export interface ScannerSettingsRow {
   attendance_start_time: string;
   late_after_time: string;
   session: string;
+  session_schedules?: ScannerSchedule | null;
   timezone: string;
   notify_parents: boolean;
   sync_photos: boolean;
@@ -32,10 +34,11 @@ export interface ScannerSettingsRow {
 }
 
 /** Champs strictement nécessaires au terminal (aucune PII inutile). */
-export const SCANNER_SETTINGS_COLUMNS =
+const LEGACY_SCANNER_SETTINGS_COLUMNS =
   'school_id, show_photo, show_matricule, show_class_name, show_school_name, show_time, ' +
   'attendance_start_time, late_after_time, session, timezone, notify_parents, sync_photos, ' +
   'offline_grace_days, config_version, updated_at';
+export const SCANNER_SETTINGS_COLUMNS = LEGACY_SCANNER_SETTINGS_COLUMNS + ', session_schedules';
 
 /**
  * Détermine l'établissement effectif d'un terminal.
@@ -68,22 +71,28 @@ export async function getScannerSettings(
 ): Promise<ScannerSettingsRow | null> {
   if (!schoolId) return null;
 
-  const { data } = await supabase
-    .from('scanner_settings')
-    .select(SCANNER_SETTINGS_COLUMNS)
-    .eq('school_id', schoolId)
-    .maybeSingle();
-
-  if (data) return data as unknown as ScannerSettingsRow;
+  const read = (columns: string) => supabase.from('scanner_settings').select(columns)
+    .eq('school_id', schoolId).maybeSingle();
+  let columns = SCANNER_SETTINGS_COLUMNS;
+  let current = await read(columns);
+  // Keep already-paired terminals working while the school applies migration 43.
+  if (current.error?.code === '42703' || current.error?.code === 'PGRST204') {
+    columns = LEGACY_SCANNER_SETTINGS_COLUMNS;
+    current = await read(columns);
+  }
+  if (current.error) return null;
+  if (current.data) return current.data as unknown as ScannerSettingsRow;
 
   const { data: created, error } = await supabase
     .from('scanner_settings')
     .insert({ school_id: schoolId })
-    .select(SCANNER_SETTINGS_COLUMNS)
+    .select(columns)
     .maybeSingle();
-
-  if (error || !created) return null;
-  return created as unknown as ScannerSettingsRow;
+  if (error?.code === '23505') {
+    const again = await read(columns);
+    return again.data as unknown as ScannerSettingsRow | null;
+  }
+  return !error && created ? created as unknown as ScannerSettingsRow : null;
 }
 
 /** Rend une URL de photo exploitable par le terminal (absolue si possible). */

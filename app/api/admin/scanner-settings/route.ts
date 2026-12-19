@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { requireAdmin } from '@/lib/adminGuard';
-import { getAdminClient } from '@/lib/terminalAuth';
+import { requireVerifiedAdmin } from '@/lib/verifiedAdmin';
+import { SCANNER_SESSIONS, validateScannerSchedule } from '@/lib/scannerSessionSchedules';
 import { getScannerSettings, SCANNER_SETTINGS_COLUMNS } from '@/lib/scannerConfig';
 
 // ============================================================
@@ -16,22 +16,20 @@ import { getScannerSettings, SCANNER_SETTINGS_COLUMNS } from '@/lib/scannerConfi
 
 export const runtime = 'nodejs';
 
-const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
-const SESSIONS = ['morning', 'afternoon', 'evening'];
+async function adminSchoolId(supabase: Extract<Awaited<ReturnType<typeof requireVerifiedAdmin>>, { ok: true }>['supabase'], assigned: string | null) {
+  if (assigned) return assigned;
+  const { data, error } = await supabase.from('schools').select('id').limit(2);
+  if (error) throw new Error('Impossible de vérifier l’établissement.');
+  return data.length === 1 ? data[0].id as string : null;
+}
 
-export async function GET() {
-  const guard = await requireAdmin();
+export async function GET(request: Request) {
+  const guard = await requireVerifiedAdmin(request);
   if (!guard.ok) return guard.response;
 
   try {
-    const supabase = getAdminClient();
-    const { data: schools } = await supabase
-      .from('schools')
-      .select('id, name')
-      .order('created_at', { ascending: true });
-
-    const schoolId =
-      guard.admin.schoolId || (schools && schools.length > 0 ? schools[0].id : null);
+    const { supabase } = guard;
+    const schoolId = await adminSchoolId(supabase, guard.schoolId);
 
     if (!schoolId) {
       return NextResponse.json(
@@ -50,7 +48,7 @@ export async function GET() {
 
     return NextResponse.json({
       success: true,
-      data: { settings, schools: schools || [], schoolId },
+      data: { settings, schoolId, schedulesAvailable: settings.session_schedules !== undefined },
     });
   } catch (err: any) {
     return NextResponse.json(
@@ -61,16 +59,14 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
-  const guard = await requireAdmin();
+  const guard = await requireVerifiedAdmin(request);
   if (!guard.ok) return guard.response;
 
   try {
-    const supabase = getAdminClient();
+    const { supabase } = guard;
     const body = await request.json().catch(() => ({}));
 
-    const schoolId =
-      guard.admin.schoolId ||
-      (typeof body?.schoolId === 'string' ? body.schoolId : null);
+    const schoolId = await adminSchoolId(supabase, guard.schoolId);
 
     if (!schoolId) {
       return NextResponse.json(
@@ -78,7 +74,7 @@ export async function PATCH(request: Request) {
         { status: 400 },
       );
     }
-    if (guard.admin.schoolId && body?.schoolId && body.schoolId !== guard.admin.schoolId) {
+    if (body?.schoolId && body.schoolId !== schoolId) {
       return NextResponse.json(
         { success: false, message: 'Établissement non autorisé.' },
         { status: 403 },
@@ -99,26 +95,22 @@ export async function PATCH(request: Request) {
       if (typeof body?.[key] === 'boolean') update[key] = body[key];
     }
 
-    for (const key of ['attendance_start_time', 'late_after_time'] as const) {
-      if (typeof body?.[key] === 'string') {
-        if (!TIME_PATTERN.test(body[key])) {
-          return NextResponse.json(
-            { success: false, message: `Heure invalide pour ${key} (format HH:MM attendu).` },
-            { status: 400 },
-          );
-        }
-        update[key] = body[key];
-      }
-    }
-
-    if (typeof body?.session === 'string') {
-      if (!SESSIONS.includes(body.session)) {
+    if (body?.session_schedules !== undefined) {
+      try {
+        const schedules = validateScannerSchedule(body.session_schedules);
+        const primary = SCANNER_SESSIONS.find((session) => schedules[session.key])!.key;
+        const first = schedules[primary]!;
+        update.session_schedules = schedules;
+        // Clients déjà installés continuent de recevoir une plage compatible.
+        update.attendance_start_time = first.start;
+        update.late_after_time = first.lateAfter;
+        update.session = primary;
+      } catch (error) {
         return NextResponse.json(
-          { success: false, message: 'Session invalide.' },
+          { success: false, message: error instanceof Error ? error.message : 'Horaires invalides.' },
           { status: 400 },
         );
       }
-      update.session = body.session;
     }
 
     if (typeof body?.timezone === 'string') {
@@ -149,28 +141,32 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ success: false, message: 'Aucune modification.' }, { status: 400 });
     }
 
-    // S'assure que la ligne existe avant la mise à jour.
-    await getScannerSettings(supabase, schoolId);
-
-    const { data: current } = await supabase
-      .from('scanner_settings')
-      .select('config_version')
-      .eq('school_id', schoolId)
-      .maybeSingle();
-
-    update.config_version = (current?.config_version || 1) + 1;
+    const current = await getScannerSettings(supabase, schoolId);
+    if (!current || current.session_schedules === undefined) {
+      return NextResponse.json(
+        { success: false, message: 'Appliquez la migration 43-scanner-session-schedules.sql avant d’enregistrer.' },
+        { status: 409 },
+      );
+    }
+    update.config_version = current.config_version + 1;
     update.updated_at = new Date().toISOString();
 
     const { data, error } = await supabase
       .from('scanner_settings')
       .update(update)
       .eq('school_id', schoolId)
+      .eq('config_version', current.config_version)
       .select(SCANNER_SETTINGS_COLUMNS)
       .maybeSingle();
 
     if (error) {
       return NextResponse.json({ success: false, message: error.message }, { status: 400 });
     }
+
+    if (!data) return NextResponse.json(
+      { success: false, message: 'Les paramètres ont changé. Rechargez la page avant de réessayer.' },
+      { status: 409 },
+    );
 
     return NextResponse.json({
       success: true,

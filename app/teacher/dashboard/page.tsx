@@ -1,6 +1,7 @@
 'use client';
 
 import Card from '@/components/ui/card';
+import TeacherAttendancePanel from '@/components/shared/teacher-attendance-panel';
 import AppShell from '@/components/ui/app-shell';
 import AcademicYearSelector from '@/components/ui/academic-year-selector';
 import { ClassSelector } from '@/components/teacher/class-selector';
@@ -324,6 +325,8 @@ export default function TeacherDashboardPage() {
             </ul>
           )}
         </Card>
+
+        <TeacherAttendancePanel mode="teacher" />
 
         {/* Main content 2 columns */}
         <div className="grid gap-8 lg:grid-cols-3">

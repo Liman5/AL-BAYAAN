@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Eye, EyeOff, Loader2, Save, ShieldCheck, X } from 'lucide-react';
+import { getSessionHeaders } from '@/services/auth.service';
+import { SCANNER_SESSIONS, scannerScheduleDraft, validateScannerSchedule, type ScannerSchedule, type ScannerScheduleDraft, type ScannerSession } from '@/lib/scannerSessionSchedules';
 
 // ============================================================
 // AL-BAYAAN — Paramètres centralisés du scanner
@@ -26,6 +28,7 @@ interface ScannerSettings {
   attendance_start_time: string;
   late_after_time: string;
   session: string;
+  session_schedules: ScannerSchedule | null;
   timezone: string;
   notify_parents: boolean;
   sync_photos: boolean;
@@ -44,6 +47,8 @@ const DISPLAY_OPTIONS: Array<{ key: keyof ScannerSettings; label: string; hint: 
 
 export default function ScannerSettingsPanel() {
   const [settings, setSettings] = useState<ScannerSettings | null>(null);
+  const [draft, setDraft] = useState<ScannerScheduleDraft | null>(null);
+  const [schedulesAvailable, setSchedulesAvailable] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -51,13 +56,16 @@ export default function ScannerSettingsPanel() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const response = await fetch('/api/admin/scanner-settings', { cache: 'no-store' });
+      const response = await fetch('/api/admin/scanner-settings', { cache: 'no-store', headers: await getSessionHeaders() });
       const payload = await response.json();
       if (!response.ok || !payload?.success) {
         setNotice({ type: 'error', text: payload?.message || 'Chargement impossible.' });
         return;
       }
-      setSettings(payload.data.settings as ScannerSettings);
+      const stored = payload.data.settings as ScannerSettings;
+      setSettings(stored);
+      setDraft(scannerScheduleDraft(stored.session_schedules ?? null, stored.session, stored.attendance_start_time, stored.late_after_time));
+      setSchedulesAvailable(payload.data.schedulesAvailable === true);
     } catch (error) {
       setNotice({
         type: 'error',
@@ -76,14 +84,21 @@ export default function ScannerSettingsPanel() {
     setSettings((current) => (current ? { ...current, [key]: value } : current));
   };
 
+  const setSession = (key: ScannerSession, update: Partial<ScannerScheduleDraft[ScannerSession]>) => {
+    setDraft((prev) => prev ? { ...prev, [key]: { ...prev[key], ...update } } : prev);
+  };
+
   const save = useCallback(async () => {
-    if (!settings || saving) return;
+    if (!settings || !draft || saving || !schedulesAvailable) return;
     setSaving(true);
     setNotice(null);
     try {
+      const schedule = validateScannerSchedule(Object.fromEntries(
+        Object.entries(draft).filter(([, slot]) => slot.enabled),
+      ));
       const response = await fetch('/api/admin/scanner-settings', {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...await getSessionHeaders() },
         body: JSON.stringify({
           schoolId: settings.school_id,
           show_photo: settings.show_photo,
@@ -91,9 +106,7 @@ export default function ScannerSettingsPanel() {
           show_class_name: settings.show_class_name,
           show_school_name: settings.show_school_name,
           show_time: settings.show_time,
-          attendance_start_time: settings.attendance_start_time,
-          late_after_time: settings.late_after_time,
-          session: settings.session,
+          session_schedules: schedule,
           timezone: settings.timezone,
           notify_parents: settings.notify_parents,
           sync_photos: settings.sync_photos,
@@ -115,7 +128,7 @@ export default function ScannerSettingsPanel() {
     } finally {
       setSaving(false);
     }
-  }, [saving, settings]);
+  }, [draft, schedulesAvailable, saving, settings]);
 
   if (loading) {
     return (
@@ -194,47 +207,39 @@ export default function ScannerSettingsPanel() {
       {/* Horaires */}
       <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
         <h3 className="text-sm font-bold text-slate-900">Horaires de présence</h3>
-        <div className="mt-3 grid gap-3 sm:grid-cols-3">
-          <label className="block">
-            <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              Ouverture
-            </span>
-            <input
-              type="time"
-              value={settings.attendance_start_time}
-              onChange={(event) => update('attendance_start_time', event.target.value)}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
-            />
-          </label>
-
-          <label className="block">
-            <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              Limite de retard
-            </span>
-            <input
-              type="time"
-              value={settings.late_after_time}
-              onChange={(event) => update('late_after_time', event.target.value)}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
-            />
-          </label>
-
-          <label className="block">
-            <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              Session
-            </span>
-            <select
-              value={settings.session}
-              onChange={(event) => update('session', event.target.value)}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
-            >
-              <option value="morning">Matin</option>
-              <option value="afternoon">Après-midi</option>
-              <option value="evening">Soir</option>
-            </select>
-          </label>
+        <p className="mt-1 text-xs text-slate-500">
+          Réglez l’ouverture et le début des retards de chaque session. Le terminal passe à la session suivante à son heure d’ouverture.
+        </p>
+        {!schedulesAvailable && (
+          <p role="status" className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            Appliquez la migration 43-scanner-session-schedules.sql pour activer l’enregistrement des horaires séparés.
+          </p>
+        )}
+        <div className="mt-3 grid gap-3 lg:grid-cols-3">
+          {draft && SCANNER_SESSIONS.map(({ key, label }) => (
+            <fieldset key={key} className="rounded-xl border border-slate-200 p-3" disabled={!schedulesAvailable || saving}>
+              <legend className="px-1 text-sm font-semibold">{label}</legend>
+              <label className="mb-3 flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={draft[key].enabled} onChange={(event) => setSession(key, { enabled: event.target.checked })} />
+                Activer la session
+              </label>
+              <div className="grid grid-cols-2 gap-2 lg:grid-cols-1 xl:grid-cols-2">
+                {([['start', 'Ouverture'], ['lateAfter', 'Retard à partir de']] as const).map(([field, caption]) => (
+                  <label key={field} className="block text-xs text-slate-600">
+                    {caption}
+                    <input
+                      type="time"
+                      value={draft[key][field]}
+                      disabled={!draft[key].enabled}
+                      onChange={(event) => setSession(key, { [field]: event.target.value })}
+                      className="mt-1 block w-full rounded-lg border border-slate-300 px-2 py-2 text-sm disabled:bg-slate-100"
+                    />
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          ))}
         </div>
-
 
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <label className="block">
@@ -319,7 +324,7 @@ export default function ScannerSettingsPanel() {
         <button
           type="button"
           onClick={() => void save()}
-          disabled={saving}
+          disabled={saving || !schedulesAvailable}
           className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-50"
         >
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}

@@ -52,6 +52,7 @@ class VoiceFeedback {
       case ScanResultType.inactiveStudent:
       case ScanResultType.badgeRevoked:
       case ScanResultType.invalidQr:
+      case ScanResultType.sessionNotOpen:
       case ScanResultType.databaseError:
       case ScanResultType.cameraError:
         return settings.voiceRefused;

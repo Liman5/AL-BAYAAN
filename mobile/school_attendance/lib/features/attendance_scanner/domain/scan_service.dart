@@ -1,4 +1,3 @@
-import '../../../app/config/app_config.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/scanner/qr_payload_parser.dart';
 import '../../../core/utils/app_time.dart';
@@ -50,9 +49,11 @@ class ScanService {
     }
 
     final token = parsed.token!;
+    late final DateTime scanTime;
     try {
       final settings = await _settings.current();
-      final rules = AttendanceRules.fromSettings(settings);
+      final schedules = AttendanceRules.fromSettings(settings);
+      scanTime = _clock.now();
 
       return await _db.transaction(() async {
         final student = await _students.findByQrToken(token);
@@ -70,11 +71,12 @@ class ScanService {
             return ScanOutcome.inactiveStudent(staff: member);
           }
           if (member.badgeRevoked) {
-            await _logs.warn('scan.staff_badge_revoked', details: member.staffCode);
+            await _logs.warn('scan.staff_badge_revoked',
+                details: member.staffCode);
             return ScanOutcome.badgeRevoked(staff: member);
           }
 
-          final now = _clock.now();
+          final now = scanTime;
           if (!AppTime.isPlausibleDeviceDate(now)) {
             await _logs.error('scan.invalid_device_date');
             return const ScanOutcome.databaseError(
@@ -82,11 +84,13 @@ class ScanService {
             );
           }
 
+          final rules = schedules.forTime(now);
+          if (rules == null) return const ScanOutcome.sessionNotOpen();
           final personId = member.staffUuid ?? member.id;
           final existing = await _attendance.findForSession(
             studentId: personId,
             localDate: AppTime.dateKey(now),
-            session: AppConfig.defaultSession,
+            session: rules.session,
           );
 
           if (existing != null) {
@@ -107,7 +111,7 @@ class ScanService {
             nowLocal: now,
             attendanceStatus: status.value,
             terminalId: settings.terminalId,
-            session: AppConfig.defaultSession,
+            session: rules.session,
           );
 
           await _logs.info(
@@ -135,7 +139,7 @@ class ScanService {
           return ScanOutcome.badgeRevoked(student: student);
         }
 
-        final now = _clock.now();
+        final now = scanTime;
         if (!AppTime.isPlausibleDeviceDate(now)) {
           await _logs.error('scan.invalid_device_date');
           return const ScanOutcome.databaseError(
@@ -143,11 +147,13 @@ class ScanService {
           );
         }
 
+        final rules = schedules.forTime(now);
+        if (rules == null) return const ScanOutcome.sessionNotOpen();
         final localDate = AppTime.dateKey(now);
         final existing = await _attendance.findForSession(
           studentId: student.id,
           localDate: localDate,
-          session: AppConfig.defaultSession,
+          session: rules.session,
         );
 
         if (existing != null) {
@@ -168,7 +174,7 @@ class ScanService {
           nowLocal: now,
           attendanceStatus: status.value,
           terminalId: settings.terminalId,
-          session: AppConfig.defaultSession,
+          session: rules.session,
         );
 
         await _logs.info(
@@ -193,13 +199,15 @@ class ScanService {
       if (isUniqueViolation) {
         try {
           final settings = await _settings.current();
-          final now = _clock.now();
+          final now = scanTime;
+          final rules = AttendanceRules.fromSettings(settings).forTime(now);
+          if (rules == null) return const ScanOutcome.sessionNotOpen();
           final student = await _students.findByQrToken(token);
           if (student != null) {
             final existing = await _attendance.findForSession(
               studentId: student.id,
               localDate: AppTime.dateKey(now),
-              session: AppConfig.defaultSession,
+              session: rules.session,
             );
             if (existing != null) {
               return ScanOutcome(
@@ -221,4 +229,3 @@ class ScanService {
     }
   }
 }
-

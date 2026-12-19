@@ -9,6 +9,7 @@ enum ScanResultType {
   inactiveStudent,
   badgeRevoked,
   invalidQr,
+  sessionNotOpen,
   databaseError,
   cameraError,
 }
@@ -26,14 +27,15 @@ class ScanOutcome {
   const ScanOutcome.invalidQr([String? message])
       : this(ScanResultType.invalidQr, message: message);
 
-  const ScanOutcome.studentNotFound()
-      : this(ScanResultType.studentNotFound);
+  const ScanOutcome.studentNotFound() : this(ScanResultType.studentNotFound);
 
   const ScanOutcome.inactiveStudent({Student? student, StaffMember? staff})
       : this(ScanResultType.inactiveStudent, student: student, staff: staff);
 
   const ScanOutcome.badgeRevoked({Student? student, StaffMember? staff})
       : this(ScanResultType.badgeRevoked, student: student, staff: staff);
+
+  const ScanOutcome.sessionNotOpen() : this(ScanResultType.sessionNotOpen);
 
   const ScanOutcome.databaseError([String? message])
       : this(ScanResultType.databaseError, message: message);

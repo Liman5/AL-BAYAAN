@@ -1,8 +1,8 @@
-import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_attendance/core/database/app_database.dart';
 import 'package:school_attendance/core/sync/sync_models.dart';
+import 'package:school_attendance/core/utils/app_time.dart';
 import 'package:school_attendance/features/attendance_scanner/data/attendance_repository.dart';
 import 'package:school_attendance/features/attendance_scanner/domain/scan_outcome.dart';
 import 'package:school_attendance/features/attendance_scanner/domain/scan_service.dart';
@@ -11,16 +11,26 @@ import 'package:school_attendance/features/students/data/student_repository.dart
 import 'package:school_attendance/features/sync/data/log_repository.dart';
 import 'package:school_attendance/features/terminal_settings/data/settings_repository.dart';
 
+class MutableClock implements Clock {
+  DateTime value = DateTime(2026, 12, 19, 7, 15);
+
+  @override
+  DateTime now() => value;
+}
+
 /// Pointage des **enseignants et de l'administration** (badge QR).
 void main() {
   late AppDatabase db;
   late StaffRepository staff;
   late ScanService service;
+  late MutableClock clock;
+  late SettingsRepository settings;
 
   setUp(() async {
     db = AppDatabase(NativeDatabase.memory());
     staff = StaffRepository(db);
-    final settings = SettingsRepository(db);
+    settings = SettingsRepository(db);
+    clock = MutableClock();
     await settings.ensureSettings();
 
     service = ScanService(
@@ -30,6 +40,7 @@ void main() {
       attendance: AttendanceRepository(db),
       settings: settings,
       logs: LogRepository(db),
+      clock: clock,
     );
   });
 
@@ -110,6 +121,46 @@ void main() {
     expect(queue, hasLength(1));
     expect(queue.single.payloadJson, contains('"personType":"staff"'));
     expect(queue.single.payloadJson, contains('ENS-0001'));
+  });
+
+  test('un même enseignant peut pointer hors ligne au matin et au soir',
+      () async {
+    await addStaff();
+    await settings.applyServerConfig(ScannerConfigDto.fromJson({
+      'session_schedules': {
+        'morning': {'start': '07:00', 'lateAfter': '07:30'},
+        'evening': {'start': '17:00', 'lateAfter': '17:30'},
+      },
+    }));
+    // Une réponse plus ancienne, sans le champ, n’efface pas les horaires.
+    await settings.applyServerConfig(const ScannerConfigDto());
+    expect((await settings.current()).sessionSchedules, isNotNull);
+
+    clock.value = DateTime(2026, 12, 19, 6, 59);
+    final early = await service.handleRawQr('STAFF-TOKEN-0001-ABCDEF');
+    expect(early.type, ScanResultType.sessionNotOpen);
+    expect(await db.select(db.syncQueue).get(), isEmpty);
+
+    clock.value = DateTime(2026, 12, 19, 7, 15);
+    final first = await service.handleRawQr('STAFF-TOKEN-0001-ABCDEF');
+    expect(first.record?.session, 'morning');
+    expect(first.record?.attendanceStatus, 'present');
+
+    clock.value = DateTime(2026, 12, 19, 13, 30);
+    final noon = await service.handleRawQr('STAFF-TOKEN-0001-ABCDEF');
+    expect(noon.type, ScanResultType.alreadyRegistered);
+
+    clock.value = DateTime(2026, 12, 19, 17, 30);
+    final second = await service.handleRawQr('STAFF-TOKEN-0001-ABCDEF');
+    expect(second.record?.session, 'evening');
+    expect(second.record?.attendanceStatus, 'late');
+
+    final duplicate = await service.handleRawQr('STAFF-TOKEN-0001-ABCDEF');
+    expect(duplicate.type, ScanResultType.alreadyRegistered);
+    final queue = await db.select(db.syncQueue).get();
+    expect(queue, hasLength(2));
+    expect(queue.map((row) => row.payloadJson),
+        contains(contains('"session":"evening"')));
   });
 
   test('un token inconnu reste refusé', () async {

@@ -8,6 +8,7 @@ import '../../../app/providers/app_providers.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/app_time.dart';
+import '../../../core/utils/scanner_schedule.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../../core/widgets/list_tiles.dart';
 import '../../sync/presentation/terminal_connection_card.dart';
@@ -26,6 +27,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final TextEditingController _apiBaseUrl = TextEditingController();
 
   TerminalSettings? _draft;
+  Map<String, ScannerWindow>? _draftSchedule;
   bool _controllersReady = false;
   bool _saving = false;
 
@@ -118,23 +120,52 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               children: [
                 const SectionTitle(
                   title: 'Horaires de présence',
-                  subtitle: 'Le statut « en retard » est calculé localement',
+                  subtitle:
+                      'Ouverture et début des retards pour chaque session.',
                 ),
+                if (settings.apiEnabled)
+                  const Text(
+                      'Une configuration envoyée par AL-BAYAAN remplace les horaires locaux à la synchronisation.'),
                 const SizedBox(height: 8),
-                TimeField(
-                  label: 'Ouverture',
-                  value: settings.attendanceStartTime,
-                  onChanged: (value) => _update(
-                    settings.copyWith(attendanceStartTime: value),
-                  ),
-                ),
-                TimeField(
-                  label: 'Heure limite (retard après)',
-                  value: settings.lateAfterTime,
-                  onChanged: (value) => _update(
-                    settings.copyWith(lateAfterTime: value),
-                  ),
-                ),
+                ...scannerSessions.map((session) {
+                  final active = _scheduleFor(settings);
+                  final window =
+                      active[session] ?? ScannerWindow.presets[session]!;
+                  void change(ScannerWindow? next) {
+                    final changed = Map<String, ScannerWindow>.of(active);
+                    if (next == null) {
+                      changed.remove(session);
+                    } else {
+                      changed[session] = next;
+                    }
+                    setState(() => _draftSchedule = changed);
+                  }
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SwitchListTile(
+                        title: Text(scannerSessionLabels[session]!),
+                        value: active.containsKey(session),
+                        onChanged: (enabled) => change(enabled ? window : null),
+                      ),
+                      if (active.containsKey(session)) ...[
+                        TimeField(
+                          label: 'Ouverture',
+                          value: window.start,
+                          onChanged: (value) =>
+                              change(window.withTimes(start: value)),
+                        ),
+                        TimeField(
+                          label: 'Retard à partir de',
+                          value: window.lateAfter,
+                          onChanged: (value) =>
+                              change(window.withTimes(lateAfter: value)),
+                        ),
+                      ],
+                    ],
+                  );
+                }),
                 const SizedBox(height: 8),
                 Text(
                   'Fuseau horaire appliqué : ${settings.timezone}. '
@@ -303,7 +334,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   value: '${settings.retentionDays} jours',
                 ),
                 Slider(
-                  value: settings.retentionDays.toDouble().clamp(30, 730).toDouble(),
+                  value: settings.retentionDays
+                      .toDouble()
+                      .clamp(30, 730)
+                      .toDouble(),
                   min: 30,
                   max: 730,
                   divisions: 14,
@@ -383,6 +417,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
+  Map<String, ScannerWindow> _scheduleFor(TerminalSettings settings) =>
+      _draftSchedule ??
+      parseScannerSchedule(settings.sessionSchedules) ??
+      {
+        if (scannerSessions.contains(settings.legacySession))
+          settings.legacySession: ScannerWindow(
+            start: settings.attendanceStartTime,
+            lateAfter: settings.lateAfterTime,
+          )
+        else
+          'morning': ScannerWindow(
+            start: settings.attendanceStartTime,
+            lateAfter: settings.lateAfterTime,
+          ),
+      };
+
   void _update(TerminalSettings value) {
     setState(() => _draft = value);
   }
@@ -394,11 +444,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final terminalName = _terminalName.text.trim();
     final baseUrl = _apiBaseUrl.text.trim();
 
+    final draftSchedule = _draftSchedule;
+    final scheduleError =
+        draftSchedule == null ? null : scannerScheduleError(draftSchedule);
+    if (scheduleError != null) {
+      setState(() => _saving = false);
+      messenger.showSnackBar(SnackBar(content: Text(scheduleError)));
+      return;
+    }
+
     final updated = settings.copyWith(
+      sessionSchedules: draftSchedule == null
+          ? const drift.Value<String?>.absent()
+          : drift.Value(serializeScannerSchedule(draftSchedule)),
       schoolName: schoolName.isEmpty ? settings.schoolName : schoolName,
       terminalDisplayName:
           terminalName.isEmpty ? settings.terminalDisplayName : terminalName,
-      apiBaseUrl: baseUrl.isEmpty ? const drift.Value<String?>(null) : drift.Value(baseUrl),
+      apiBaseUrl: baseUrl.isEmpty
+          ? const drift.Value<String?>(null)
+          : drift.Value(baseUrl),
     );
 
     try {
@@ -406,6 +470,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       if (!mounted) return;
       setState(() {
         _draft = null;
+        _draftSchedule = null;
         _saving = false;
       });
       messenger.showSnackBar(
@@ -460,9 +525,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
     if (confirmed != true) return;
 
-    final limit = DateTime.now()
-        .toUtc()
-        .subtract(Duration(days: settings.retentionDays));
+    final limit =
+        DateTime.now().toUtc().subtract(Duration(days: settings.retentionDays));
     final logs = await ref
         .read(logRepositoryProvider)
         .purgeOlderThan(settings.retentionDays);
@@ -564,7 +628,8 @@ class TimeField extends StatelessWidget {
                 helpText: label,
               );
               if (picked == null) return;
-              onChanged(AppTime.formatMinutes(picked.hour * 60 + picked.minute));
+              onChanged(
+                  AppTime.formatMinutes(picked.hour * 60 + picked.minute));
             },
             child: Text(
               value,
@@ -576,5 +641,3 @@ class TimeField extends StatelessWidget {
     );
   }
 }
-
-

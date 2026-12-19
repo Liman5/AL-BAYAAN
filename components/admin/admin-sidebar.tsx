@@ -6,6 +6,7 @@ import {
   BadgeCheck,
   BookOpen,
   CalendarDays,
+  CalendarCheck2,
   CreditCard,
   FileText,
   GraduationCap,
@@ -37,7 +38,8 @@ export type AdminPage =
   | 'badges'
   | 'badges-staff'
   | 'id-cards'
-  | 'terminals';
+  | 'terminals'
+  | 'attendance-control';
 
 interface NavItem {
   id: AdminPage;
@@ -75,6 +77,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { id: 'badges', label: 'Badges QR', icon: QrCode },
       { id: 'badges-staff', label: 'Badges personnel', icon: BadgeCheck },
+      { id: 'attendance-control', label: 'Centre de contrôle de présence', icon: CalendarCheck2 },
       { id: 'terminals', label: 'Terminaux scanners', icon: Smartphone },
     ],
   },
@@ -192,7 +195,7 @@ export default function AdminSidebar({
                           active ? 'text-emerald-950' : 'text-amber-300/80'
                         }`}
                       />
-                      <span className="flex-1 truncate">{item.label}</span>
+                      <span className="min-w-0 flex-1">{item.label}</span>
                       {badge !== undefined && badge > 0 && (
                         <span
                           className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${

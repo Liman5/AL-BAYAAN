@@ -28,6 +28,7 @@ import StaffBadgesModule from '@/components/admin/staff-badges-module';
 import StaffIdCardsModule from '@/components/admin/staff-id-cards-module';
 import SectionsModule from '@/components/admin/sections-module';
 import TeacherDossier from '@/components/admin/teacher-dossier';
+import TeacherAttendancePanel from '@/components/shared/teacher-attendance-panel';
 import DailyPresencePanel from '@/components/admin/daily-presence';
 import TerminalsModule from '@/components/admin/terminals-module';
 import ScannerSettingsPanel from '@/components/admin/scanner-settings-panel';
@@ -174,6 +175,7 @@ export default function AdminDashboard() {
           'badges-staff',
           'id-cards',
           'terminals',
+          'attendance-control',
         ].includes(requestedPage)
       ) {
         setCurrentPage(requestedPage);
@@ -653,6 +655,7 @@ export default function AdminDashboard() {
     badges: 'Badges QR & présence',
     'badges-staff': 'Badges du personnel',
     'id-cards': 'Cartes d’identité',
+    'attendance-control': 'Centre de contrôle de présence',
     terminals: 'Terminaux & paramètres scanner',
   };
 
@@ -953,6 +956,7 @@ export default function AdminDashboard() {
           {currentPage === 'id-cards' && <StaffIdCardsModule />}
 
           {/* Page Terminaux scanners + paramètres */}
+          {currentPage === 'attendance-control' && <TeacherAttendancePanel mode="center" />}
           {currentPage === 'terminals' && (
             <div className="space-y-4 sm:space-y-6">
               <TerminalsModule />

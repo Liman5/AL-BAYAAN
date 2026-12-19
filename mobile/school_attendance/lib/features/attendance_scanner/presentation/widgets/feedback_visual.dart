@@ -114,6 +114,15 @@ class FeedbackVisual {
           icon: Icons.qr_code_2_rounded,
           tone: StatusTone.warning,
         );
+      case ScanResultType.sessionNotOpen:
+        return const FeedbackVisual(
+          headerLabel: 'HORS HORAIRES',
+          title: 'SESSION PAS ENCORE OUVERTE',
+          subtitle: 'Présentez le badge à partir de l’heure d’ouverture.',
+          statusLabel: 'NON ENREGISTRÉ',
+          icon: Icons.access_time_rounded,
+          tone: StatusTone.warning,
+        );
       case ScanResultType.databaseError:
         return FeedbackVisual(
           headerLabel: 'ERREUR',

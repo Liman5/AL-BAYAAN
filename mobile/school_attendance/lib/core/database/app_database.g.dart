@@ -2794,6 +2794,20 @@ class $SettingsTable extends Settings
       type: DriftSqlType.string,
       requiredDuringInsert: false,
       defaultValue: const Constant('07:30'));
+  static const VerificationMeta _sessionSchedulesMeta =
+      const VerificationMeta('sessionSchedules');
+  @override
+  late final GeneratedColumn<String> sessionSchedules = GeneratedColumn<String>(
+      'session_schedules', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _legacySessionMeta =
+      const VerificationMeta('legacySession');
+  @override
+  late final GeneratedColumn<String> legacySession = GeneratedColumn<String>(
+      'legacy_session', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('morning'));
   static const VerificationMeta _autoResetMillisMeta =
       const VerificationMeta('autoResetMillis');
   @override
@@ -3021,6 +3035,8 @@ class $SettingsTable extends Settings
         timezone,
         attendanceStartTime,
         lateAfterTime,
+        sessionSchedules,
+        legacySession,
         autoResetMillis,
         soundEnabled,
         hapticsEnabled,
@@ -3106,6 +3122,18 @@ class $SettingsTable extends Settings
           _lateAfterTimeMeta,
           lateAfterTime.isAcceptableOrUnknown(
               data['late_after_time']!, _lateAfterTimeMeta));
+    }
+    if (data.containsKey('session_schedules')) {
+      context.handle(
+          _sessionSchedulesMeta,
+          sessionSchedules.isAcceptableOrUnknown(
+              data['session_schedules']!, _sessionSchedulesMeta));
+    }
+    if (data.containsKey('legacy_session')) {
+      context.handle(
+          _legacySessionMeta,
+          legacySession.isAcceptableOrUnknown(
+              data['legacy_session']!, _legacySessionMeta));
     }
     if (data.containsKey('auto_reset_millis')) {
       context.handle(
@@ -3287,6 +3315,10 @@ class $SettingsTable extends Settings
           data['${effectivePrefix}attendance_start_time'])!,
       lateAfterTime: attachedDatabase.typeMapping.read(
           DriftSqlType.string, data['${effectivePrefix}late_after_time'])!,
+      sessionSchedules: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}session_schedules']),
+      legacySession: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}legacy_session'])!,
       autoResetMillis: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}auto_reset_millis'])!,
       soundEnabled: attachedDatabase.typeMapping
@@ -3364,6 +3396,8 @@ class TerminalSettings extends DataClass
 
   /// Heure limite : au-delà, la présence passe en « en retard ».
   final String lateAfterTime;
+  final String? sessionSchedules;
+  final String legacySession;
   final int autoResetMillis;
   final bool soundEnabled;
   final bool hapticsEnabled;
@@ -3414,6 +3448,8 @@ class TerminalSettings extends DataClass
       required this.timezone,
       required this.attendanceStartTime,
       required this.lateAfterTime,
+      this.sessionSchedules,
+      required this.legacySession,
       required this.autoResetMillis,
       required this.soundEnabled,
       required this.hapticsEnabled,
@@ -3456,6 +3492,10 @@ class TerminalSettings extends DataClass
     map['timezone'] = Variable<String>(timezone);
     map['attendance_start_time'] = Variable<String>(attendanceStartTime);
     map['late_after_time'] = Variable<String>(lateAfterTime);
+    if (!nullToAbsent || sessionSchedules != null) {
+      map['session_schedules'] = Variable<String>(sessionSchedules);
+    }
+    map['legacy_session'] = Variable<String>(legacySession);
     map['auto_reset_millis'] = Variable<int>(autoResetMillis);
     map['sound_enabled'] = Variable<bool>(soundEnabled);
     map['haptics_enabled'] = Variable<bool>(hapticsEnabled);
@@ -3514,6 +3554,10 @@ class TerminalSettings extends DataClass
       timezone: Value(timezone),
       attendanceStartTime: Value(attendanceStartTime),
       lateAfterTime: Value(lateAfterTime),
+      sessionSchedules: sessionSchedules == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sessionSchedules),
+      legacySession: Value(legacySession),
       autoResetMillis: Value(autoResetMillis),
       soundEnabled: Value(soundEnabled),
       hapticsEnabled: Value(hapticsEnabled),
@@ -3573,6 +3617,8 @@ class TerminalSettings extends DataClass
       attendanceStartTime:
           serializer.fromJson<String>(json['attendanceStartTime']),
       lateAfterTime: serializer.fromJson<String>(json['lateAfterTime']),
+      sessionSchedules: serializer.fromJson<String?>(json['sessionSchedules']),
+      legacySession: serializer.fromJson<String>(json['legacySession']),
       autoResetMillis: serializer.fromJson<int>(json['autoResetMillis']),
       soundEnabled: serializer.fromJson<bool>(json['soundEnabled']),
       hapticsEnabled: serializer.fromJson<bool>(json['hapticsEnabled']),
@@ -3615,6 +3661,8 @@ class TerminalSettings extends DataClass
       'timezone': serializer.toJson<String>(timezone),
       'attendanceStartTime': serializer.toJson<String>(attendanceStartTime),
       'lateAfterTime': serializer.toJson<String>(lateAfterTime),
+      'sessionSchedules': serializer.toJson<String?>(sessionSchedules),
+      'legacySession': serializer.toJson<String>(legacySession),
       'autoResetMillis': serializer.toJson<int>(autoResetMillis),
       'soundEnabled': serializer.toJson<bool>(soundEnabled),
       'hapticsEnabled': serializer.toJson<bool>(hapticsEnabled),
@@ -3654,6 +3702,8 @@ class TerminalSettings extends DataClass
           String? timezone,
           String? attendanceStartTime,
           String? lateAfterTime,
+          Value<String?> sessionSchedules = const Value.absent(),
+          String? legacySession,
           int? autoResetMillis,
           bool? soundEnabled,
           bool? hapticsEnabled,
@@ -3692,6 +3742,10 @@ class TerminalSettings extends DataClass
         timezone: timezone ?? this.timezone,
         attendanceStartTime: attendanceStartTime ?? this.attendanceStartTime,
         lateAfterTime: lateAfterTime ?? this.lateAfterTime,
+        sessionSchedules: sessionSchedules.present
+            ? sessionSchedules.value
+            : this.sessionSchedules,
+        legacySession: legacySession ?? this.legacySession,
         autoResetMillis: autoResetMillis ?? this.autoResetMillis,
         soundEnabled: soundEnabled ?? this.soundEnabled,
         hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
@@ -3749,6 +3803,12 @@ class TerminalSettings extends DataClass
       lateAfterTime: data.lateAfterTime.present
           ? data.lateAfterTime.value
           : this.lateAfterTime,
+      sessionSchedules: data.sessionSchedules.present
+          ? data.sessionSchedules.value
+          : this.sessionSchedules,
+      legacySession: data.legacySession.present
+          ? data.legacySession.value
+          : this.legacySession,
       autoResetMillis: data.autoResetMillis.present
           ? data.autoResetMillis.value
           : this.autoResetMillis,
@@ -3833,6 +3893,8 @@ class TerminalSettings extends DataClass
           ..write('timezone: $timezone, ')
           ..write('attendanceStartTime: $attendanceStartTime, ')
           ..write('lateAfterTime: $lateAfterTime, ')
+          ..write('sessionSchedules: $sessionSchedules, ')
+          ..write('legacySession: $legacySession, ')
           ..write('autoResetMillis: $autoResetMillis, ')
           ..write('soundEnabled: $soundEnabled, ')
           ..write('hapticsEnabled: $hapticsEnabled, ')
@@ -3874,6 +3936,8 @@ class TerminalSettings extends DataClass
         timezone,
         attendanceStartTime,
         lateAfterTime,
+        sessionSchedules,
+        legacySession,
         autoResetMillis,
         soundEnabled,
         hapticsEnabled,
@@ -3914,6 +3978,8 @@ class TerminalSettings extends DataClass
           other.timezone == this.timezone &&
           other.attendanceStartTime == this.attendanceStartTime &&
           other.lateAfterTime == this.lateAfterTime &&
+          other.sessionSchedules == this.sessionSchedules &&
+          other.legacySession == this.legacySession &&
           other.autoResetMillis == this.autoResetMillis &&
           other.soundEnabled == this.soundEnabled &&
           other.hapticsEnabled == this.hapticsEnabled &&
@@ -3952,6 +4018,8 @@ class SettingsCompanion extends UpdateCompanion<TerminalSettings> {
   final Value<String> timezone;
   final Value<String> attendanceStartTime;
   final Value<String> lateAfterTime;
+  final Value<String?> sessionSchedules;
+  final Value<String> legacySession;
   final Value<int> autoResetMillis;
   final Value<bool> soundEnabled;
   final Value<bool> hapticsEnabled;
@@ -3988,6 +4056,8 @@ class SettingsCompanion extends UpdateCompanion<TerminalSettings> {
     this.timezone = const Value.absent(),
     this.attendanceStartTime = const Value.absent(),
     this.lateAfterTime = const Value.absent(),
+    this.sessionSchedules = const Value.absent(),
+    this.legacySession = const Value.absent(),
     this.autoResetMillis = const Value.absent(),
     this.soundEnabled = const Value.absent(),
     this.hapticsEnabled = const Value.absent(),
@@ -4025,6 +4095,8 @@ class SettingsCompanion extends UpdateCompanion<TerminalSettings> {
     this.timezone = const Value.absent(),
     this.attendanceStartTime = const Value.absent(),
     this.lateAfterTime = const Value.absent(),
+    this.sessionSchedules = const Value.absent(),
+    this.legacySession = const Value.absent(),
     this.autoResetMillis = const Value.absent(),
     this.soundEnabled = const Value.absent(),
     this.hapticsEnabled = const Value.absent(),
@@ -4062,6 +4134,8 @@ class SettingsCompanion extends UpdateCompanion<TerminalSettings> {
     Expression<String>? timezone,
     Expression<String>? attendanceStartTime,
     Expression<String>? lateAfterTime,
+    Expression<String>? sessionSchedules,
+    Expression<String>? legacySession,
     Expression<int>? autoResetMillis,
     Expression<bool>? soundEnabled,
     Expression<bool>? hapticsEnabled,
@@ -4102,6 +4176,8 @@ class SettingsCompanion extends UpdateCompanion<TerminalSettings> {
       if (attendanceStartTime != null)
         'attendance_start_time': attendanceStartTime,
       if (lateAfterTime != null) 'late_after_time': lateAfterTime,
+      if (sessionSchedules != null) 'session_schedules': sessionSchedules,
+      if (legacySession != null) 'legacy_session': legacySession,
       if (autoResetMillis != null) 'auto_reset_millis': autoResetMillis,
       if (soundEnabled != null) 'sound_enabled': soundEnabled,
       if (hapticsEnabled != null) 'haptics_enabled': hapticsEnabled,
@@ -4143,6 +4219,8 @@ class SettingsCompanion extends UpdateCompanion<TerminalSettings> {
       Value<String>? timezone,
       Value<String>? attendanceStartTime,
       Value<String>? lateAfterTime,
+      Value<String?>? sessionSchedules,
+      Value<String>? legacySession,
       Value<int>? autoResetMillis,
       Value<bool>? soundEnabled,
       Value<bool>? hapticsEnabled,
@@ -4179,6 +4257,8 @@ class SettingsCompanion extends UpdateCompanion<TerminalSettings> {
       timezone: timezone ?? this.timezone,
       attendanceStartTime: attendanceStartTime ?? this.attendanceStartTime,
       lateAfterTime: lateAfterTime ?? this.lateAfterTime,
+      sessionSchedules: sessionSchedules ?? this.sessionSchedules,
+      legacySession: legacySession ?? this.legacySession,
       autoResetMillis: autoResetMillis ?? this.autoResetMillis,
       soundEnabled: soundEnabled ?? this.soundEnabled,
       hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
@@ -4240,6 +4320,12 @@ class SettingsCompanion extends UpdateCompanion<TerminalSettings> {
     }
     if (lateAfterTime.present) {
       map['late_after_time'] = Variable<String>(lateAfterTime.value);
+    }
+    if (sessionSchedules.present) {
+      map['session_schedules'] = Variable<String>(sessionSchedules.value);
+    }
+    if (legacySession.present) {
+      map['legacy_session'] = Variable<String>(legacySession.value);
     }
     if (autoResetMillis.present) {
       map['auto_reset_millis'] = Variable<int>(autoResetMillis.value);
@@ -4335,6 +4421,8 @@ class SettingsCompanion extends UpdateCompanion<TerminalSettings> {
           ..write('timezone: $timezone, ')
           ..write('attendanceStartTime: $attendanceStartTime, ')
           ..write('lateAfterTime: $lateAfterTime, ')
+          ..write('sessionSchedules: $sessionSchedules, ')
+          ..write('legacySession: $legacySession, ')
           ..write('autoResetMillis: $autoResetMillis, ')
           ..write('soundEnabled: $soundEnabled, ')
           ..write('hapticsEnabled: $hapticsEnabled, ')
@@ -6457,6 +6545,8 @@ typedef $$SettingsTableCreateCompanionBuilder = SettingsCompanion Function({
   Value<String> timezone,
   Value<String> attendanceStartTime,
   Value<String> lateAfterTime,
+  Value<String?> sessionSchedules,
+  Value<String> legacySession,
   Value<int> autoResetMillis,
   Value<bool> soundEnabled,
   Value<bool> hapticsEnabled,
@@ -6494,6 +6584,8 @@ typedef $$SettingsTableUpdateCompanionBuilder = SettingsCompanion Function({
   Value<String> timezone,
   Value<String> attendanceStartTime,
   Value<String> lateAfterTime,
+  Value<String?> sessionSchedules,
+  Value<String> legacySession,
   Value<int> autoResetMillis,
   Value<bool> soundEnabled,
   Value<bool> hapticsEnabled,
@@ -6560,6 +6652,13 @@ class $$SettingsTableFilterComposer
 
   ColumnFilters<String> get lateAfterTime => $composableBuilder(
       column: $table.lateAfterTime, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get sessionSchedules => $composableBuilder(
+      column: $table.sessionSchedules,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get legacySession => $composableBuilder(
+      column: $table.legacySession, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<int> get autoResetMillis => $composableBuilder(
       column: $table.autoResetMillis,
@@ -6686,6 +6785,14 @@ class $$SettingsTableOrderingComposer
 
   ColumnOrderings<String> get lateAfterTime => $composableBuilder(
       column: $table.lateAfterTime,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get sessionSchedules => $composableBuilder(
+      column: $table.sessionSchedules,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get legacySession => $composableBuilder(
+      column: $table.legacySession,
       builder: (column) => ColumnOrderings(column));
 
   ColumnOrderings<int> get autoResetMillis => $composableBuilder(
@@ -6823,6 +6930,12 @@ class $$SettingsTableAnnotationComposer
   GeneratedColumn<String> get lateAfterTime => $composableBuilder(
       column: $table.lateAfterTime, builder: (column) => column);
 
+  GeneratedColumn<String> get sessionSchedules => $composableBuilder(
+      column: $table.sessionSchedules, builder: (column) => column);
+
+  GeneratedColumn<String> get legacySession => $composableBuilder(
+      column: $table.legacySession, builder: (column) => column);
+
   GeneratedColumn<int> get autoResetMillis => $composableBuilder(
       column: $table.autoResetMillis, builder: (column) => column);
 
@@ -6937,6 +7050,8 @@ class $$SettingsTableTableManager extends RootTableManager<
             Value<String> timezone = const Value.absent(),
             Value<String> attendanceStartTime = const Value.absent(),
             Value<String> lateAfterTime = const Value.absent(),
+            Value<String?> sessionSchedules = const Value.absent(),
+            Value<String> legacySession = const Value.absent(),
             Value<int> autoResetMillis = const Value.absent(),
             Value<bool> soundEnabled = const Value.absent(),
             Value<bool> hapticsEnabled = const Value.absent(),
@@ -6974,6 +7089,8 @@ class $$SettingsTableTableManager extends RootTableManager<
             timezone: timezone,
             attendanceStartTime: attendanceStartTime,
             lateAfterTime: lateAfterTime,
+            sessionSchedules: sessionSchedules,
+            legacySession: legacySession,
             autoResetMillis: autoResetMillis,
             soundEnabled: soundEnabled,
             hapticsEnabled: hapticsEnabled,
@@ -7011,6 +7128,8 @@ class $$SettingsTableTableManager extends RootTableManager<
             Value<String> timezone = const Value.absent(),
             Value<String> attendanceStartTime = const Value.absent(),
             Value<String> lateAfterTime = const Value.absent(),
+            Value<String?> sessionSchedules = const Value.absent(),
+            Value<String> legacySession = const Value.absent(),
             Value<int> autoResetMillis = const Value.absent(),
             Value<bool> soundEnabled = const Value.absent(),
             Value<bool> hapticsEnabled = const Value.absent(),
@@ -7048,6 +7167,8 @@ class $$SettingsTableTableManager extends RootTableManager<
             timezone: timezone,
             attendanceStartTime: attendanceStartTime,
             lateAfterTime: lateAfterTime,
+            sessionSchedules: sessionSchedules,
+            legacySession: legacySession,
             autoResetMillis: autoResetMillis,
             soundEnabled: soundEnabled,
             hapticsEnabled: hapticsEnabled,

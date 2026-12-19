@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import type { StaffCardPerson } from '@/lib/staffCards';
+import TeacherAttendancePanel from '@/components/shared/teacher-attendance-panel';
 import type { StaffAttendanceSummary } from '@/lib/staffAttendance';
 
 // ============================================================
@@ -325,6 +326,8 @@ export default function TeacherDossier({
         </div>
       </div>
 
+
+      {person.role === 'teacher' && <TeacherAttendancePanel mode="admin" profileId={profileId} />}
 
       {/* Présence */}
       <div className="grid gap-4 lg:grid-cols-3">

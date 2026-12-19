@@ -3,6 +3,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/sync/sync_models.dart';
+import '../../../core/utils/scanner_schedule.dart';
 
 /// Paramètres du terminal (ligne unique).
 class SettingsRepository {
@@ -60,6 +61,12 @@ class SettingsRepository {
             : const Value<String>.absent(),
         lateAfterTime: config.lateAfterTime != null
             ? Value(config.lateAfterTime!)
+            : const Value<String>.absent(),
+        sessionSchedules: config.sessionSchedules == null
+            ? const Value<String?>.absent()
+            : Value(serializeScannerSchedule(config.sessionSchedules!)),
+        legacySession: scannerSessions.contains(config.session)
+            ? Value(config.session!)
             : const Value<String>.absent(),
         timezone: config.timezone != null
             ? Value(config.timezone!)

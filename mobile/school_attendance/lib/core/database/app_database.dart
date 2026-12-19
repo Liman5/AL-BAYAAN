@@ -30,7 +30,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration {
@@ -70,6 +70,10 @@ class AppDatabase extends _$AppDatabase {
         if (from < 6) {
           await m.createTable(staffMembers);
           await m.addColumn(attendanceRecords, attendanceRecords.personType);
+        }
+        if (from < 7) {
+          await m.addColumn(settings, settings.sessionSchedules);
+          await m.addColumn(settings, settings.legacySession);
         }
       },
       beforeOpen: (OpeningDetails details) async {

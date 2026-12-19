@@ -181,20 +181,27 @@ class Settings extends Table {
       text().withDefault(const Constant('AL-BAYAAN'))();
   TextColumn get schoolLogoLocalPath => text().nullable()();
 
-  TextColumn get timezone => text().withDefault(const Constant('Africa/Lome'))();
+  TextColumn get timezone =>
+      text().withDefault(const Constant('Africa/Lome'))();
 
   /// Heure d'ouverture théorique (informative).
   TextColumn get attendanceStartTime =>
       text().withDefault(const Constant('07:00'))();
 
   /// Heure limite : au-delà, la présence passe en « en retard ».
-  TextColumn get lateAfterTime =>
-      text().withDefault(const Constant('07:30'))();
+  TextColumn get lateAfterTime => text().withDefault(const Constant('07:30'))();
 
-  IntColumn get autoResetMillis => integer().withDefault(const Constant(2200))();
+  // JSON des plages par session, conservé pour les scans sans réseau.
+  TextColumn get sessionSchedules => text().nullable()();
+  TextColumn get legacySession =>
+      text().withDefault(const Constant('morning'))();
+
+  IntColumn get autoResetMillis =>
+      integer().withDefault(const Constant(2200))();
 
   BoolColumn get soundEnabled => boolean().withDefault(const Constant(true))();
-  BoolColumn get hapticsEnabled => boolean().withDefault(const Constant(true))();
+  BoolColumn get hapticsEnabled =>
+      boolean().withDefault(const Constant(true))();
   BoolColumn get animationsEnabled =>
       boolean().withDefault(const Constant(true))();
   BoolColumn get keepScreenOn => boolean().withDefault(const Constant(true))();
@@ -231,12 +238,14 @@ class Settings extends Table {
   TextColumn get voiceLate => text().withDefault(const Constant('En retard'))();
   TextColumn get voiceDuplicate =>
       text().withDefault(const Constant('Déjà enregistré'))();
-  TextColumn get voiceRefused => text().withDefault(const Constant('Accès refusé'))();
+  TextColumn get voiceRefused =>
+      text().withDefault(const Constant('Accès refusé'))();
 
   /// Code administrateur — jamais stocké en clair (sel + empreinte itérée).
   TextColumn get adminPinSalt => text().nullable()();
   TextColumn get adminPinHash => text().nullable()();
-  IntColumn get adminPinIterations => integer().withDefault(const Constant(0))();
+  IntColumn get adminPinIterations =>
+      integer().withDefault(const Constant(0))();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -271,4 +280,3 @@ class TerminalLogs extends Table {
   TextColumn get details => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
 }
-
