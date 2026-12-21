@@ -66,6 +66,8 @@
   .notes td.l .ab{font-size:7pt;font-weight:700;color:#9A6F12;white-space:nowrap}
   .notes td.l{text-align:left;padding-left:3mm;font-weight:600;line-height:1.15}
   .notes td.sm{font-size:7.2pt;color:#2f3b34;text-align:left;padding-left:1.6mm}
+  .notes td.sm .teacher-name{display:block;overflow-wrap:anywhere;line-height:1.05}
+  .notes td.sm .teacher-signature{display:block;min-height:2.1mm;border-bottom:.2mm dotted #8DA799;margin-right:.7mm}
   .notes td.ap{font-size:7.2pt;text-align:left;padding-left:1.6mm}
   .notes tr.group td{height:5.2mm;background:rgba(234,243,238,.75);color:var(--green-dark);font-weight:700;font-size:6.9pt;letter-spacing:.9px;text-transform:uppercase;text-align:left;padding-left:3mm;border-right:none}
   .notes tr.group.opt td{background:#F6F1E3;color:#7a5c12}
@@ -108,6 +110,8 @@
   .sign{display:grid;grid-template-columns:repeat(3,1fr);gap:3mm;margin-top:auto}
   .sig{border:.3mm dashed #A9BBB0;border-radius:2.4mm;height:23mm;padding:2mm 3mm;font-size:7pt;color:var(--muted);text-align:center;background:rgba(255,255,255,.35)}
   .sig b{display:block;color:var(--green-dark);font-size:7.6pt;margin-bottom:.4mm}
+  .sig-field{display:flex;align-items:baseline;gap:1mm;text-align:left;margin-top:1.3mm}
+  .sig-field i{flex:1;min-width:0;border-bottom:.2mm dotted #A9BBB0}
   .foot{display:flex;justify-content:space-between;font-size:6.2pt;color:var(--muted);border-top:.3mm solid var(--line);padding-top:1.4mm}
   .foot b{color:var(--green-dark)}
 </style>
@@ -149,7 +153,7 @@ const CONFIG = {
     inspection: "",     // optionnel : s'affiche seulement s'il est rempli
     bp: "",             // Boîte postale, si communiquée
     address: "Aflao Gakli",
-    phone: "+233 594225745", // Contact Ghana figurant au verso de la carte
+    phone: "+228 71 78 36 23 / +233 594225745", // Numéros Togo et Ghana du verso de la carte
     email: ""
   },
   showGovHeader: true,                      // ligne République togolaise / Ministère
@@ -237,7 +241,7 @@ function rowFor(s, data){
       <td class="hl">${nc!==null?f2(nc):(opt?"–":"")}</td>
       <td>${esc(g.rang||"")}</td>
       <td class="ap">${esc(g.appreciation || appr(note))}</td>
-      ${CONFIG.showTeacherColumn?`<td class="sm">${esc(g.professeur||"")}</td>`:""}
+      ${CONFIG.showTeacherColumn?`<td class="sm">${g.professeur?`<span class="teacher-name">${esc(g.professeur)}</span>`:`<span class="teacher-signature"></span>`}<span class="teacher-signature"></span></td>`:""}
     </tr>` };
 }
 
@@ -286,7 +290,7 @@ function renderOne(data){
         <h1>${esc(sc.name)}</h1>
         <p>${esc(sc.subtitle)}</p>
         ${sc.section?`<span class="sec">${esc(sc.section)}</span>`:""}
-        <div class="ident">${sc.bp?`${esc(sc.bp)} · `:""}Adresse : ${esc(sc.address)} · Tél. : ${esc(sc.phone)}${sc.email?` · ${esc(sc.email)}`:""}</div>
+        <div class="ident">${sc.bp?`${esc(sc.bp)} · `:""}Adresse : ${esc(sc.address)}<br>Tél. : ${esc(sc.phone)}${sc.email?` · ${esc(sc.email)}`:""}</div>
       </div>
       <div class="doc">
         <div class="t">${esc(CONFIG.title)}</div>
@@ -310,9 +314,9 @@ function renderOne(data){
       <thead><tr>
         <th class="l" style="width:47mm">Matières</th>
         <th style="width:9mm">Int. 1</th><th style="width:9mm">Int. 2</th><th style="width:9mm">Int. 3</th><th style="width:10mm">Dev.</th><th style="width:10.5mm">M. Clas</th><th style="width:11mm">Compo</th>
-        <th style="width:11mm">Note<br>/20</th><th style="width:8mm">Coef</th><th style="width:12mm">Note<br>coef.</th><th style="width:8mm">Rang</th>
+        <th style="width:11mm">Note<br>/ T</th><th style="width:8mm">Coef</th><th style="width:12mm">Note<br>coef.</th><th style="width:8mm">Rang</th>
         <th style="width:${CONFIG.showTeacherColumn?21:40}mm">Appréciation</th>
-        ${CONFIG.showTeacherColumn?`<th>Professeur</th>`:""}
+        ${CONFIG.showTeacherColumn?`<th>Nom et signature<br>du professeur</th>`:""}
       </tr></thead>
       <tbody>${body}</tbody>
     </table>
@@ -352,8 +356,8 @@ function renderOne(data){
     </div>
 
     <div class="sign">
-      <div class="sig"><b>Le titulaire de classe</b>Signature</div>
-      <div class="sig"><b>Le parent / tuteur</b>Signature</div>
+      <div class="sig"><b>Le titulaire de classe</b><div class="sig-field">Observations : <i></i></div><div class="sig-field">Signature : <i></i></div></div>
+      <div class="sig"><b>Le parent / tuteur</b><div class="sig-field">Observations : <i></i></div><div class="sig-field">Signature : <i></i></div></div>
       <div class="sig"><b>Le Directeur</b>Signature et cachet</div>
     </div>
 

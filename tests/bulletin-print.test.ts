@@ -35,3 +35,19 @@ test('groups exactly the selected bulletins by descending average, preserving ti
   assert.deepEqual(orderBulletinEntries(rows, bulletins, ['0', '4', '1', '1']), ['Premier A', 'Milieu', 'Non classé']);
   assert.equal(orderBulletinEntries(rows, bulletins, ['1', 'introuvable']), null);
 });
+
+test('printed bulletins show the term-grade label, teacher signature and both director contacts', () => {
+  const template = readFileSync('data/bulletins/bulletin-modele.html', 'utf8');
+  const cards = JSON.parse(readFileSync('data/staff-cards/teachers.json', 'utf8'));
+  const director = cards.find((card: { profession: string }) => card.profession === 'Headmaster');
+  assert.ok(director?.mobile && template.includes(director.mobile));
+  assert.match(template, /\+233 594225745/);
+  assert.match(template, /Note<br>\/ T<\/th>/);
+  assert.match(template, /Nom et signature<br>du professeur/);
+  assert.match(template, /teacher-signature/);
+  for (const title of ['Le titulaire de classe', 'Le parent / tuteur']) {
+    const box = template.split('<b>' + title + '</b>')[1]?.split('<div class="sig">')[0];
+    assert.match(box, /Observations :/);
+    assert.match(box, /Signature :/);
+  }
+});

@@ -71,7 +71,7 @@ test('bulletin imprimé : même moyenne et même rang que les données, avec en-
   assert.equal(BULLETIN_PERIODS.semestre1.label, '1er Trimestre');
   assert.equal(BULLETIN_PERIODS.semestre2.label, '2e Trimestre');
   assert.match(output, /Adresse : Aflao Gakli/);
-  const cardContact = readFileSync('scripts/verso-contact-draw.ps1', 'utf8').match(/\$text = '.*(\+233 [\d ]+)'/)?.[1];
+  const cardContact = readFileSync('scripts/verso-contact-draw.ps1', 'utf8').match(/\$text = '(\+228 [\d ]+ \/ \+233 [\d ]+)'/)?.[1];
   assert.ok(cardContact);
   assert.ok(output.includes('Tél. : ' + cardContact));
 });
