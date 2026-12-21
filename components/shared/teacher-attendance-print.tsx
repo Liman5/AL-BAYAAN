@@ -3,17 +3,16 @@
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { CalendarCheck, Printer, X } from 'lucide-react';
-import type { PersonReport } from '@/lib/teacherAttendanceReport';
+import type { TeacherAnnualData } from '@/lib/teacherAnnualAttendance';
 import { isInstalledAndroidApp } from '@/lib/androidAppDownload';
-import {
-  TEACHER_REPORT_NOTE, teacherReportDate, teacherReportMoney, teacherReportMonth,
-  teacherReportPages, teacherReportPeriod, teacherReportStats, teacherScanLabels, teacherStatusText,
-} from '@/lib/teacherAttendancePrint';
+import { teacherReportDate, teacherReportMoney, teacherReportMonth } from '@/lib/teacherAttendancePrint';
 import s from './teacher-attendance-print.module.css';
 
-export default function TeacherAttendancePrint({ people, month, onClose }: {
-  people: PersonReport[];
-  month: string;
+const formatRate = (rate: number | null) => rate === null ? '—' : new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 }).format(rate) + ' %';
+const columns = ['Mois', 'Présences', 'Retards', 'Absences', 'Excusées', 'Jours saisis', 'Taux', 'Retenue proposée'];
+
+export default function TeacherAttendancePrint({ report, onClose }: {
+  report: TeacherAnnualData;
   onClose: () => void;
 }) {
   const modal = useRef<HTMLDialogElement>(null);
@@ -49,10 +48,10 @@ export default function TeacherAttendancePrint({ people, month, onClose }: {
     return () => document.removeEventListener('keydown', key);
   }, [onClose]);
 
-  const monthLabel = teacherReportMonth(month);
+  const { year, teachers } = report;
   const print = () => {
     const before = document.title;
-    document.title = 'AL-BAYAAN — Relevé de présence — ' + monthLabel;
+    document.title = 'AL-BAYAAN — Relevé annuel de présence — ' + year.name;
     const restore = () => { document.title = before; };
     window.addEventListener('afterprint', restore, { once: true });
     window.print();
@@ -75,65 +74,45 @@ export default function TeacherAttendancePrint({ people, month, onClose }: {
           {isAndroidApp && !supportsNativePrint && <p className={s.help}>Pour imprimer ou enregistrer en PDF, mettez à jour l’application AL-BAYAAN.</p>}
         </div>
         <div className={s.sheets}>
-          {people.flatMap(person => {
-            const pages = teacherReportPages(person);
-            return pages.map((days, index) => (
-              <article className={s.sheet} key={person.id + ':' + index} aria-label={'Relevé de ' + person.name}>
-                <header className={s.masthead}>
-                  <div className={s.brand}><CalendarCheck size={16} aria-hidden="true" /> AL-BAYAAN</div>
-                  <p className={s.kicker}>Suivi du personnel</p>
-                  <h2>Relevé mensuel de présence</h2>
-                </header>
-                <dl className={s.metadata}>
-                  <div><dt>Enseignant</dt><dd>{person.name}</dd></div>
-                  <div><dt>Matricule</dt><dd>{person.matricule || '—'}</dd></div>
-                  <div><dt>Période</dt><dd>{monthLabel}<small>{teacherReportPeriod(month)}</small></dd></div>
-                </dl>
-
-                {index === 0 && <section className={s.summary}>
-                  <h3>01. Synthèse du mois</h3>
-                  <dl className={s.metrics}>{teacherReportStats(person).map(([label, value]) => (
-                    <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
-                  ))}</dl>
-                </section>}
-
-                <section className={s.history}>
-                  <h3>02. Historique journalier{index ? ' · suite' : ''}</h3>
-                  {days.length ? (
-                    <table className={s.roll}>
-                      <colgroup><col className={s.dateCol}/><col className={s.statusCol}/><col className={s.sourceCol}/><col /></colgroup>
-                      <thead><tr>{['Date', 'Statut', 'Source', 'Pointages QR'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
-                      <tbody>{days.map(day => (
-                        <tr key={day.date}>
-                          <td>{teacherReportDate(day.date)}</td>
-                          <td><span className={s.status} data-status={day.status}>{teacherStatusText[day.status]}</span></td>
-                          <td>{day.source === 'manual' ? 'Administration' : 'Scanner QR'}</td>
-                          <td>{teacherScanLabels(day).join(' · ') || '—'}</td>
-                        </tr>
-                      ))}</tbody>
-                    </table>
-                  ) : <p className={s.empty}>Aucune journée renseignée pour ce mois.</p>}
-                </section>
-
-                {index === pages.length - 1 && !!person.penalties.length && (
-                  <section className={s.penalties}>
-                    <h3>03. Pénalités proposées</h3>
-                    <ul>{person.penalties.map(p => (
-                      <li key={p.periodStart + ':' + p.periodEnd}>
-                        <span>Du {teacherReportDate(p.periodStart)} au {teacherReportDate(p.periodEnd)} · {p.absenceCount} absence(s) confirmée(s)</span>
-                        <strong>{teacherReportMoney(p.amount)}</strong>
-                      </li>
-                    ))}</ul>
-                    <p>Ces propositions ne constituent pas une retenue confirmée.</p>
-                  </section>
-                )}
-                <footer className={s.footer}>
-                  <p>{TEACHER_REPORT_NOTE}</p>
-                  <div>AL-BAYAAN · {monthLabel}<span>Page {index + 1} / {pages.length}</span></div>
-                </footer>
-              </article>
-            ));
-          })}
+          {teachers.map(person => (
+            <article className={s.sheet} key={person.id} aria-label={'Relevé de ' + person.name}>
+              <header className={s.masthead}>
+                <div className={s.brand}><CalendarCheck size={16} aria-hidden="true" /> AL-BAYAAN</div>
+                <p className={s.kicker}>Suivi du personnel</p>
+                <h2>Relevé annuel de présence</h2>
+              </header>
+              <dl className={s.metadata}>
+                <div><dt>Enseignant</dt><dd>{person.name}</dd></div>
+                <div><dt>Matricule</dt><dd>{person.matricule || '—'}</dd></div>
+                <div><dt>Année scolaire</dt><dd>{year.name}<small>Du {teacherReportDate(year.from)} au {teacherReportDate(year.to)}</small></dd></div>
+              </dl>
+              <section className={s.history}>
+                <h3>Bilan par mois</h3>
+                <table className={s.roll}>
+                  <colgroup><col className={s.monthCol}/><col/><col/><col/><col/><col/><col/><col className={s.amountCol}/></colgroup>
+                  <thead><tr>{columns.map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+                  <tbody>{person.months.map(row => (
+                    <tr key={row.month}>
+                      <th scope="row">{teacherReportMonth(row.month)}</th><td>{row.attended}</td><td>{row.late}</td>
+                      <td>{row.absent}</td><td>{row.excused}</td><td>{row.recorded}</td>
+                      <td>{formatRate(row.rate)}</td><td>{teacherReportMoney(row.proposedAmount)}</td>
+                    </tr>
+                  ))}</tbody>
+                  <tfoot><tr>
+                    <th scope="row">Total annuel</th><td>{person.annual.attended}</td><td>{person.annual.late}</td>
+                    <td>{person.annual.absent}</td><td>{person.annual.excused}</td><td>{person.annual.recorded}</td>
+                    <td>{formatRate(person.annual.rate)}</td><td>{teacherReportMoney(person.annual.proposedAmount)}</td>
+                  </tr></tfoot>
+                </table>
+                {!person.annual.recorded && <p className={s.empty}>Aucune journée renseignée sur cette année scolaire.</p>}
+              </section>
+              <footer className={s.footer}>
+                <p>Absences : absences confirmées, hors absences excusées. Le taux correspond aux présences (retards inclus) rapportées aux jours renseignés. Sans jour renseigné, le taux n’est pas calculé.</p>
+                <p>Les retenues sont des propositions selon la règle applicable. Une semaine à cheval est rattachée au mois de son dimanche. Aucune retenue n’est appliquée par ce relevé.</p>
+                <div>AL-BAYAAN · {year.name}<span>Relevé enseignant</span></div>
+              </footer>
+            </article>
+          ))}
         </div>
       </dialog>
     </div>,

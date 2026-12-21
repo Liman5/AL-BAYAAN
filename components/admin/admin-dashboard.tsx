@@ -135,15 +135,15 @@ function KpiCard({
   accent: string;
 }) {
   return (
-    <div className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg">
+    <div className="group relative min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white p-3 sm:p-5 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg">
       <div className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${accent}`} />
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex min-w-0 items-start justify-between gap-2 sm:gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</p>
-          <p className="mt-2 text-3xl font-bold tracking-tight text-slate-900">{value}</p>
-          <p className="mt-1 text-xs text-slate-500">{hint}</p>
+          <p className="break-words text-[11px] font-semibold leading-tight text-slate-600 sm:text-xs sm:uppercase sm:tracking-wide">{label}</p>
+          <p className="mt-1 text-xl font-bold tabular-nums tracking-tight text-slate-900 sm:mt-2 sm:text-3xl">{value}</p>
+          <p className="mt-1 break-words text-[11px] leading-snug text-slate-600 sm:text-xs">{hint}</p>
         </div>
-        <div className={`rounded-xl bg-gradient-to-br ${accent} p-3 text-white shadow-md`}>{icon}</div>
+        <div className={`shrink-0 rounded-lg bg-gradient-to-br ${accent} p-1.5 text-white shadow-md sm:rounded-xl sm:p-3 [&>svg]:h-4 [&>svg]:w-4 sm:[&>svg]:h-[22px] sm:[&>svg]:w-[22px]`}>{icon}</div>
       </div>
     </div>
   );
@@ -165,11 +165,11 @@ function SectionCard({
   className?: string;
 }) {
   return (
-    <section className={`rounded-2xl border border-slate-200 bg-white p-5 shadow-sm ${className}`}>
-      <div className="mb-4 flex items-start justify-between gap-3">
-        <div className="flex items-start gap-3">
-          {icon && <div className="mt-0.5 rounded-xl bg-emerald-50 p-2 text-emerald-700">{icon}</div>}
-          <div>
+    <section className={`min-w-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-5 ${className}`}>
+      <div className="mb-3 flex min-w-0 flex-wrap items-start justify-between gap-2 sm:mb-4 sm:gap-3">
+        <div className="flex min-w-0 items-start gap-2 sm:gap-3">
+          {icon && <div className="mt-0.5 shrink-0 rounded-xl bg-emerald-50 p-2 text-emerald-700">{icon}</div>}
+          <div className="min-w-0 break-words">
             <h2 className="text-sm font-bold text-slate-900 sm:text-base">{title}</h2>
             {subtitle && <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>}
           </div>
@@ -338,12 +338,12 @@ export default function AdminDashboard({
 
 
   return (
-    <div className="space-y-6">
+    <div className="w-full min-w-0 space-y-4 sm:space-y-6">
       {/* Bandeau de bienvenue */}
-      <div className="relative overflow-hidden rounded-3xl border border-emerald-900/20 bg-gradient-to-br from-emerald-950 via-emerald-900 to-slate-950 p-6 text-white shadow-xl shadow-emerald-950/20 sm:p-8">
+      <div className="relative overflow-hidden rounded-3xl border border-emerald-900/20 bg-gradient-to-br from-emerald-950 via-emerald-900 to-slate-950 p-4 text-white shadow-xl shadow-emerald-950/20 sm:p-8">
         <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-amber-400/20 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-24 left-1/3 h-56 w-56 rounded-full bg-emerald-400/15 blur-3xl" />
-        <div className="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+        <div className="relative flex min-w-0 flex-col justify-between gap-4 lg:flex-row lg:gap-6 lg:items-end">
           <div>
             <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-amber-200">
               <span className="h-1.5 w-1.5 rounded-full bg-amber-300" />
@@ -357,14 +357,14 @@ export default function AdminDashboard({
               effectifs, classes, enseignants et demandes à traiter.
             </p>
           </div>
-          <div className="flex flex-wrap gap-3">
-            <div className="rounded-2xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur">
+          <div className="grid min-w-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-3">
+            <div className="min-w-0 rounded-2xl border border-white/15 bg-white/10 px-2.5 py-2.5 backdrop-blur sm:px-4 sm:py-3">
               <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-200/70">
                 Taux d’élèves actifs
               </p>
               <p className="mt-1 text-2xl font-bold text-white">{activeRate}%</p>
             </div>
-            <div className="rounded-2xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur">
+            <div className="min-w-0 rounded-2xl border border-white/15 bg-white/10 px-2.5 py-2.5 backdrop-blur sm:px-4 sm:py-3">
               <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-200/70">
                 À traiter
               </p>
@@ -375,7 +375,7 @@ export default function AdminDashboard({
       </div>
 
       {/* KPI */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid min-w-0 grid-cols-2 gap-2 sm:gap-4 xl:grid-cols-4" role="group" aria-label="Indicateurs du tableau de bord">
         <KpiCard
           label="Élèves inscrits"
           value={formatNumber(stats.totalStudents)}
@@ -412,7 +412,7 @@ export default function AdminDashboard({
 
 
       {/* Répartition par cycle */}
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3" role="group" aria-label="Répartition par cycle">
         {cycleData
           .filter((item) => item.name !== 'Non affecté' || item.eleves > 0)
           .map((item, index) => {
@@ -425,13 +425,13 @@ export default function AdminDashboard({
             return (
               <div
                 key={item.name}
-                className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+                className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4"
               >
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                     {item.name}
                   </p>
-                  <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: color }} />
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
                 </div>
                 <div className="mt-2 flex items-end justify-between gap-2">
                   <p className="text-2xl font-bold text-slate-900">{formatNumber(item.eleves)}</p>
@@ -450,7 +450,7 @@ export default function AdminDashboard({
 
 
       {/* Graphiques principaux */}
-      <div className="grid gap-4 xl:grid-cols-3">
+      <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-3">
         <SectionCard
           className="xl:col-span-2"
           title="Élèves par classe"
@@ -480,7 +480,7 @@ export default function AdminDashboard({
               }
             />
           ) : (
-            <div className="h-72 w-full">
+            <div className="h-56 min-w-0 w-full sm:h-72">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={classChartData} margin={{ top: 10, right: 8, left: -18, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
@@ -526,7 +526,7 @@ export default function AdminDashboard({
             <EmptyChart message="Le sexe des élèves apparaîtra ici dès les premières inscriptions." />
           ) : (
             <>
-              <div className="h-56 w-full">
+              <div className="h-48 min-w-0 w-full sm:h-56">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
@@ -570,7 +570,7 @@ export default function AdminDashboard({
       </div>
 
       {/* Évolution et enseignants */}
-      <div className="grid gap-4 xl:grid-cols-3">
+      <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-3">
         <SectionCard
           className="xl:col-span-2"
           title="Inscriptions des 6 derniers mois"
@@ -591,7 +591,7 @@ export default function AdminDashboard({
               }
             />
           ) : (
-            <div className="h-64 w-full">
+            <div className="h-52 min-w-0 w-full sm:h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={monthlyData} margin={{ top: 10, right: 8, left: -18, bottom: 0 }}>
                   <defs>
@@ -654,7 +654,7 @@ export default function AdminDashboard({
             <EmptyChart message="Les statuts des enseignants apparaîtront ici après les premières inscriptions." />
           ) : (
             <>
-              <div className="h-44 w-full">
+              <div className="h-44 min-w-0 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
@@ -699,7 +699,7 @@ export default function AdminDashboard({
 
 
       {/* Derniers inscrits et actions */}
-      <div className="grid gap-4 xl:grid-cols-3">
+      <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-3">
         <SectionCard
           className="xl:col-span-2"
           title="Derniers élèves inscrits"
@@ -729,7 +729,27 @@ export default function AdminDashboard({
               }
             />
           ) : (
-            <div className="-mx-2 overflow-x-auto">
+            <>
+              <ul className="grid min-w-0 grid-cols-2 gap-2 sm:hidden" aria-label="Dernières inscriptions">
+                {recentStudents.map((student) => {
+                  const name = fullName(student) || 'Élève sans nom';
+                  const status = String(student?.status || 'inactive');
+                  return (
+                    <li key={student.id} className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+                      <p className="break-words text-sm font-semibold leading-snug text-slate-800">{name}</p>
+                      <p className="mt-1 break-words text-xs text-slate-600">{studentClass(student)}</p>
+                      <p className="break-all text-[11px] text-slate-500">{student.matricule || 'Sans matricule'}</p>
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                        <span className={`rounded-full border px-1.5 py-0.5 text-[11px] font-semibold ${STATUS_STYLES[status] || STATUS_STYLES.inactive}`}>
+                          {STATUS_LABELS[status] || status}
+                        </span>
+                        <span className="text-[11px] text-slate-600">{formatShortDate(student.registration_date || student.created_at)}</span>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="hidden max-w-full overflow-x-auto overscroll-x-contain sm:block" role="region" aria-label="Tableau des dernières inscriptions" tabIndex={0}>
               <table className="w-full min-w-[620px] text-left text-sm">
                 <thead>
                   <tr className="border-b border-slate-100 text-[11px] uppercase tracking-wide text-slate-400">
@@ -774,12 +794,13 @@ export default function AdminDashboard({
                   })}
                 </tbody>
               </table>
-            </div>
+              </div>
+            </>
           )}
         </SectionCard>
 
 
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <SectionCard
             title="À traiter"
             subtitle="Demandes en attente d’approbation"

@@ -5,6 +5,7 @@ import { CalendarCheck, Printer } from 'lucide-react';
 import { getSessionHeaders } from '@/services/auth.service';
 import { isMonth, schoolToday, type Day, type PersonReport, type Report, type Rule } from '@/lib/teacherAttendanceReport';
 
+import type { TeacherAnnualData, TeacherSchoolYear } from '@/lib/teacherAnnualAttendance';
 import TeacherAttendancePrint from './teacher-attendance-print';
 
 const statusText={present:'Présent',late:'Retard',absent:'Absence confirmée',excused:'Absence excusée'};
@@ -25,7 +26,12 @@ function row(day:Day){
   return [dateLabel(day.date),statusText[day.status],day.source==='manual'?'Administration':'Scanner QR',scanText(day)||'—'];
 }
 export default function TeacherAttendancePanel({mode,profileId}:{mode:'center'|'admin'|'teacher';profileId?:string}){
-  const [preview,setPreview]=useState<PersonReport[]|null>(null);
+  const [preview, setPreview] = useState<TeacherAnnualData | null>(null);
+  const [years, setYears] = useState<TeacherSchoolYear[]>([]);
+  const [yearId, setYearId] = useState('');
+  const [annualError, setAnnualError] = useState('');
+  const [annualBusy, setAnnualBusy] = useState(false);
+  const [yearsLoading, setYearsLoading] = useState(true);
   const [month,setMonth]=useState(schoolToday().slice(0,7));
   const [data,setData]=useState<Report|null>(null);
   const [choice,setChoice]=useState('');
@@ -65,6 +71,45 @@ export default function TeacherAttendancePanel({mode,profileId}:{mode:'center'|'
     return ()=>controller.abort();
   },[endpoint,mode,month,profileId,reload]);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    (async () => {
+      try {
+        const response = await fetch(endpoint + '?view=years', {
+          headers: await getSessionHeaders(), signal: controller.signal, cache: 'no-store',
+        });
+        const payload = await response.json();
+        if (!response.ok || !payload.success || !Array.isArray(payload.data?.years)) throw new Error('Années scolaires indisponibles.');
+        if (controller.signal.aborted) return;
+        const items: TeacherSchoolYear[] = payload.data.years;
+        setYears(items);
+        setYearId(items.find(item => item.active)?.id || items[0]?.id || '');
+      } catch {
+        if (!controller.signal.aborted) setAnnualError('Impossible de charger les années scolaires.');
+      } finally {
+        if (!controller.signal.aborted) setYearsLoading(false);
+      }
+    })();
+    return () => controller.abort();
+  }, [endpoint]);
+
+  async function openAnnualReport(all: boolean) {
+    if (!yearId || annualBusy) return;
+    const selectedProfile = mode === 'admin' ? profileId : mode === 'center' && !all ? choice : undefined;
+    if ((mode === 'admin' || mode === 'center' && !all) && !selectedProfile) return;
+    setAnnualBusy(true); setAnnualError('');
+    try {
+      const query = new URLSearchParams({ yearId, ...(selectedProfile ? { profileId: selectedProfile } : {}) });
+      const response = await fetch(endpoint + '?' + query, { headers: await getSessionHeaders(), cache: 'no-store' });
+      const payload = await response.json();
+      if (!response.ok || !payload.success || !Array.isArray(payload.data?.teachers)) throw new Error(payload.message || 'Relevé annuel indisponible.');
+      if (!payload.data.teachers.length) throw new Error('Aucun enseignant à imprimer.');
+      setPreview(payload.data as TeacherAnnualData);
+    } catch (error) {
+      setAnnualError(error instanceof Error ? error.message : 'Relevé annuel indisponible.');
+    } finally { setAnnualBusy(false); }
+  }
+
   async function save(body:object,message:string){
     setError('');setNotice('');setSaving(true);
     try{
@@ -85,10 +130,6 @@ export default function TeacherAttendancePanel({mode,profileId}:{mode:'center'|'
     const day=person?.days.find(item=>item.date===value);
     setStatus(day?.status??'present');setNote(day?.note??'');
   }
-  function print(people:PersonReport[]){
-    setError('');
-    if(people.length) setPreview(people);
-  }
   return <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
     <header>
       <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900"><CalendarCheck size={20} className="text-emerald-700"/>{mode==='center'?'Centre de contrôle de présence':mode==='teacher'?'Mon relevé de présence':'Relevé de présence de l’enseignant'}</h2>
@@ -99,10 +140,29 @@ export default function TeacherAttendancePanel({mode,profileId}:{mode:'center'|'
       {mode==='center'&&<label className="grid gap-1 text-sm font-medium">Enseignant<select value={choice} onChange={e=>{setChoice(e.target.value);setStatus('present');setNote('');}} className={field} disabled={!data?.teachers.length}>
         {data?.teachers.map(t=><option key={t.id} value={t.id}>{t.name}{t.matricule?' · '+t.matricule:''}</option>)}
       </select></label>}
-      <button type="button" className={button} disabled={!person||!sameMonth||loading} onClick={()=>person&&print([person])}><Printer size={16}/> Imprimer le relevé</button>
-      {mode==='center'&&<button type="button" className={button} disabled={!data?.teachers.length||!sameMonth||loading} onClick={()=>data&&print(data.teachers)}><Printer size={16}/> Imprimer tous les enseignants</button>}
     </div>
-    {preview&&<TeacherAttendancePrint people={preview} month={month} onClose={()=>setPreview(null)}/>}
+    <section className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3" aria-label="Impression annuelle">
+      <div>
+        <h3 className="text-sm font-bold text-emerald-950">Relevé annuel à imprimer</h3>
+        <p className="mt-1 text-xs text-slate-600">Une feuille A4 par enseignant, avec le récapitulatif de tous les mois de l’année scolaire.</p>
+      </div>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="grid gap-1 text-sm font-medium">Année scolaire du relevé
+          <select className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" value={yearId}
+            disabled={yearsLoading || annualBusy || !years.length} onChange={event => { setYearId(event.target.value); setAnnualError(''); }}>
+            {!years.length && <option value="">{yearsLoading ? 'Chargement…' : 'Aucune année disponible'}</option>}
+            {years.map(year => <option key={year.id} value={year.id}>{year.name}</option>)}
+          </select>
+        </label>
+        <button type="button" className={button} disabled={!yearId || annualBusy || (mode === 'center' && !choice) || (mode === 'admin' && !profileId)}
+          onClick={() => void openAnnualReport(false)}><Printer size={16} aria-hidden="true"/> Imprimer le relevé annuel</button>
+        {mode === 'center' && <button type="button" className={button} disabled={!yearId || annualBusy}
+          onClick={() => void openAnnualReport(true)}><Printer size={16} aria-hidden="true"/> Imprimer tous les enseignants</button>}
+      </div>
+      {annualBusy && <p role="status" className="text-xs text-slate-700">Préparation du relevé annuel…</p>}
+      {annualError && <p role="alert" className="text-sm text-red-800">{annualError}</p>}
+    </section>
+    {preview && <TeacherAttendancePrint report={preview} onClose={() => setPreview(null)}/>}
     {loading&&<p role="status" className="text-sm text-slate-600">Chargement du relevé…</p>}
     {error&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
     {notice&&<p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}

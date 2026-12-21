@@ -34,6 +34,7 @@ import TerminalsModule from '@/components/admin/terminals-module';
 import ScannerSettingsPanel from '@/components/admin/scanner-settings-panel';
 import AcademicYearSelector from '@/components/ui/academic-year-selector';
 import WorkspaceThemePicker from '@/components/ui/workspace-theme-picker';
+import WorkspaceAndroidInstallPrompt from '@/components/shared/workspace-android-install';
 import { getCurrentAcademicYear } from '@/lib/schoolData';
 import { fetchAdminStudents, fetchAdminTeachers, fetchAdminClasses } from '@/services/db.service';
 import { Student, Teacher, Class, StudentGradeReport } from '@/types/admin';
@@ -728,6 +729,8 @@ export default function AdminDashboard() {
                 <WorkspaceThemePicker />
               </div>
             </div>
+
+            <WorkspaceAndroidInstallPrompt className="mb-4 sm:mb-6" />
 
             {/* Page Dashboard */}
             {currentPage === 'dashboard' && (

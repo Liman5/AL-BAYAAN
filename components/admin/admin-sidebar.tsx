@@ -25,8 +25,10 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useSiteImages } from '@/components/providers/site-images-provider';
-import { clearAuthCookies } from '@/lib/authClient';
+import { clearAuthCookies, isAndroidPortalClient } from '@/lib/authClient';
+import { signOut } from '@/services/auth.service';
 import { TEACHER_RETURN_PATH } from '@/lib/workspaceLogin';
+import { WorkspaceAndroidInstallLink } from '@/components/shared/workspace-android-install';
 
 export type AdminPage =
   | 'dashboard'
@@ -152,9 +154,13 @@ export default function AdminSidebar({
     onClose?.();
   };
 
-  const handleLogout = () => {
-    clearAuthCookies();
-    window.location.href = '/auth/login';
+  const handleLogout = async () => {
+    try {
+      if (isAndroidPortalClient()) await signOut();
+    } finally {
+      clearAuthCookies();
+      window.location.href = '/auth/login';
+    }
   };
 
   return (
@@ -262,6 +268,7 @@ export default function AdminSidebar({
         </nav>
 
         <div className="relative shrink-0 space-y-1.5 border-t border-white/10 px-4 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
+          <WorkspaceAndroidInstallLink className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-100/10 px-2 py-2 text-center text-sm font-semibold text-emerald-50 hover:bg-emerald-100/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300" />
           <Link
             href={TEACHER_RETURN_PATH}
             title="Se connecter avec un compte enseignant"

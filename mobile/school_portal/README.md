@@ -9,10 +9,16 @@ Portail scolaire Android léger. Utilise le site AL-BAYAAN officiel avec les mê
 
 ## Bouton « Installer l’application »
 
-Le site affiche un lien de téléchargement Android sur l’accueil et la connexion, sans attendre de requête de vérification. Le fichier et le bouton sont livrés ensemble. Il ne montre pas le bouton dans l’APK déjà installé. Le fichier signé doit être livré à `public/downloads/al-bayaan.apk`. Le terminal QR garde son propre APK et son lien d’installation séparé.
+Le site propose le téléchargement Android sur l’accueil, à la connexion et dans les menus des espaces Enseignant et Administration. Une invitation légère peut aussi s’afficher dans ces deux espaces sur Android. Le fichier signé doit être livré à `public/downloads/al-bayaan.apk`. Le terminal QR garde son propre APK et son lien d’installation séparé.
 
 ## Imprimer un relevé de présence (1.1.0+)
 
 Dans l’aperçu du relevé, « Imprimer » ouvre le panneau d’impression Android. Choisissez une imprimante ou « Enregistrer au format PDF », selon les options proposées par Android. Le portail ne téléverse pas le relevé lors de cette action. Pour les autres exports, privilégier le site dans Chrome ou sur ordinateur.
 
 Le portail annonce sa capacité d’impression avec `ALBAYAAN-NativePrint/1`. Il consomme le lien exact `/__native/print-attendance` seulement après une action de l’utilisateur dans une page du portail, sans navigation vers un autre site et sans pont JavaScript.
+
+## Version 1.2.0
+
+- L’icône reprend le logo officiel du site, conservé dans l’APK, sans dépendre d’une image distante au démarrage.
+- L’APK déclare le lien entre l’origine officielle et le paquet `org.albayaan.ecole` pour les navigateurs Android compatibles. Les invitations sont aussi masquées dans le portail natif. Si un navigateur ne sait pas vérifier l’installation, « Déjà installée » permet de masquer l’invitation sur cet appareil.
+- L’application ouvre la reprise de session sur le site officiel. Les cookies WebView sont enregistrés lorsque l’application passe en arrière-plan ; les mots de passe ne sont pas mémorisés par le portail.

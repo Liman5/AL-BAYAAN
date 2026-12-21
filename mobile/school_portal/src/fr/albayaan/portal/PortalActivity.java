@@ -31,8 +31,8 @@ import android.widget.Toast;
 
 public final class PortalActivity extends Activity {
     private static final String HOST = "al-bayaan.vercel.app";
-    private static final String START = "https://" + HOST + "/";
-    private static final String AGENT = " ALBAYAAN-Android/1.1.0 ALBAYAAN-NativePrint/1";
+    private static final String START = "https://" + HOST + "/auth/resume";
+    private static final String AGENT = " ALBAYAAN-Android/1.2.0 ALBAYAAN-NativePrint/1";
     private static final String PRINT_PATH = "/__native/print-attendance";
     private static final int CHOOSER = 48;
     private static final int GREEN = Color.rgb(6, 78, 59);
@@ -57,6 +57,11 @@ public final class PortalActivity extends Activity {
 
     private int dp(int value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    @Override protected void onStop() {
+        CookieManager.getInstance().flush();
+        super.onStop();
     }
 
     @Override public void onCreate(Bundle state) {

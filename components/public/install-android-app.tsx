@@ -1,17 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { Download } from 'lucide-react';
-import { AL_BAYAAN_APK_PATH, isInstalledAndroidApp } from '@/lib/androidAppDownload';
+import { AL_BAYAAN_APK_PATH } from '@/lib/androidAppDownload';
+import useAndroidInstallVisibility from '@/hooks/use-android-install-visibility';
 
 export default function InstallAndroidApp({ className = '' }: { className?: string }) {
-  const [insideApp, setInsideApp] = useState(false);
-
-  useEffect(() => {
-    setInsideApp(isInstalledAndroidApp(navigator.userAgent));
-  }, []);
-
-  if (insideApp) return null;
+  const { offer } = useAndroidInstallVisibility();
+  if (!offer) return null;
 
   return (
     <a

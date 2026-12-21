@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireVerifiedAdmin } from '@/lib/verifiedAdmin';
-import { attendanceAllowsUnassigned, loadTeacherAttendance, resolveAttendanceSchool } from '@/lib/teacherAttendanceServer';
+import { attendanceAllowsUnassigned, listTeacherAttendanceYears, loadTeacherAnnualAttendance, loadTeacherAttendance, resolveAttendanceSchool } from '@/lib/teacherAttendanceServer';
 import { isDay, isMonth, schoolToday, validRuleBody } from '@/lib/teacherAttendanceReport';
 
 export const runtime = 'nodejs';
@@ -22,7 +22,16 @@ export async function GET(request:Request){
     const params=new URL(request.url).searchParams;
     const month=params.get('month')??schoolToday().slice(0,7);
     const profileId=params.get('profileId')??undefined;
-    if(!isMonth(month)|| (profileId!==undefined && (!profileId||profileId.length>180))) return fail('Sélection invalide.',400);
+    if (profileId !== undefined && (!profileId || profileId.length > 180)) return fail('Sélection invalide.',400);
+    if (params.get('view') === 'years') return good({ years: await listTeacherAttendanceYears(guard.supabase) });
+    if (params.has('yearId')) {
+      const year = (await listTeacherAttendanceYears(guard.supabase)).find(item => item.id === params.get('yearId'));
+      if (!year) return fail('Année scolaire introuvable.',404);
+      const report = await loadTeacherAnnualAttendance(guard.supabase, guard.schoolId, year, profileId);
+      if (profileId && !report.teachers.length) return fail('Enseignant introuvable dans votre école.',404);
+      return good(report);
+    }
+    if (!isMonth(month)) return fail('Sélection invalide.',400);
     const report=await loadTeacherAttendance(guard.supabase,guard.schoolId,month,profileId);
     if(profileId&&!report.teachers.length) return fail('Enseignant introuvable dans votre école.',404);
     return good(report);

@@ -1,4 +1,6 @@
 import { HAS_SUPABASE } from '@/lib/env';
+import { forgetAndroidSession, getAndroidActivity, isAndroidPortalClient } from '@/lib/authClient';
+import { isPrivateWorkspace } from '@/lib/androidSession';
 import { isDirectionRole, type LoginWorkspace } from '@/lib/workspaceLogin';
 
 async function getSupabase() {
@@ -14,8 +16,16 @@ async function getSupabase() {
   }
 }
 
+export async function getPersistedSession() {
+  const supabase = await getSupabase();
+  if (!supabase) return { session: null, error: { status: 503 } };
+  const { data, error } = await supabase.auth.getSession();
+  return { session: data.session, error };
+}
+
 // Envoyer le jeton réel uniquement aux API administratives protégées.
 export async function getSessionHeaders(): Promise<Record<string, string>> {
+  if (isAndroidPortalClient() && isPrivateWorkspace(window.location.pathname) && !getAndroidActivity()) return {};
   const supabase = await getSupabase();
   const token = (await supabase?.auth.getSession())?.data.session?.access_token;
   return token ? { Authorization: 'Bearer ' + token } : {};
@@ -70,7 +80,8 @@ export async function signIn(identifier: string, password: string, newPassword?:
     // 2. Reconstruire la session Supabase côté navigateur sans refaire
     //    d'appel réseau d'authentification (les tokens viennent du serveur).
     const supabase = await getSupabase();
-    if (workspace && (!supabase || !result.session?.access_token || !result.session?.refresh_token)) {
+    const requirePersistedSession = Boolean(workspace) || isAndroidPortalClient();
+    if (requirePersistedSession && (!supabase || !result.session?.access_token || !result.session?.refresh_token)) {
       return { data: { user: null, session: null }, error: { message: 'Impossible d’ouvrir la session.' } };
     }
     if (supabase && result.session?.access_token && result.session?.refresh_token) {
@@ -79,9 +90,9 @@ export async function signIn(identifier: string, password: string, newPassword?:
           access_token: result.session.access_token,
           refresh_token: result.session.refresh_token,
         });
-        if (workspace && restored.error) throw restored.error;
+        if (requirePersistedSession && restored.error) throw restored.error;
       } catch (sessionError) {
-        if (workspace) return { data: { user: null, session: null }, error: { message: 'Impossible d’ouvrir la session.' } };
+        if (requirePersistedSession) return { data: { user: null, session: null }, error: { message: 'Impossible d’ouvrir la session.' } };
         // La session locale n'est pas indispensable : les pages utilisent
         // les cookies de rôle et les API serveur.
         console.warn('Session Supabase locale non restaurée:', sessionError);
@@ -120,6 +131,17 @@ export async function signInWithMatricule(matricule: string, password: string) {
       };
     }
 
+    if (isAndroidPortalClient()) {
+      const supabase = await getSupabase();
+      const session = result.data?.session;
+      if (!supabase || !session?.access_token || !session?.refresh_token) {
+        return { data: null, error: { message: 'Impossible d’ouvrir la session.' } };
+      }
+      const { error } = await supabase.auth.setSession({
+        access_token: session.access_token, refresh_token: session.refresh_token,
+      });
+      if (error) return { data: null, error: { message: 'Impossible d’ouvrir la session.' } };
+    }
     return { data: result.data, error: null };
   } catch (err: any) {
     return { data: null, error: { message: err?.message || 'Erreur réseau.' } as any };
@@ -164,11 +186,22 @@ export async function signUp(email: string, password: string) {
 
 export async function signOut() {
   const supabase = await getSupabase();
-  if (!supabase) {
-    return { error: null } as any;
+  if (!isAndroidPortalClient()) {
+    return supabase ? await supabase.auth.signOut() : { error: null };
   }
 
-  return await supabase.auth.signOut();
+  // Do not make offline sign-out wait for the network or leave local tokens behind.
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    if (!supabase) return { error: null };
+    return await Promise.race([
+      supabase.auth.signOut({ scope: 'local' }),
+      new Promise<{ error: null }>(resolve => { timeout = setTimeout(() => resolve({ error: null }), 1500); }),
+    ]);
+  } finally {
+    if (timeout) clearTimeout(timeout);
+    forgetAndroidSession();
+  }
 }
 
 export async function getProfileByUserId(userId: string) {

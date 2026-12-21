@@ -10,6 +10,7 @@ import { clearAuthCookies } from '@/lib/authClient';
 import { DIRECTION_LOGIN_PATH, canShowDirectionShortcut } from '@/lib/workspaceLogin';
 import { signOut } from '@/services/auth.service';
 import WorkspaceThemePicker from '@/components/ui/workspace-theme-picker';
+import WorkspaceAndroidInstallPrompt, { WorkspaceAndroidInstallLink } from '@/components/shared/workspace-android-install';
 
 const links = [
   ['Accueil', '/teacher/dashboard', Home], ['Élèves', '/teacher/students', Users],
@@ -105,6 +106,7 @@ export default function TeacherShell({ children, userName, userPhoto, userRole, 
                 <School size={18} className="shrink-0" aria-hidden="true" />
                 <span>Accéder à la direction <span className="block text-xs font-normal text-emerald-800">Connexion administrateur requise</span></span>
               </Link>}
+              <WorkspaceAndroidInstallLink className="flex min-h-11 items-center gap-2.5 rounded-xl bg-slate-50 px-3 py-2 text-sm font-semibold text-emerald-950 hover:bg-emerald-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700" />
               <button type="button" onClick={async () => { try { await signOut(); } finally { clearAuthCookies(); window.location.assign('/auth/login'); } }}
                 className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-red-700 hover:bg-red-50"><LogOut size={16} aria-hidden="true" /> Déconnexion</button>
             </div>}
@@ -113,6 +115,7 @@ export default function TeacherShell({ children, userName, userPhoto, userRole, 
       </div>
     </header>
     <main className="mx-auto w-full min-w-0 max-w-screen-2xl px-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pt-6 lg:pb-12">
+      <WorkspaceAndroidInstallPrompt className="mb-4 sm:mb-6" />
       {children}
     </main>
     <nav aria-label="Espace enseignant" className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white px-1 pt-1.5 pb-[calc(.375rem+env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(15,23,42,.06)] lg:hidden">

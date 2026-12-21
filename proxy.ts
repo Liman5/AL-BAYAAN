@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { ANDROID_ACTIVITY_COOKIE, AUTH_ROLE_COOKIE, AUTH_USER_COOKIE, isAndroidPortal, verifyAndroidActivity } from '@/lib/androidSession';
 
 const roleRoutes = [
   { prefix: '/admin', roles: ['school_admin', 'super_admin'] },
@@ -17,7 +18,14 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  const role = request.cookies.get('userRole')?.value;
+  const role = request.cookies.get(AUTH_ROLE_COOKIE)?.value;
+  if (isAndroidPortal(request.headers.get('user-agent') ?? '') && !verifyAndroidActivity(
+    request.cookies.get(ANDROID_ACTIVITY_COOKIE)?.value,
+    role,
+    request.cookies.get(AUTH_USER_COOKIE)?.value,
+  )) {
+    return NextResponse.redirect(new URL('/auth/resume', request.url));
+  }
   if (!role) {
     return NextResponse.redirect(new URL('/auth/login', request.url));
   }

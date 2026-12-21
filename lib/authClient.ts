@@ -1,36 +1,83 @@
-import { UserRole } from '@/types';
+import type { UserRole } from '@/types';
+import {
+  ANDROID_ACTIVITY_COOKIE,
+  ANDROID_IDLE_SECONDS,
+  ANDROID_TOUCH_MS,
+  AUTH_ROLE_COOKIE,
+  AUTH_USER_COOKIE,
+  encodeAndroidActivity,
+  isAndroidPortal,
+  portalAuthStorageKey,
+  verifyAndroidActivity,
+  workspaceForRole,
+} from '@/lib/androidSession';
 
-const ROLE_COOKIE = 'userRole';
-const USER_ID_COOKIE = 'userId';
+const WEB_COOKIE_MAX_AGE = 60 * 60 * 24 * 30;
 
-// ✨ Cookie persistant : 30 jours, partagé entre tous les onglets
-// → permet de naviguer admin/teacher/student SANS se reconnecter
-const COOKIE_MAX_AGE = 60 * 60 * 24 * 30; // 30 jours en secondes
+function writeCookie(name: string, value: string, maxAge: number) {
+  const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+  document.cookie = `${name}=${encodeURIComponent(value)}; Path=/; Max-Age=${maxAge}; SameSite=Lax${secure}`;
+}
 
-function buildCookie(name: string, value: string) {
-  return `${name}=${encodeURIComponent(value)}; Path=/; Max-Age=${COOKIE_MAX_AGE}; SameSite=Lax;`;
+function readCookie(name: string): string | null {
+  if (typeof document === 'undefined') return null;
+  const match = document.cookie.match(new RegExp('(^|;)\\s*' + name + '=([^;]+)'));
+  if (!match) return null;
+  try { return decodeURIComponent(match[2]); } catch { return null; }
+}
+
+export function isAndroidPortalClient(): boolean {
+  return typeof window !== 'undefined' && isAndroidPortal(window.navigator.userAgent);
 }
 
 export function setAuthCookies(role: UserRole, userId: string) {
   if (typeof document === 'undefined') return;
-  document.cookie = buildCookie(ROLE_COOKIE, role);
-  document.cookie = buildCookie(USER_ID_COOKIE, userId);
+  const android = isAndroidPortalClient();
+  if (android && (!workspaceForRole(role) || !userId)) return;
+  const maxAge = android ? ANDROID_IDLE_SECONDS : WEB_COOKIE_MAX_AGE;
+  writeCookie(AUTH_ROLE_COOKIE, role, maxAge);
+  writeCookie(AUTH_USER_COOKIE, userId, maxAge);
+  if (android) writeCookie(ANDROID_ACTIVITY_COOKIE, encodeAndroidActivity(role, userId, Date.now()), maxAge);
 }
 
 export function clearAuthCookies() {
   if (typeof document === 'undefined') return;
-  document.cookie = `${ROLE_COOKIE}=; Path=/; Max-Age=0;`;
-  document.cookie = `${USER_ID_COOKIE}=; Path=/; Max-Age=0;`;
+  for (const name of [AUTH_ROLE_COOKIE, AUTH_USER_COOKIE, ANDROID_ACTIVITY_COOKIE]) {
+    writeCookie(name, '', 0);
+  }
 }
 
-export function getAuthRoleFromCookie() {
-  if (typeof document === 'undefined') return null;
-  const match = document.cookie.match(new RegExp('(^|;)\\s*' + ROLE_COOKIE + '=([^;]+)'));
-  return match ? decodeURIComponent(match[2]) as UserRole : null;
+export function getAuthRoleFromCookie(): UserRole | null {
+  return readCookie(AUTH_ROLE_COOKIE) as UserRole | null;
 }
 
 export function getAuthUserIdFromCookie() {
-  if (typeof document === 'undefined') return null;
-  const match = document.cookie.match(new RegExp('(^|;)\\s*' + USER_ID_COOKIE + '=([^;]+)'));
-  return match ? decodeURIComponent(match[2]) : null;
+  return readCookie(AUTH_USER_COOKIE);
+}
+
+export function getAndroidActivity(now = Date.now()) {
+  return verifyAndroidActivity(readCookie(ANDROID_ACTIVITY_COOKIE), getAuthRoleFromCookie(), getAuthUserIdFromCookie(), now);
+}
+
+export function touchAndroidActivity(now = Date.now(), force = false): boolean {
+  const activity = getAndroidActivity(now);
+  if (!activity) return false;
+  if (force || now - activity.touchedAt >= ANDROID_TOUCH_MS) {
+    writeCookie(AUTH_ROLE_COOKIE, activity.role, ANDROID_IDLE_SECONDS);
+    writeCookie(AUTH_USER_COOKIE, activity.userId, ANDROID_IDLE_SECONDS);
+    writeCookie(ANDROID_ACTIVITY_COOKIE, encodeAndroidActivity(activity.role, activity.userId, now), ANDROID_IDLE_SECONDS);
+  }
+  return true;
+}
+
+export function forgetAndroidSession() {
+  clearAuthCookies();
+  const storageKey = portalAuthStorageKey(process.env.NEXT_PUBLIC_SUPABASE_URL);
+  if (!storageKey) return;
+  try {
+    // Clear the local copy even if the device cannot reach the remote sign-out endpoint.
+    localStorage.removeItem(storageKey);
+    localStorage.removeItem(storageKey + '-user');
+    localStorage.removeItem(storageKey + '-code-verifier');
+  } catch { /* disabled storage does not authorize a workspace */ }
 }
