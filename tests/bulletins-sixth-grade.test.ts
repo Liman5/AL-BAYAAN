@@ -82,7 +82,7 @@ test('6e : quatre poids egaux, cases vides distinctes des zeros', () => {
 
 test('le bulletin imprime les appreciations aux bornes de la moyenne affichee', () => {
   const cases = [
-    [7.99, 'Insuffisant'], [8, '\u00c0 renforcer'], [9.50, '\u00c0 renforcer'], [9.69, '\u00c0 renforcer'],
+    [7.99, 'Insuffisant'], [8, 'M\u00e9diocre'], [9.50, 'M\u00e9diocre'], [9.69, 'M\u00e9diocre'],
     [9.70, 'Passable'], [9.99, 'Passable'],
     [10, 'Passable'], [10.99, 'Passable'], [11.99, 'Passable'],
     [12, 'Assez bien'], [13.99, 'Assez bien'], [14, 'Bien'], [14.99, 'Bien'],
