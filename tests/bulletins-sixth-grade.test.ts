@@ -4,14 +4,14 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import {
   buildBulletinData, computeBulletinSubject, DEFAULT_BULLETIN_PERIOD, EMPTY_GRADE_VALUES, injectBulletinData,
-  isSixthGradeBulletin, BULLETIN_SUBJECTS, type BulletinGradeInput, type BulletinGradeValues, type BulletinPayload,
+  isSixthGradeBulletin, bulletinPeriodPresentation, BULLETIN_SUBJECTS, type BulletinGradeInput, type BulletinGradeValues, type BulletinPayload,
 } from '../lib/bulletins';
 
 function fixture(className = '6ème A') {
   const grade = (studentId: string, subjectId: string, values: Partial<BulletinGradeValues>): BulletinGradeInput =>
     ({ studentId, subjectId, ...EMPTY_GRADE_VALUES, ...values });
   return buildBulletinData({
-    className, academicYearName: '2026-2027', period: DEFAULT_BULLETIN_PERIOD, summaries: [],
+    className, classId: className === '6ème A' ? 'cls-6eme-a-20262027' : undefined, academicYearName: '2026-2027', period: DEFAULT_BULLETIN_PERIOD, summaries: [],
     students: ['A', 'B'].map((id) => ({
       id, firstName: 'Élève fictif', lastName: id, matricule: null, gender: null, dateOfBirth: null, status: null,
     })),
@@ -64,6 +64,10 @@ test('bulletin imprimé : même moyenne et même rang que les données, avec en-
   assert.match(output, /Bulletin incomplet<\/small><div class="v">Non classé/);
   assert.match(output, /MINISTÈRE DE L’ÉDUCATION NATIONALE/);
   assert.match(output, /Grand Lomé/);
+  assert.match(output, /1er Trimestre/);
+  assert.doesNotMatch(output, /1er Semestre/);
+  assert.equal(bulletinPeriodPresentation('semestre1', 'other-class').label, '1er Semestre');
+  assert.equal(bulletinPeriodPresentation('semestre2', 'cls-6eme-a-20262027').label, '2e Semestre');
   assert.match(output, /Adresse : Aflao Gakli/);
   const cardContact = readFileSync('scripts/verso-contact-draw.ps1', 'utf8').match(/\$text = '.*(\+233 [\d ]+)'/)?.[1];
   assert.ok(cardContact);

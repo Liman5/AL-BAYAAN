@@ -3,7 +3,7 @@ import { requireAdmin } from '@/lib/adminGuard';
 import { requireVerifiedAdmin } from '@/lib/verifiedAdmin';
 import { getAdminClient, hasSupabaseAdminConfig } from '@/lib/terminalAuth';
 import {
-  BULLETIN_PERIODS,
+  bulletinPeriodPresentation,
   BULLETIN_SUBJECTS,
   BULLETIN_SUBJECT_IDS,
   normaliseAppreciationChoice,
@@ -73,8 +73,8 @@ export async function GET(request: NextRequest) {
     success: true,
     data: {
       period: result.period,
-      periodLabel: BULLETIN_PERIODS[result.period].label,
-      documentLabel: BULLETIN_PERIODS[result.period].documentLabel,
+      periodLabel: bulletinPeriodPresentation(result.period, result.classInfo?.id).label,
+      documentLabel: bulletinPeriodPresentation(result.period, result.classInfo?.id).documentLabel,
       academicYear: result.academicYear,
       class: result.classInfo,
       subjects: BULLETIN_SUBJECTS,

@@ -107,6 +107,14 @@ export const BULLETIN_PERIODS = {
 } as const;
 
 export type BulletinPeriodKey = keyof typeof BULLETIN_PERIODS;
+export function bulletinPeriodPresentation(period: BulletinPeriodKey, classId?: string) {
+  // The first-trimester results for this class are already stored under the legacy key.
+  if (classId === 'cls-6eme-a-20262027' && period === 'semestre1') {
+    return { label: '1er Trimestre', documentLabel: 'Bulletin du 1er trimestre' };
+  }
+  return BULLETIN_PERIODS[period];
+}
+
 export const DEFAULT_BULLETIN_PERIOD: BulletinPeriodKey = 'semestre1';
 
 export function normalisePeriod(value: unknown): BulletinPeriodKey {
@@ -489,6 +497,7 @@ export interface BuildBulletinsOptions {
   grades: BulletinGradeInput[];
   summaries: BulletinSummaryInput[];
   className: string;
+  classId?: string;
   academicYearName: string;
   period: BulletinPeriodKey;
   /** Enseignant par matière (clé = id de matière, ex. « math »). */
@@ -516,7 +525,7 @@ export interface BuildBulletinsResult {
 export function buildBulletinData(options: BuildBulletinsOptions): BuildBulletinsResult {
   const { students, className, academicYearName, period, professorsBySubject = {} } = options;
   const config: BulletinConfig = options.config ?? DEFAULT_BULLETIN_CONFIG;
-  const periodLabel = BULLETIN_PERIODS[period].label;
+  const periodLabel = bulletinPeriodPresentation(period, options.classId).label;
   const fourEqualScores = isSixthGradeBulletin(className);
 
   const gradeMap = new Map<string, Record<string, BulletinGradeValues>>();

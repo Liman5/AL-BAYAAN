@@ -20,6 +20,7 @@ import { isInstalledAndroidApp } from '@/lib/androidAppDownload';
 import { ANDROID_SYSTEM_PRINT_PATH, hasNativeBulletinPrint, prepareBulletinPrint } from '@/lib/bulletinPrint';
 import {
   BULLETIN_PERIODS,
+  bulletinPeriodPresentation,
   BULLETIN_SUBJECTS,
   DEFAULT_BULLETIN_PERIOD,
   isSixthGradeBulletin,
@@ -663,7 +664,7 @@ export default function BulletinsModule() {
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0 flex-1">
             <h2 className="text-xl font-bold text-slate-900">
-              Bulletins officiels — {BULLETIN_PERIODS[period].documentLabel.replace('Bulletin du ', '')}
+              Bulletins officiels — {bulletinPeriodPresentation(period, selectedClassId).documentLabel.replace('Bulletin du ', '')}
             </h2>
             <p className="mt-1 text-sm text-slate-600">
               Modèle officiel AL-BAYAAN (design, logo et mise en page inchangés). Les moyennes,
@@ -704,7 +705,7 @@ export default function BulletinsModule() {
                 >
                   {(Object.keys(BULLETIN_PERIODS) as BulletinPeriodKey[]).map((key) => (
                     <option key={key} value={key}>
-                      {BULLETIN_PERIODS[key].documentLabel}
+                      {bulletinPeriodPresentation(key, selectedClassId).documentLabel}
                     </option>
                   ))}
                 </select>
