@@ -453,7 +453,6 @@ export async function loadBulletinData(
     grades: gradeInputs,
     summaries,
     className: classInfo.name,
-    classId: classInfo.id,
     academicYearName: academicYear.name,
     period,
     professorsBySubject,

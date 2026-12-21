@@ -20,7 +20,6 @@ import { isInstalledAndroidApp } from '@/lib/androidAppDownload';
 import { ANDROID_SYSTEM_PRINT_PATH, hasNativeBulletinPrint, prepareBulletinPrint } from '@/lib/bulletinPrint';
 import {
   BULLETIN_PERIODS,
-  bulletinPeriodPresentation,
   BULLETIN_SUBJECTS,
   DEFAULT_BULLETIN_PERIOD,
   isSixthGradeBulletin,
@@ -39,7 +38,7 @@ import {
 // /api/bulletins/render.
 //
 // Ici, l'administration :
-//   * choisit la classe (6e) et la période (1er semestre) ;
+//   * choisit la classe (6e) et la période (1er trimestre) ;
 //   * saisit les notes brutes (Int.1, Int.2, Int.3, Dev., Compo)
 //     et la vie scolaire (retards, absences, appréciations…) ;
 //   * génère le bulletin d'un élève ou de toute la classe ;
@@ -664,7 +663,7 @@ export default function BulletinsModule() {
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0 flex-1">
             <h2 className="text-xl font-bold text-slate-900">
-              Bulletins officiels — {bulletinPeriodPresentation(period, selectedClassId).documentLabel.replace('Bulletin du ', '')}
+              Bulletins officiels — {BULLETIN_PERIODS[period].documentLabel.replace('Bulletin du ', '')}
             </h2>
             <p className="mt-1 text-sm text-slate-600">
               Modèle officiel AL-BAYAAN (design, logo et mise en page inchangés). Les moyennes,
@@ -705,7 +704,7 @@ export default function BulletinsModule() {
                 >
                   {(Object.keys(BULLETIN_PERIODS) as BulletinPeriodKey[]).map((key) => (
                     <option key={key} value={key}>
-                      {bulletinPeriodPresentation(key, selectedClassId).documentLabel}
+                      {BULLETIN_PERIODS[key].documentLabel}
                     </option>
                   ))}
                 </select>
@@ -1168,7 +1167,7 @@ export default function BulletinsModule() {
                           current ? { ...current, generalAppreciation: event.target.value } : current,
                         )
                       }
-                      placeholder="Ex. Semestre satisfaisant, poursuivez vos efforts."
+                      placeholder="Ex. Trimestre satisfaisant, poursuivez vos efforts."
                       className={inputClass}
                     />
                   </label>
@@ -1430,7 +1429,7 @@ export default function BulletinsModule() {
                           current ? { ...current, generalAppreciation: event.target.value } : current,
                         )
                       }
-                      placeholder="Ex. Semestre satisfaisant, poursuivez vos efforts."
+                      placeholder="Ex. Trimestre satisfaisant, poursuivez vos efforts."
                       className={inputClass}
                     />
                   </label>

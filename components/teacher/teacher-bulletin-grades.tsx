@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { ClipboardPenLine, LoaderCircle, Save, ChevronDown, Pencil } from 'lucide-react';
+import { BULLETIN_PERIODS, DEFAULT_BULLETIN_PERIOD } from '@/lib/bulletins';
 import { getSessionHeaders } from '@/services/auth.service';
 
 const API = '/api/teacher/bulletin-grades';
@@ -18,10 +19,9 @@ type Assignment = {
 type Student = { id: string; firstName: string; lastName: string; matricule: string; grades: Grades };
 type Scale = { mode: '20' | '10' | 'custom'; custom: string };
 type Change = { score: number | null; outOf: number; previous: number | null };
-const periods = [
-  { id: 'semestre1', label: '1re période', detail: 'Bulletin du 1er semestre' },
-  { id: 'semestre2', label: '2e période', detail: 'Bulletin du 2e semestre' },
-] as const;
+const periods = Object.entries(BULLETIN_PERIODS).map(([id, term]) => ({
+  id, label: term.label, detail: term.documentLabel,
+}));
 const defaults = Object.fromEntries(columns.map(([field]) => [field, { mode: '20', custom: '' }])) as Record<Field, Scale>;
 const inputClass = 'min-h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2 py-2 sm:px-3 text-slate-900 focus-visible:outline-2 focus-visible:outline-emerald-600 disabled:opacity-60';
 
@@ -55,7 +55,7 @@ async function request(url: string, options?: RequestInit) {
 export default function TeacherBulletinGrades() {
   const [assignments, setAssignments] = useState<Assignment[] | null>(null);
   const [assignmentIndex, setAssignmentIndex] = useState(0);
-  const [period, setPeriod] = useState('semestre1');
+  const [period, setPeriod] = useState<string>(DEFAULT_BULLETIN_PERIOD);
   const [editing, setEditing] = useState<string | null>(null);
   const [students, setStudents] = useState<Student[]>([]);
   const [scales, setScales] = useState(defaults);

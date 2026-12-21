@@ -8,7 +8,7 @@ import { BULLETIN_PERIODS } from '@/lib/bulletins';
 // AL-BAYAAN — Bulletin officiel en LECTURE SEULE (enseignant)
 //
 // L'enseignant peut consulter — sans rien saisir — le bulletin
-// officiel du 1er semestre des élèves de SES classes :
+// officiel du 1er trimestre des élèves de SES classes :
 //   * un élève (une page) ou toute la classe (une page par élève) ;
 //   * impression / export PDF A4 identique au modèle officiel.
 //

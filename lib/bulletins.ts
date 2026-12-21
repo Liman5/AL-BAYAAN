@@ -100,21 +100,13 @@ export const BULLETIN_SUBJECTS: BulletinSubject[] = [
 
 export const BULLETIN_SUBJECT_IDS = BULLETIN_SUBJECTS.map((subject) => subject.id);
 
-/** Périodes officielles. « Bulletin du 1er semestre » est la période par défaut. */
+/** School terms. Storage keys remain unchanged to keep existing grades attached. */
 export const BULLETIN_PERIODS = {
-  semestre1: { label: '1er Semestre', documentLabel: 'Bulletin du 1er semestre' },
-  semestre2: { label: '2e Semestre', documentLabel: 'Bulletin du 2e semestre' },
+  semestre1: { label: '1er Trimestre', documentLabel: 'Bulletin du 1er trimestre' },
+  semestre2: { label: '2e Trimestre', documentLabel: 'Bulletin du 2e trimestre' },
 } as const;
 
 export type BulletinPeriodKey = keyof typeof BULLETIN_PERIODS;
-export function bulletinPeriodPresentation(period: BulletinPeriodKey, classId?: string) {
-  // The first-trimester results for this class are already stored under the legacy key.
-  if (classId === 'cls-6eme-a-20262027' && period === 'semestre1') {
-    return { label: '1er Trimestre', documentLabel: 'Bulletin du 1er trimestre' };
-  }
-  return BULLETIN_PERIODS[period];
-}
-
 export const DEFAULT_BULLETIN_PERIOD: BulletinPeriodKey = 'semestre1';
 
 export function normalisePeriod(value: unknown): BulletinPeriodKey {
@@ -497,7 +489,6 @@ export interface BuildBulletinsOptions {
   grades: BulletinGradeInput[];
   summaries: BulletinSummaryInput[];
   className: string;
-  classId?: string;
   academicYearName: string;
   period: BulletinPeriodKey;
   /** Enseignant par matière (clé = id de matière, ex. « math »). */
@@ -525,7 +516,7 @@ export interface BuildBulletinsResult {
 export function buildBulletinData(options: BuildBulletinsOptions): BuildBulletinsResult {
   const { students, className, academicYearName, period, professorsBySubject = {} } = options;
   const config: BulletinConfig = options.config ?? DEFAULT_BULLETIN_CONFIG;
-  const periodLabel = bulletinPeriodPresentation(period, options.classId).label;
+  const periodLabel = BULLETIN_PERIODS[period].label;
   const fourEqualScores = isSixthGradeBulletin(className);
 
   const gradeMap = new Map<string, Record<string, BulletinGradeValues>>();

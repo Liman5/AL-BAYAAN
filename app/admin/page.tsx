@@ -841,7 +841,7 @@ export default function AdminDashboard() {
             </div>
           )}
 
-          {/* Page Bulletins officiels (1er semestre) */}
+          {/* Page Bulletins officiels (1er trimestre) */}
           {currentPage === 'reports' && <BulletinsModule />}
 
           {/* Page Passages d'Années */}
