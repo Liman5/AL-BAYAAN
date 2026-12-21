@@ -435,3 +435,17 @@ html[data-albayaan-pull-refresh='true'] body {
     -webkit-print-color-adjust: exact;
   }
 }
+@media print {
+  #albayaan-bulletin-print-sheet > .albayaan-bulletin-print-page {
+    display: block;
+    page: albayaan-bulletin;
+    width: 210mm;
+    height: 297mm;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+  #albayaan-bulletin-print-sheet > .albayaan-bulletin-print-page + .albayaan-bulletin-print-page {
+    page-break-before: always;
+    break-before: page;
+  }
+}

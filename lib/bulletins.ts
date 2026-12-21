@@ -858,3 +858,12 @@ export function buildDemoBulletin(options: DemoBulletinOptions = {}): BulletinPa
   return bulletins;
 }
 
+
+// Preserve the published class ranks. Ties retain the original class order.
+export function orderBulletinEntries<T>(rows: readonly { student: { id: string }; moyenne: number | null }[], bulletins: readonly T[], studentIds?: readonly string[]) {
+  const selected = studentIds ? new Set(studentIds) : null;
+  const entries = rows.flatMap((row, index) => !selected || selected.has(row.student.id) ? [{ row, bulletin: bulletins[index] }] : []);
+  if (selected && entries.length !== selected.size) return null;
+  const score = (value: number | null) => value ?? -1;
+  return entries.sort((a, b) => score(b.row.moyenne) - score(a.row.moyenne)).map(({ bulletin }) => bulletin);
+}

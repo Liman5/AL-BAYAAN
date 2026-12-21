@@ -12,24 +12,32 @@ export function bulletinShadowStyles(templateStyles: string) {
     .replace(/:root\s*\{/g, ':host{')
     .replace(/\bbody\s*\{(?=font-family:)/g, ':host{')
     .replace(/@page\s*\{[^}]*\}/g, '')
-    + '\n@media print { .page { page: albayaan-bulletin; margin: 0; box-shadow: none; } }';
+    + '\n@media print { .page { margin: 0; box-shadow: none; page-break-after: auto; break-after: auto; } }';
 }
 
 // Use only the rendered pages of the already-authorized preview. Copy its
 // presentation, not the scripts or an additional source of student data.
-export function prepareBulletinPrint(preview: Document, target: Document) {
+export function prepareBulletinPrint(preview: Document, target: Document, expectedCount: number) {
   const pages = [...preview.querySelectorAll('#root > section.page')];
   const css = preview.querySelector('head style')?.textContent;
-  if (!pages.length || !css) return null;
+  if (!pages.length || !css || pages.length !== expectedCount) return null;
   const host = target.createElement('div');
   host.id = BULLETIN_PRINT_HOST;
   host.setAttribute('aria-hidden', 'true');
-  const shadow = host.attachShadow({ mode: 'open' });
-  const style = target.createElement('style');
-  style.textContent = bulletinShadowStyles(css);
-  shadow.append(style);
-  for (const page of pages) shadow.append(target.importNode(page, true));
+  const styles = bulletinShadowStyles(css);
+  const images: HTMLImageElement[] = [];
+  for (const page of pages) {
+    // Put page breaks on ordinary DOM blocks so WebView can paginate them.
+    const sheet = target.createElement('div');
+    sheet.className = 'albayaan-bulletin-print-page';
+    const shadow = sheet.attachShadow({ mode: 'open' });
+    const style = target.createElement('style');
+    style.textContent = styles;
+    shadow.append(style, target.importNode(page, true));
+    images.push(...shadow.querySelectorAll('img'));
+    host.append(sheet);
+  }
   target.body.append(host);
-  const ready = Promise.all([...shadow.querySelectorAll('img')].map(img => img.decode().catch(() => undefined)));
-  return { host, ready };
+  const ready = Promise.all(images.map(img => img.decode().catch(() => undefined)));
+  return { host, ready, pageCount: pages.length };
 }

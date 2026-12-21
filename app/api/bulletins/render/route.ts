@@ -7,6 +7,7 @@ import {
   buildDemoBulletin,
   injectBulletinData,
   normalisePeriod,
+  orderBulletinEntries,
   type BulletinPayload,
 } from '@/lib/bulletins';
 import { loadBulletinData } from '@/lib/bulletinsServer';
@@ -80,17 +81,14 @@ export async function GET(request: NextRequest) {
       }
 
       if (studentIdsParam.length > 0) {
-        // Sélection de plusieurs élèves (ordre de la classe conservé).
-        const wanted = new Set(studentIdsParam);
-        payloads = result.rows
-          .map((row, index) => (wanted.has(row.student.id) ? result.bulletins[index] : null))
-          .filter((bulletin): bulletin is BulletinPayload => bulletin !== null);
-        if (payloads.length === 0) {
+        const selection = orderBulletinEntries(result.rows, result.bulletins, studentIdsParam);
+        if (!selection) {
           return NextResponse.json(
-            { success: false, message: 'Aucun élève sélectionné n’appartient à cette classe.' },
+            { success: false, message: 'La sélection ne correspond plus à la classe. Actualisez la liste puis réessayez.' },
             { status: 404 },
           );
         }
+        payloads = selection;
       } else if (studentId) {
         const index = result.rows.findIndex((row) => row.student.id === studentId);
         if (index < 0) {
@@ -101,7 +99,7 @@ export async function GET(request: NextRequest) {
         }
         payloads = [result.bulletins[index]];
       } else {
-        payloads = result.bulletins;
+        payloads = orderBulletinEntries(result.rows, result.bulletins) ?? [];
       }
     }
 

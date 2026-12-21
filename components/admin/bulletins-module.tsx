@@ -233,8 +233,8 @@ export default function BulletinsModule() {
   const [entryForm, setEntryForm] = useState<EntryFormState | null>(null);
   const [saving, setSaving] = useState(false);
   const [entryError, setEntryError] = useState<string | null>(null);
-  const [preview, setPreview] = useState<{ title: string; url: string } | null>(null);
-  const [previewDocument, setPreviewDocument] = useState<{ request: { title: string; url: string }; blobUrl?: string; error?: string } | null>(null);
+  const [preview, setPreview] = useState<{ title: string; url: string; expectedCount: number } | null>(null);
+  const [previewDocument, setPreviewDocument] = useState<{ request: { title: string; url: string; expectedCount: number }; blobUrl?: string; error?: string } | null>(null);
   const previewBlobUrl = previewDocument?.request === preview ? previewDocument?.blobUrl : undefined;
   const previewError = previewDocument?.request === preview ? previewDocument?.error : undefined;
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -355,14 +355,15 @@ export default function BulletinsModule() {
   }, [preview]);
 
   // --- Aperçu / impression ---
-  const openPreview = (title: string, params: Record<string, string>) => {
+  const openPreview = (title: string, params: Record<string, string>, expectedCount = 1) => {
     const search = new URLSearchParams({ period, ...params });
-    setPreview({ title, url: `/api/bulletins/render?${search.toString()}` });
+    setPreview({ title, expectedCount, url: `/api/bulletins/render?${search.toString()}` });
   };
 
   const openDemo = () => {
     setPreview({
       title: 'Bulletin — élève fictif (test de rendu)',
+      expectedCount: 1,
       url: `/api/bulletins/render?demo=1&period=${period}`,
     });
   };
@@ -372,7 +373,7 @@ export default function BulletinsModule() {
     openPreview(`${data.documentLabel} — ${data.class.name} (toute la classe)`, {
       classId: data.class.id,
       ...(data.academicYear ? { academicYearId: data.academicYear.id } : {}),
-    });
+    }, data.students.length);
   };
 
   const openStudentPreview = (student: StudentRow) => {
@@ -391,7 +392,7 @@ export default function BulletinsModule() {
       classId: data.class.id,
       studentIds: selectedIds.join(','),
       ...(data.academicYear ? { academicYearId: data.academicYear.id } : {}),
-    });
+    }, selectedIds.length);
   };
 
   const toggleSelected = (studentId: string) => {
@@ -494,13 +495,13 @@ export default function BulletinsModule() {
   }, [previewBlobUrl]);
 
   const preparePrint = async (frame: HTMLIFrameElement) => {
-    if (!previewBlobUrl || frame !== printFrame.current) return;
+    if (!preview || !previewBlobUrl || frame !== printFrame.current) return;
     printSheet.current?.remove();
     delete document.body.dataset.albayaanBulletinPrint;
     setPrintReadyUrl(undefined);
     setPrintError(undefined);
     try {
-      const sheet = frame.contentDocument && prepareBulletinPrint(frame.contentDocument, document);
+      const sheet = frame.contentDocument && prepareBulletinPrint(frame.contentDocument, document, preview.expectedCount);
       if (!sheet) throw new Error('Aperçu indisponible.');
       printSheet.current = sheet.host;
       await sheet.ready;
@@ -508,7 +509,7 @@ export default function BulletinsModule() {
       document.body.dataset.albayaanBulletinPrint = 'true';
       setPrintReadyUrl(previewBlobUrl);
     } catch {
-      setPrintError("Impossible de préparer l’impression. Fermez puis rouvrez le bulletin.");
+      setPrintError("L’aperçu ne contient pas tous les bulletins attendus. Actualisez la liste puis réessayez.");
     }
   };
 
@@ -1511,7 +1512,9 @@ export default function BulletinsModule() {
                   {preview.title}
                 </h3>
                 <p className="text-[11px] text-slate-500">
-                  Choisissez une imprimante ou « Enregistrer au format PDF » dans la fenêtre d’impression.
+                  {preview.expectedCount > 1
+                      ? (printReady ? <>{preview.expectedCount} bulletins, une page par élève. Dans la fenêtre d’impression, gardez « Toutes les pages ».</> : <>Préparation de {preview.expectedCount} bulletins…</>)
+                      : <>Choisissez une imprimante ou « Enregistrer au format PDF » dans la fenêtre d’impression.</>}
                 </p>
               </div>
               <div className="flex w-full min-w-0 flex-wrap items-center gap-1.5 sm:w-auto sm:gap-2">
