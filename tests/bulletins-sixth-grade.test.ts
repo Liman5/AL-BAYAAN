@@ -79,3 +79,26 @@ test('6e : quatre poids egaux, cases vides distinctes des zeros', () => {
   assert.equal(computeBulletinSubject({}, true).mcl, null);
   assert.equal(computeBulletinSubject({}, true).note, null);
 });
+
+test('le bulletin imprime les appreciations aux bornes de la moyenne affichee', () => {
+  const cases = [
+    [7.99, 'Insuffisant'], [8, 'Passable'], [9.99, 'Passable'],
+    [10, 'Passable'], [10.99, 'Passable'], [11.99, 'Passable'],
+    [12, 'Assez bien'], [13.99, 'Assez bien'], [14, 'Bien'], [14.99, 'Bien'],
+    [15, 'Très bien'], [15.99, 'Très bien'], [16, 'Excellent'], [19, 'Excellent'], [20, 'Excellent'],
+    [15.999, 'Excellent'],
+  ] as const;
+  const template = readFileSync('data/bulletins/bulletin-modele.html', 'utf8');
+  const root = { innerHTML: '' };
+  const pages = cases.map(([note]) => ({ student: {}, grades: { fr: { compo: note } }, summary: {} }));
+  pages.push({ student: {}, grades: { fr: { compo: 16, appreciation: 'Observation manuelle' } } as any, summary: {} });
+  const script = injectBulletinData(template, pages).match(/<script>([\s\S]*?)<\/script>/)?.[1];
+  assert.ok(script);
+  runInNewContext(script, { window: {}, document: { getElementById: () => root } });
+  const printed = root.innerHTML.split('<section class="page">').slice(1);
+  cases.forEach(([note, label], index) => {
+    assert.ok(printed[index].includes('<div class="m">' + label + '</div>'), 'mention generale ' + note);
+    assert.ok(printed[index].includes('<td class="ap">' + label + '</td>'), 'appreciation matiere ' + note);
+  });
+  assert.ok(printed.at(-1)?.includes('<td class="ap">Observation manuelle</td>'));
+});

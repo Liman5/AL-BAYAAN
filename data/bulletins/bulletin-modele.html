@@ -181,7 +181,7 @@ const CONFIG = {
 
   /* Barème des appréciations (note /20 → texte) */
   appreciations: [
-    [16,"Excellent"],[14,"Très bien"],[12,"Bien"],[10,"Assez bien"],[8,"Passable"],[0,"Insuffisant"]
+    [16,"Excellent"],[15,"Très bien"],[14,"Bien"],[12,"Assez bien"],[10,"Passable"],[8,"Passable"],[0,"Insuffisant"]
   ],
   /* Distinctions automatiques (moyenne générale) */
   honors: { honneur:12, encouragements:14, felicitations:16 }
@@ -217,7 +217,7 @@ function avg(arr){ const a=arr.map(num).filter(v=>v!==null); return a.length ? a
 function f2(v){ return v===null||v===undefined ? "" : v.toFixed(2).replace(".",","); }
 function dots(n){ return "…".repeat(n); }
 function esc(s){ return (s===undefined||s===null) ? "" : String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
-function appr(v){ if(v===null) return ""; for(const [min,t] of CONFIG.appreciations) if(v>=min) return t; return ""; }
+function appr(v){ if(v===null) return ""; const shown=+v.toFixed(2); for(const [min,t] of CONFIG.appreciations) if(shown>=min) return t; return ""; }
 
 function rowFor(s, data){
   const g = data.grades[s.id] || {};
