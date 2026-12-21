@@ -9,4 +9,4 @@ Portail scolaire Android léger. Utilise le site AL-BAYAAN officiel avec les mê
 
 ## Bouton « Installer l’application »
 
-Le site propose le téléchargement sur Android, en haut de l’accueil et de la connexion. Il ne montre pas le bouton dans l’APK déjà installé. Le fichier signé doit être livré à `public/downloads/al-bayaan.apk`. Le terminal QR garde son propre APK et son lien d’installation séparé.
+Le site affiche un lien de téléchargement Android sur l’accueil et la connexion, sans attendre de requête de vérification. Le fichier et le bouton sont livrés ensemble. Il ne montre pas le bouton dans l’APK déjà installé. Le fichier signé doit être livré à `public/downloads/al-bayaan.apk`. Le terminal QR garde son propre APK et son lien d’installation séparé.

@@ -1,24 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canOfferAndroidApk, isAndroidApkResponse } from '../lib/androidAppDownload';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { AL_BAYAAN_APK_PATH, isInstalledAndroidApp } from '../lib/androidAppDownload';
 
-test('installer only offered to external browsers on Android', () => {
+test('download is only hidden for the already installed AL-BAYAAN app', () => {
   const android = 'Mozilla/5.0 (Linux; Android 15; Pixel 7) AppleWebKit/537.36 Mobile Safari/537.36';
-  assert.equal(canOfferAndroidApk(android), true);
-  assert.equal(canOfferAndroidApk(android + ' ALBAYAAN-Android/1.0.0'), false);
-  assert.equal(canOfferAndroidApk('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'), false);
-  assert.equal(canOfferAndroidApk('Mozilla/5.0 (Windows NT 10.0; Win64; x64)'), false);
+  assert.equal(isInstalledAndroidApp(android), false);
+  assert.equal(isInstalledAndroidApp(android + ' ALBAYAAN-Android/1.0.0'), true);
+  assert.equal(isInstalledAndroidApp('Mozilla/5.0 (Windows NT 10.0; Win64; x64)'), false);
 });
 
-test('installer stays hidden for missing, empty, redirected or HTML downloads', () => {
-  const reply = (status: number, type: string, len: string) => ({
-    status,
-    headers: new Headers({ 'content-type': type, 'content-length': len }),
-  });
-  assert.equal(isAndroidApkResponse(reply(200, 'application/vnd.android.package-archive', '1234')), true);
-  assert.equal(isAndroidApkResponse(reply(200, 'application/octet-stream', '1234')), true);
-  assert.equal(isAndroidApkResponse(reply(200, 'application/vnd.android.package-archive', '0')), false);
-  assert.equal(isAndroidApkResponse(reply(404, 'text/html', '1234')), false);
-  assert.equal(isAndroidApkResponse(reply(302, 'application/vnd.android.package-archive', '1234')), false);
-  assert.equal(isAndroidApkResponse(reply(200, 'text/html; charset=utf-8', '1234')), false);
+test('the download target ships with the site and is an Android archive', () => {
+  const apk = readFileSync(resolve('public', '.' + AL_BAYAAN_APK_PATH));
+  assert.ok(apk.length > 4096);
+  assert.equal(apk.subarray(0, 4).toString('hex'), '504b0304');
+  assert.ok(apk.includes(Buffer.from('AndroidManifest.xml')));
 });

@@ -458,6 +458,8 @@ export default function HomePage() {
 
       </header>
 
+      <InstallAndroidApp className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 z-40 sm:right-6" />
+
       {/* ================= HERO ================= */}
       <section className="relative isolate overflow-hidden bg-emerald-950">
         <InstallAndroidApp className="absolute right-4 top-3 z-10 sm:right-6" />
