@@ -88,7 +88,7 @@ export async function GET(request: NextRequest) {
         status: row.student.status || '',
         moyenne: row.moyenne,
         rang: row.rang,
-        rankTied: row.rankTied,
+        rankSuffix: row.rankSuffix,
         missingSubjects: row.missingSubjects,
         provisionalAverage: row.provisionalAverage,
         grades: row.grades,

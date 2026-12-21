@@ -268,7 +268,7 @@ function renderOne(data){
   const chk = (on,l)=>`<span><i class="${on?"on":""}"></i>${l}</span>`;
   const sc = CONFIG.school;
   const contact = [sc.bp, sc.address, sc.phone, sc.email].filter(Boolean).join(" · ");
-  const rank = sm.rang ? `${esc(sm.rang)}${sm.rankTied ? ' <span aria-label="Ex æquo" title="Ex æquo">=</span>' : ""}<i> / ${esc(sm.rankedCount??(st.effectif||sm.effectif||""))}</i>` : `<i>&nbsp;</i>`;
+  const rank = sm.rang ? `${esc([sm.rang,sm.rankSuffix].filter(Boolean).join(" "))}<i> / ${esc(sm.rankedCount??(st.effectif||sm.effectif||""))}</i>` : `<i>&nbsp;</i>`;
 
   return `
   <section class="page">

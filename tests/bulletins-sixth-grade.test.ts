@@ -128,18 +128,21 @@ test('6e : seuls les dossiers complets entrent dans le classement', () => {
 });
 
 test('les ex æquo partagent la première place, le suivant est troisième et un dossier incomplet reste non classé', () => {
-  const students = ['A','B','C','D'].map(id => ({id, firstName: 'Cas fictif', lastName: id, matricule: null, gender: null, dateOfBirth: null, status: null}));
+  const students = ['B','A','C','D'].map(id => ({id, firstName: 'Cas fictif', lastName: id, matricule: null, gender: null, dateOfBirth: null, status: null}));
   const grades = students.flatMap(student => BULLETIN_SUBJECTS.filter(s => s.group !== 'opt').map(subject => ({
     ...EMPTY_GRADE_VALUES, studentId: student.id, subjectId: subject.id,
     inter1: 14, inter2: 14, inter3: 14, dev: 14, compo: student.id === 'D' ? null : student.id === 'C' ? 12 : 14,
   })));
   const result = buildBulletinData({ className:'6e A', academicYearName:'2026-2027', period:DEFAULT_BULLETIN_PERIOD, students, grades, summaries:[] });
-  assert.deepEqual(result.rows.map(r=>[r.rang,r.rankTied]), [['1er',true],['1er',true],['3e',false],['',false]]);
+  assert.deepEqual(result.rows.map(r=>[r.rang,r.rankSuffix]), [['1er','B'],['1er','A'],['3e',''],['','']]);
   const output = { innerHTML: '' };
   const template = readFileSync('data/bulletins/bulletin-modele.html','utf8');
   const script = injectBulletinData(template,result.bulletins).match(/<script>([\s\S]*?)<\/script>/)?.[1];
   assert.ok(script);
   runInNewContext(script,{window:{},document:{getElementById:()=>output}});
   const pages = output.innerHTML.split('<section class="page">').slice(1);
-  assert.deepEqual(pages.map(p=>p.includes('1er <span aria-label="Ex æquo" title="Ex æquo">=</span>')), [true,true,false,false]);
+  assert.ok(pages[0].includes('1er B<i>'));
+  assert.ok(pages[1].includes('1er A<i>'));
+  assert.ok(pages[2].includes('3e<i>'));
+  assert.ok(pages[3].includes('Non classé'));
 });

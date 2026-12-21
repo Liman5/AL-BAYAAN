@@ -455,7 +455,7 @@ export interface BulletinPayload {
   summary: {
     rang: string;
     rankedCount?: number;
-    rankTied?: boolean;
+    rankSuffix?: string;
     incomplete?: boolean;
     provisionalAverage?: number | null;
     moyenneClasse: number | null;
@@ -485,7 +485,7 @@ export interface BulletinRow {
   moyenne: number | null;
   rang: string;
   missingSubjects: string[];
-  rankTied: boolean;
+  rankSuffix: string;
   provisionalAverage: number | null;
 }
 
@@ -586,9 +586,25 @@ export function buildBulletinData(options: BuildBulletinsOptions): BuildBulletin
     computeBulletinAverage(printGradeMap.get(student.id)!, fourEqualScores),
   );
   const generalRanks = competitionRanks(averages);
-  const rankCounts = new Map<number, number>();
-  for (const rank of generalRanks) {
-    if (rank !== null) rankCounts.set(rank, (rankCounts.get(rank) ?? 0) + 1);
+  const equalRanks = new Map<number, number[]>();
+  generalRanks.forEach((rank, index) => {
+    if (rank === null) return;
+    const peers = equalRanks.get(rank) ?? [];
+    peers.push(index);
+    equalRanks.set(rank, peers);
+  });
+  const rankSuffixes = new Map<number, string>();
+  for (const peers of equalRanks.values()) {
+    if (peers.length < 2) continue;
+    peers.sort((a, b) => bulletinStudentName(students[a]).localeCompare(bulletinStudentName(students[b]), 'fr', { sensitivity: 'base' })
+      || students[a].id.localeCompare(students[b].id));
+    peers.forEach((index, offset) => {
+      let suffix = '';
+      for (let n = offset + 1; n > 0; n = Math.floor((n - 1) / 26)) {
+        suffix = String.fromCharCode(65 + (n - 1) % 26) + suffix;
+      }
+      rankSuffixes.set(index, suffix);
+    });
   }
 
   const numericAverages = averages.filter((value): value is number => value !== null);
@@ -610,7 +626,7 @@ export function buildBulletinData(options: BuildBulletinsOptions): BuildBulletin
     const summary = summaryByStudent.get(student.id) ?? null;
     const rankValue = generalRanks[index];
     const rang = rankValue !== null ? ordinalRank(rankValue) : '';
-    const rankTied = rankValue !== null && (rankCounts.get(rankValue) ?? 0) > 1;
+    const rankSuffix = rankSuffixes.get(index) ?? '';
     const missingSubjects = fourEqualScores ? BULLETIN_SUBJECTS
       .filter(subject => subject.group !== 'opt' && !hasCompleteSixthSubject(perStudent[subject.id]))
       .map(subject => subject.id) : [];
@@ -701,7 +717,7 @@ export function buildBulletinData(options: BuildBulletinsOptions): BuildBulletin
       grades: gradesPayload,
       summary: {
         rang,
-        rankTied,
+        rankSuffix,
         ...(fourEqualScores ? { rankedCount: numericAverages.length, incomplete: missingSubjects.length > 0, provisionalAverage } : {}),
         moyenneClasse: classStats.moyenneClasse,
         plusForte: classStats.plusForte,
@@ -736,7 +752,7 @@ export function buildBulletinData(options: BuildBulletinsOptions): BuildBulletin
       moyenne: averages[index],
       rang,
       missingSubjects,
-      rankTied,
+      rankSuffix,
       provisionalAverage,
     });
   });
