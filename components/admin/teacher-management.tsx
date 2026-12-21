@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { predefinedTeacherSubjects, parseTeacherSubjects, teacherSubjectMaxLength, uniqueSubjects } from '@/lib/teacherSubjects';
+import { predefinedTeacherSubjects, parseTeacherSubjects, splitTeacherSubjects, teacherSubjectMaxLength, uniqueSubjects } from '@/lib/teacherSubjects';
 import { Teacher, ClassAssignment } from '@/types/admin';
 import { Edit2, Trash2, Eye, Plus, Check, X, UserCheck, UserX, Clock } from 'lucide-react';
 
@@ -68,6 +68,7 @@ export const TeacherList: React.FC<TeacherListProps> = ({
         <tbody className="divide-y divide-gray-200">
           {filteredTeachers.map((teacher) => {
             const badge = getStatusBadge(teacher.status);
+            const subjects = uniqueSubjects(teacher.subjects.flatMap(splitTeacherSubjects));
             return (
               <tr key={teacher.id} className="hover:bg-gray-50 transition-colors">
                 <td className="px-3 lg:px-4 py-3 text-sm lg:text-base font-medium text-gray-900">
@@ -76,7 +77,7 @@ export const TeacherList: React.FC<TeacherListProps> = ({
                 <td className="px-3 lg:px-4 py-3 text-xs lg:text-sm text-gray-600 hidden md:table-cell">{teacher.email}</td>
                 <td className="px-3 lg:px-4 py-3 text-xs lg:text-sm text-gray-600">
                   <div className="flex flex-wrap gap-1">
-                    {teacher.subjects.slice(0, 2).map((subject, idx) => (
+                    {subjects.slice(0, 2).map((subject, idx) => (
                       <span
                         key={idx}
                         className="px-2 py-1 bg-blue-100 text-blue-700 text-xs rounded-full"
@@ -84,9 +85,9 @@ export const TeacherList: React.FC<TeacherListProps> = ({
                         {subject}
                       </span>
                     ))}
-                    {teacher.subjects.length > 2 && (
+                    {subjects.length > 2 && (
                       <span className="px-2 py-1 bg-gray-100 text-gray-700 text-xs rounded-full">
-                        +{teacher.subjects.length - 2}
+                        +{subjects.length - 2}
                       </span>
                     )}
                   </div>
@@ -164,7 +165,7 @@ interface TeacherFormProps {
 
 export const TeacherForm: React.FC<TeacherFormProps> = ({ teacher, knownSubjects = [], onSubmit, onCancel }) => {
   const [formData, setFormData] = useState<Partial<Teacher>>(
-    teacher || {
+    teacher ? { ...teacher, subjects: uniqueSubjects(teacher.subjects.flatMap(splitTeacherSubjects)) } : {
       firstName: '',
       lastName: '',
       email: '',
@@ -181,17 +182,17 @@ export const TeacherForm: React.FC<TeacherFormProps> = ({ teacher, knownSubjects
 
   const [customSubject, setCustomSubject] = useState('');
   const [subjectError, setSubjectError] = useState('');
-  const choices = uniqueSubjects([...predefinedTeacherSubjects, ...knownSubjects]);
-  const handleAddSubject = (subject: string) => {
-    if (!subject.trim()) return;
+  const choices = uniqueSubjects([...predefinedTeacherSubjects, ...knownSubjects.flatMap(splitTeacherSubjects)]);
+  const handleAddSubjects = (subject: string, clearDraft = false) => {
+    if (!splitTeacherSubjects(subject).length) return;
     const values = parseTeacherSubjects([...(formData.subjects ?? []), subject]);
     if (!values) {
-      setSubjectError('Matière invalide ou limite de 40 matières atteinte.');
+      setSubjectError('Utilisez des noms de 80 caractères maximum, dans la limite de 40 matières.');
       return;
     }
     setFormData((prev) => ({ ...prev, subjects: values }));
-    setSubjectError(values.length === (formData.subjects?.length ?? 0) ? 'Cette matière est déjà ajoutée.' : '');
-    setCustomSubject('');
+    setSubjectError(values.length === (formData.subjects?.length ?? 0) ? 'Ces matières sont déjà ajoutées.' : '');
+    if (clearDraft) setCustomSubject('');
   };
 
   const handleRemoveSubject = (subject: string) => {
@@ -203,6 +204,14 @@ export const TeacherForm: React.FC<TeacherFormProps> = ({ teacher, knownSubjects
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const subjects = parseTeacherSubjects([
+      ...(formData.subjects ?? []),
+      ...(splitTeacherSubjects(customSubject).length ? [customSubject] : []),
+    ]);
+    if (!subjects) {
+      setSubjectError('Utilisez des noms de 80 caractères maximum, dans la limite de 40 matières.');
+      return;
+    }
     // Création (sans id) OU modification (avec id)
     if (onSubmit) {
       const teacherData: Teacher = {
@@ -211,7 +220,7 @@ export const TeacherForm: React.FC<TeacherFormProps> = ({ teacher, knownSubjects
         lastName: formData.lastName || '',
         email: formData.email || '',
         phone: formData.phone || '',
-        subjects: formData.subjects || [],
+        subjects,
         classAssignments: formData.classAssignments || [],
         status: formData.status || 'pending',
         hireDate: formData.hireDate || new Date(),
@@ -279,24 +288,26 @@ export const TeacherForm: React.FC<TeacherFormProps> = ({ teacher, knownSubjects
           <select
             aria-label="Choisir une matière existante"
             value=""
-            onChange={(e) => handleAddSubject(e.target.value)}
+            onChange={(e) => handleAddSubjects(e.target.value)}
             className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
             <option value="">Ajouter une matière</option>
             {choices.map((subject) => <option key={subject}>{subject}</option>)}
           </select>
         </div>
-        <div className="mb-3 flex flex-wrap items-end gap-2">
+        <div className="mb-3 flex flex-wrap items-start gap-2">
           <label className="flex-1 min-w-48 text-sm font-medium text-gray-700">
-            Nouvelle matière
+            Nouvelles matières
             <input className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2"
-              placeholder="Ex. Éducation civique ou Computer Science"
-              value={customSubject} maxLength={teacherSubjectMaxLength}
-              onChange={(e) => setCustomSubject(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddSubject(customSubject); } }} />
+              placeholder="Ex. Arabe, Éducation civique, Computer Science"
+              aria-describedby="teacher-subject-hint"
+              value={customSubject} maxLength={40 * (teacherSubjectMaxLength + 2)}
+              onChange={(e) => { setCustomSubject(e.target.value); setSubjectError(''); }}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); handleAddSubjects(customSubject, true); } }} />
+            <span id="teacher-subject-hint" className="mt-1 block text-xs font-normal text-gray-600">Séparez les matières par des virgules.</span>
           </label>
-          <button type="button" disabled={!customSubject.trim()} onClick={() => handleAddSubject(customSubject)}
-            className="rounded-lg bg-blue-100 px-4 py-2 text-sm font-semibold text-blue-800 disabled:opacity-50">Ajouter</button>
+          <button type="button" disabled={!splitTeacherSubjects(customSubject).length} onClick={() => handleAddSubjects(customSubject, true)}
+            className="mt-6 rounded-lg bg-blue-100 px-4 py-2 text-sm font-semibold text-blue-800 disabled:opacity-50">Ajouter</button>
         </div>
         {subjectError && <p role="status" className="mb-2 text-sm text-amber-800">{subjectError}</p>}
         {formData.subjects && formData.subjects.length > 0 && (

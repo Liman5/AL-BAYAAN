@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Class, Teacher, Student } from '@/types/admin';
+import { splitTeacherSubjects, assignmentSubjectKey, uniqueSubjects } from '@/lib/teacherSubjects';
 import {
   Edit2,
   Trash2,
@@ -51,7 +52,8 @@ export const ClassList: React.FC<ClassListProps> = ({
         );
         const studentCount = activeEnrollments.length || classItem.totalStudents || 0;
         // Enseignants assignés
-        const teacherCount = (classItem.class_assignments || []).length;
+        const teacherCount = new Set((classItem.class_assignments || []).map((assignment: any) =>
+          assignment.teacher_id || assignment.teacher_profiles?.id).filter(Boolean)).size;
 
         return (
           <div
@@ -168,12 +170,34 @@ export const ClassDetail: React.FC<ClassDetailProps> = ({
 
   const availableTeachers = allTeachers.length > 0 ? allTeachers : teachers;
 
-  const isTeacherAssigned = (teacherId: string) =>
-    assignInfos.some((a: any) => a.teacher_id === teacherId);
+  const teacherSubjects = (value: unknown): string[] =>
+    typeof value === 'string' ? splitTeacherSubjects(value)
+      : Array.isArray(value) ? uniqueSubjects(value.flatMap((entry) =>
+        typeof entry === 'string' ? splitTeacherSubjects(entry) : []))
+        : [];
+
+  const selectedTeacher = availableTeachers.find((teacher) => teacher.id === selectedTeacherId);
+  const profileSubjects = teacherSubjects(selectedTeacher?.subjects);
+  const assignedSubjectKeys = new Set(
+    assignInfos.filter((assignment: any) =>
+      (assignment.teacher_id || assignment.teacher_profiles?.id) === selectedTeacherId &&
+      (!classItem.academic_year_id || !assignment.academic_year_id ||
+       assignment.academic_year_id === classItem.academic_year_id))
+      .flatMap((assignment: any) => teacherSubjects(assignment.subject).map(assignmentSubjectKey)),
+  );
+  const canAssignSubject = profileSubjects.some((subject) =>
+    subject === selectedSubject && !assignedSubjectKeys.has(assignmentSubjectKey(subject)));
+  const hasAvailableSubjects = profileSubjects.some((subject) => !assignedSubjectKeys.has(assignmentSubjectKey(subject)));
+
+  function resetTeacherAssignment(open: boolean) {
+    setShowAssignTeacher(open);
+    setSelectedTeacherId('');
+    setSelectedSubject('');
+  }
 
   const handleAssignTeacher = async () => {
-    if (!selectedTeacherId || !selectedSubject) {
-      setMessage({ type: 'error', text: 'Veuillez sélectionner un enseignant et une matière.' });
+    if (!selectedTeacherId || !canAssignSubject) {
+      setMessage({ type: 'error', text: 'Sélectionnez un enseignant et une matière disponible dans son profil.' });
       return;
     }
     setIsLoading(true);
@@ -187,10 +211,8 @@ export const ClassDetail: React.FC<ClassDetailProps> = ({
         academicYearId: classItem.academic_year_id,
       });
       if (result.success) {
-        setMessage({ type: 'success', text: 'Enseignant assigné avec succès !' });
-        setShowAssignTeacher(false);
-        setSelectedTeacherId('');
-        setSelectedSubject('');
+        setMessage({ type: 'success', text: 'Enseignant affecté à la classe pour cette matière.' });
+        resetTeacherAssignment(false);
         onRefresh?.();
       } else {
         setMessage({ type: 'error', text: result.message || "Erreur lors de l'assignation." });
@@ -202,14 +224,14 @@ export const ClassDetail: React.FC<ClassDetailProps> = ({
   };
 
   const handleRemoveTeacher = async (assignmentId: string) => {
-    if (!confirm('Retirer cet enseignant de la classe ?')) return;
+    if (!confirm('Retirer cette affectation pour la matière sélectionnée ?')) return;
     setIsLoading(true);
     setMessage(null);
     try {
       const { removeTeacherFromClass } = await import('@/services/db.service');
       const result = await removeTeacherFromClass(assignmentId);
       if (result.success) {
-        setMessage({ type: 'success', text: 'Enseignant retiré de la classe.' });
+        setMessage({ type: 'success', text: 'Affectation retirée.' });
         onRefresh?.();
       } else {
         setMessage({ type: 'error', text: result.message || 'Erreur lors du retrait.' });
@@ -303,6 +325,8 @@ export const ClassDetail: React.FC<ClassDetailProps> = ({
     })
     .filter(Boolean);
 
+  const assignedTeacherCount = new Set(classTeachers.map((teacher: any) => teacher.id)).size;
+
   // Élèves non encore dans cette classe (pour assignation)
   const studentsNotInClass =
     allStudents.length > 0
@@ -322,13 +346,6 @@ export const ClassDetail: React.FC<ClassDetailProps> = ({
       fullName.includes(searchStudent.toLowerCase()) ||
       mat.includes(searchStudent.toLowerCase())
     );
-  });
-
-  // Recherche enseignant pour assignation
-  const filteredTeachers = availableTeachers.filter((t: any) => {
-    if (isTeacherAssigned(t.id)) return false;
-    const fullName = `${t.firstName || t.users?.first_name || ''} ${t.lastName || t.users?.last_name || ''}`.toLowerCase();
-    return fullName.includes(searchTeacher.toLowerCase());
   });
 
   return (
@@ -381,12 +398,12 @@ export const ClassDetail: React.FC<ClassDetailProps> = ({
         </div>
         <div className="bg-green-50 p-4 rounded-lg border border-green-200">
           <p className="text-xs font-semibold text-gray-600 uppercase">Enseignants</p>
-          <p className="text-3xl font-bold text-green-600 mt-1">{classTeachers.length || teacherCount}</p>
+          <p className="text-3xl font-bold text-green-600 mt-1">{assignedTeacherCount || teacherCount}</p>
         </div>
         <div className="bg-purple-50 p-4 rounded-lg border border-purple-200">
           <p className="text-xs font-semibold text-gray-600 uppercase">Matières</p>
           <p className="text-3xl font-bold text-purple-600 mt-1">
-            {new Set(classTeachers.map((t: any) => t.subject)).size}
+            {new Set(classTeachers.flatMap((teacher: any) => teacherSubjects(teacher.subject).map(assignmentSubjectKey))).size}
           </p>
         </div>
         <div className="bg-orange-50 p-4 rounded-lg border border-orange-200">
@@ -416,7 +433,7 @@ export const ClassDetail: React.FC<ClassDetailProps> = ({
         >
           <div className="flex items-center gap-2">
             <GraduationCap size={16} />
-            Enseignants ({classTeachers.length || teacherCount})
+            Enseignants ({assignedTeacherCount || teacherCount})
           </div>
         </button>
       </div>
@@ -579,7 +596,8 @@ export const ClassDetail: React.FC<ClassDetailProps> = ({
               />
             </div>
             <button
-              onClick={() => setShowAssignTeacher(!showAssignTeacher)}
+              onClick={() => resetTeacherAssignment(!showAssignTeacher)}
+              disabled={isLoading}
               className="flex items-center justify-center gap-2 px-4 py-2 bg-green-600 text-white font-medium rounded-lg hover:bg-green-700 transition-colors text-sm"
             >
               <UserPlus size={18} />
@@ -595,38 +613,64 @@ export const ClassDetail: React.FC<ClassDetailProps> = ({
                 Assigner un enseignant à {classItem.name}
               </h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="space-y-1 text-sm font-medium text-gray-700">
+                  <span>Enseignant</span>
                 <select
                   value={selectedTeacherId}
-                  onChange={(e) => setSelectedTeacherId(e.target.value)}
+                  onChange={(e) => {
+                    setSelectedTeacherId(e.target.value);
+                    setSelectedSubject('');
+                    setMessage(null);
+                  }}
+                  disabled={isLoading}
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-green-500 text-sm"
                 >
                   <option value="">Sélectionner un enseignant...</option>
-                  {filteredTeachers.map((t: any) => (
+                  {availableTeachers.map((t: any) => (
                     <option key={t.id} value={t.id}>
                       {t.firstName || t.users?.first_name || ''} {t.lastName || t.users?.last_name || ''}
-                      {t.subjects?.length > 0 ? ` (${t.subjects.join(', ')})` : ''}
                     </option>
                   ))}
                 </select>
-                <input
-                  type="text"
-                  placeholder="Matière enseignée (ex: Mathématiques)"
-                  value={selectedSubject}
-                  onChange={(e) => setSelectedSubject(e.target.value)}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-green-500 text-sm"
-                />
+                </label>
+                <label className="space-y-1 text-sm font-medium text-gray-700">
+                  <span>Matière</span>
+                  <select
+                    value={canAssignSubject ? selectedSubject : ''}
+                    onChange={(e) => setSelectedSubject(e.target.value)}
+                    disabled={!selectedTeacher || !hasAvailableSubjects || isLoading}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-green-500 text-sm disabled:bg-gray-100"
+                  >
+                    <option value="">
+                      {selectedTeacher ? 'Sélectionner une matière...' : 'Choisir d’abord un enseignant'}
+                    </option>
+                    {profileSubjects.map((subject) => {
+                      const assigned = assignedSubjectKeys.has(assignmentSubjectKey(subject));
+                      return <option key={subject} value={subject} disabled={assigned}>
+                        {subject}{assigned ? ' (déjà affectée)' : ''}
+                      </option>;
+                    })}
+                  </select>
+                </label>
               </div>
+              {selectedTeacher && !profileSubjects.length && (
+                <p className="text-sm text-gray-700">Aucune matière dans ce profil. Ajoutez-en dans Enseignants avant de créer l’affectation.</p>
+              )}
+              {profileSubjects.length > 0 && !hasAvailableSubjects && (
+                <p className="text-sm text-gray-700">Toutes les matières de ce profil sont déjà affectées à cette classe.</p>
+              )}
               <div className="flex gap-2">
                 <button
                   onClick={handleAssignTeacher}
-                  disabled={isLoading}
+                  disabled={isLoading || !canAssignSubject}
                   className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-green-600 text-white font-medium rounded-lg hover:bg-green-700 transition-colors text-sm disabled:opacity-50"
                 >
                   <Plus size={18} />
                   {isLoading ? 'Assignation...' : "Assigner l'enseignant"}
                 </button>
                 <button
-                  onClick={() => setShowAssignTeacher(false)}
+                  onClick={() => resetTeacherAssignment(false)}
+                  disabled={isLoading}
                   className="px-4 py-2 bg-gray-200 text-gray-700 font-medium rounded-lg hover:bg-gray-300 transition-colors text-sm"
                 >
                   Annuler

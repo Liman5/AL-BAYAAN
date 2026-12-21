@@ -218,6 +218,7 @@ export default function AdminDashboard() {
   // Charger les enseignants depuis la base (fonction réutilisable)
   async function loadTeachersFromDb() {
     const dbTeachers = await fetchAdminTeachers();
+    setRawTeachers(dbTeachers);
     if (dbTeachers.length > 0) {
       setTeachers(
         dbTeachers.map((t: any) => {
