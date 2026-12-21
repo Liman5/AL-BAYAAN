@@ -215,10 +215,9 @@ export async function saveAdminPayment(data: {
 
 export async function assignTeacherToClass(data: {
   teacherId: string;
-  classId: string;
   subject: string;
   academicYearId?: string;
-}) {
+} & ({ classId: string; classIds?: never } | { classIds: string[]; classId?: never })) {
   try {
     const res = await fetch('/api/admin/class-assignments', {
       method: 'POST',

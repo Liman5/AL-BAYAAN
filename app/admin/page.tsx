@@ -869,6 +869,7 @@ export default function AdminDashboard() {
                   }}
                   allStudents={rawStudents}
                   allTeachers={rawTeachers}
+                  allClasses={classes}
                   onRefresh={() => setRefreshKey((k) => k + 1)}
                 />
               ) : (

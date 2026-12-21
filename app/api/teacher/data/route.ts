@@ -97,7 +97,10 @@ export async function POST(request: Request) {
     const assignments = assignmentsRes.data || [];
     const homeworks = homeworksRes.data || [];
     const homeworkIds = homeworks.map((homework: any) => homework.id);
-    const classes = assignments.map((a: any) => a.classes).filter(Boolean) || [];
+    // One class can have several subjects for the same teacher.
+    const classes = [...new Map(assignments.map((assignment: any) => assignment.classes)
+      .filter((classRow: any) => classRow?.id)
+      .map((classRow: any) => [classRow.id, classRow] as const)).values()];
     const classIds = classes.map((c: any) => c.id);
 
     // 3. Élèves des classes assignées

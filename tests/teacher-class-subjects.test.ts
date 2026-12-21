@@ -24,18 +24,18 @@ test('admin assignment stores only one listed profile subject and uses the class
         assert.equal(p.get('school_id'), 'eq.school-a');
         return Response.json(p.get('id') === 'eq.teacher-a' ? [{ subjects: ['Math\u00e9matiques, Arabe', 'Anglais'] }] : []);
       case '/rest/v1/classes':
-        assert.equal(p.get('id'), 'eq.class-a');
-        return Response.json([{ academic_year_id: 'year-a' }]);
+        return Response.json(['class-a','class-b','class-c','class-old'].filter(id => (p.get('id')||'').includes(id))
+          .map(id => ({ id, academic_year_id: id === 'class-old' ? 'year-old' : 'year-a' })));
       case '/rest/v1/class_assignments':
         if (init?.method === 'POST') {
-          const row = JSON.parse(String(init.body));
-          inserts.push(row);
-          return Response.json(row, { status: 201 });
+          const rows = JSON.parse(String(init.body));
+          inserts.push(...rows);
+          return Response.json(rows, { status: 201 });
         }
         assert.equal(p.get('teacher_id'), 'eq.teacher-a');
-        assert.equal(p.get('class_id'), 'eq.class-a');
+        assert.match(p.get('class_id') || '', /^in\./);
         assert.equal(p.get('academic_year_id'), 'eq.year-a');
-        return Response.json([{ subject: ' matematique , ' }, ...inserts]);
+        return Response.json([{ subject: ' matematique , ', class_id: 'class-a' }, ...inserts]);
       default: throw Error(url.pathname);
     }
   });
@@ -59,4 +59,16 @@ test('admin assignment stores only one listed profile subject and uses the class
   assert.equal((await assign({ subject: 'Arabe' })).status, 409);
   assert.equal((await assign({ subject: 'Anglais', academicYearId: 'year-a' })).status, 200);
   assert.equal(inserts.length, 2);
+  const batch = (classIds: string[]) => assign({ classId: undefined, classIds, subject: 'Arabe' });
+  assert.equal((await batch(['class-a','class-old'])).status, 400);
+  assert.equal((await batch(['class-a','missing'])).status, 404);
+  assert.equal(inserts.length, 2);
+  const result = await batch(['class-a','class-b','class-c','class-b']);
+  assert.equal(result.status, 200);
+  const data = await result.json();
+  assert.equal(data.skippedCount, 1);
+  assert.equal(data.addedCount, 2);
+  assert.deepEqual(inserts.slice(2).map(r=>r.class_id), ['class-b','class-c']);
+  assert.equal((await (await batch(['class-a','class-b'])).json()).addedCount, 0);
+  assert.equal(inserts.length, 4);
 });
