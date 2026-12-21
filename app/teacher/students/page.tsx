@@ -2,25 +2,16 @@
 
 import { useState, useEffect } from 'react';
 import Card from '@/components/ui/card';
-import AppShell from '@/components/ui/app-shell';
+import TeacherShell from '@/components/teacher/teacher-shell';
 import AttendanceModule from '@/components/teacher/attendance-module';
 import { ClassSelector } from '@/components/teacher/class-selector';
 import AcademicYearSelector from '@/components/ui/academic-year-selector';
-import { Home, Users, FileText, BarChart3, Calendar, Search, Filter, GraduationCap, UserCheck, ClipboardCheck, Phone, IdCard } from 'lucide-react';
+import { Users, Search, Filter, UserCheck, ClipboardCheck, Phone } from 'lucide-react';
 import { getCurrentAcademicYear } from '@/lib/schoolData';
 import { getAuthUserIdFromCookie } from '@/lib/authClient';
 import { fetchTeacherClasses } from '@/services/db.service';
 import { getTeacherRoleLabel } from '@/lib/teacher';
 import { sectionPalette } from '@/lib/sections';
-
-const navItems = [
-  { label: 'Accueil', href: '/teacher/dashboard', icon: <Home size={20} /> },
-  { label: 'Élèves', href: '/teacher/students', icon: <Users size={20} /> },
-  { label: 'Exercices', href: '/teacher/exercises', icon: <FileText size={20} /> },
-  { label: 'Notes', href: '/teacher/grades', icon: <BarChart3 size={20} /> },
-  { label: 'Plan', href: '/teacher/planning', icon: <Calendar size={20} /> },
-  { label: 'Ma carte', href: '/teacher/id-card', icon: <IdCard size={20} /> }
-];
 
 const initialStudentsData: any[] = [];
 
@@ -50,7 +41,7 @@ export default function StudentsPage() {
     ? `${dbData.teacher.users.first_name || ''} ${dbData.teacher.users.last_name || ''}`.trim()
     : 'Enseignant';
   const teacherId = dbData?.teacher?.id || userId || '';
-  const teacherRoleLabel = getTeacherRoleLabel(dbData?.teacher?.gender);
+  const teacherRoleLabel = getTeacherRoleLabel(dbData?.teacher?.gender, dbData?.teacher?.staff_role);
 
   // Charger les vraies données depuis Supabase
   useEffect(() => {
@@ -121,22 +112,17 @@ export default function StudentsPage() {
   // Statistiques (vraies données uniquement)
   const displayStats = [
     { label: 'Total élèves', value: displayStudents.length, icon: <Users size={20} />, color: 'bg-emerald-50 text-emerald-700' },
-    { label: 'Actifs', value: displayStudents.length, icon: <GraduationCap size={20} />, color: 'bg-blue-50 text-blue-700' },
     { label: 'Classes', value: dbClasses.length, icon: <Filter size={20} />, color: 'bg-amber-50 text-amber-700' },
   ];
 
   return (
-    <AppShell
-      navItems={navItems}
-      title="Espace Enseignant"
-      subtitle="AL-BAYAAN"
+    <TeacherShell
       userName={teacherName}
       userRole={teacherRoleLabel}
+      userPhoto={dbData?.teacher?.photo_url}
       notifications={dbData?.notifications || []}
-      headerTitle="Mes Élèves"
-      variant="topbar"
     >
-      <div className="space-y-8">
+      <div className="min-w-0 space-y-4 sm:space-y-6">
         {/* Header */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -144,10 +130,10 @@ export default function StudentsPage() {
             <p className="mt-2 text-slate-600">
               {dbClasses.length > 0
                 ? `${dbClasses.length} classe(s) — ${displayStudents.length} élève(s)`
-                : 'Chargement des données...'}
+                : isLoading ? 'Chargement des données…' : 'Aucune classe assignée'}
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             {dbClasses.length > 1 && (
               <ClassSelector
                 classes={dbClasses.map((c: any) => ({
@@ -178,7 +164,7 @@ export default function StudentsPage() {
 
         {/* Module Appel / Présence */}
         {showAttendance && displayClass ? (
-          <Card className="border-slate-200 p-6 shadow-sm">
+          <Card className="border-slate-200 p-2.5 shadow-sm sm:p-6">
             <h3 className="mb-4 flex items-center gap-2 text-lg font-bold text-slate-900">
               <UserCheck size={18} className="text-emerald-600" />
               Appel / Présence — {displayClass.name} — {academicYear}
@@ -197,10 +183,10 @@ export default function StudentsPage() {
         ) : null}
 
         {/* Stats cards */}
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-2 sm:gap-4">
           {displayStats.map((stat) => (
-            <div key={stat.label} className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all hover:shadow-md">
-              <div className={`rounded-2xl ${stat.color} p-3`}>
+            <div key={stat.label} className="flex min-w-0 items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 sm:gap-4 sm:p-5 shadow-sm transition-all hover:shadow-md">
+              <div className={`rounded-xl ${stat.color} p-2 sm:p-3`}>
                 {stat.icon}
               </div>
               <div>
@@ -216,7 +202,8 @@ export default function StudentsPage() {
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={20} />
           <input
             type="text"
-            placeholder="Rechercher un élève par nom ou matricule..."
+            aria-label="Rechercher un élève"
+            placeholder="Nom ou matricule…"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full rounded-2xl border border-slate-200 bg-white py-3.5 pl-12 pr-4 text-sm shadow-sm outline-none transition-all focus:border-emerald-400 focus:ring-4 focus:ring-emerald-100"
@@ -271,9 +258,23 @@ export default function StudentsPage() {
           </div>
         )}
 
-        {/* Students table */}
-        <Card className="overflow-hidden border-slate-200 p-0 shadow-sm">
-          <div className="overflow-x-auto">
+        <section aria-label="Liste des élèves" className="w-full min-w-0">
+          {filteredStudents.length > 0 && <ul className="grid grid-cols-2 gap-2 sm:gap-3 md:hidden">
+            {filteredStudents.map(student => (
+              <li key={student.id + ':' + student.classId} className="min-w-0 rounded-xl border border-slate-200 bg-white p-2.5 shadow-sm sm:p-4">
+                <span className="mb-2 grid h-8 w-8 place-items-center rounded-lg bg-emerald-100 text-xs font-bold text-emerald-900" aria-hidden="true">{getInitials(student.name)}</span>
+                <p className="break-words text-sm font-semibold leading-snug text-slate-900">{student.name}</p>
+                {student.nameAr && <p className="break-words text-sm text-emerald-800" dir="rtl" lang="ar">{student.nameAr}</p>}
+                <p className="mt-1 break-words text-xs text-slate-700">{student.className}</p>
+                <p className="break-all text-xs text-slate-600">{student.matricule || 'Sans matricule'}</p>
+                <div className="mt-2 flex flex-wrap gap-1">
+                  {student.sections.map((section: any) => <span key={section.id} className="max-w-full break-words rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-700">{section.name}</span>)}
+                  <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-medium text-emerald-800">Actif</span>
+                </div>
+              </li>
+            ))}
+          </ul>}
+          <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white md:block">
             <table className="min-w-full divide-y divide-slate-100">
               <thead className="bg-slate-50">
                 <tr>
@@ -365,7 +366,7 @@ export default function StudentsPage() {
               <h3 className="text-lg font-semibold text-slate-900">Chargement des élèves...</h3>
             </div>
           )}
-        </Card>
+        </section>
 
         {/* Footer info */}
         <div className="flex items-center gap-3 rounded-2xl border border-blue-100 bg-blue-50/50 px-5 py-4 text-sm text-blue-900">
@@ -375,6 +376,6 @@ export default function StudentsPage() {
           </p>
         </div>
       </div>
-    </AppShell>
+    </TeacherShell>
   );
 }

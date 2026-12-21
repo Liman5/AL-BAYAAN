@@ -1,13 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ClipboardPenLine, LoaderCircle, Save } from 'lucide-react';
+import { ClipboardPenLine, LoaderCircle, Save, ChevronDown, Pencil } from 'lucide-react';
 import { getSessionHeaders } from '@/services/auth.service';
 
 const API = '/api/teacher/bulletin-grades';
 const columns = [
   ['inter1', 'Interro 1'], ['inter2', 'Interro 2'], ['inter3', 'Interro 3'],
-  ['dev', 'Devoir'], ['compo', 'Composition'],
+  ['dev', 'Devoir 1'], ['compo', 'Composition'],
 ] as const;
 type Field = typeof columns[number][0];
 type Grades = Partial<Record<Field, number | null>>;
@@ -18,8 +18,12 @@ type Assignment = {
 type Student = { id: string; firstName: string; lastName: string; matricule: string; grades: Grades };
 type Scale = { mode: '20' | '10' | 'custom'; custom: string };
 type Change = { score: number | null; outOf: number; previous: number | null };
+const periods = [
+  { id: 'semestre1', label: '1re période', detail: 'Bulletin du 1er semestre' },
+  { id: 'semestre2', label: '2e période', detail: 'Bulletin du 2e semestre' },
+] as const;
 const defaults = Object.fromEntries(columns.map(([field]) => [field, { mode: '20', custom: '' }])) as Record<Field, Scale>;
-const inputClass = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 focus-visible:outline-2 focus-visible:outline-emerald-600 disabled:opacity-60';
+const inputClass = 'min-h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2 py-2 sm:px-3 text-slate-900 focus-visible:outline-2 focus-visible:outline-emerald-600 disabled:opacity-60';
 
 function parseDecimal(value: string) {
   const trimmed = value.trim();
@@ -52,6 +56,7 @@ export default function TeacherBulletinGrades() {
   const [assignments, setAssignments] = useState<Assignment[] | null>(null);
   const [assignmentIndex, setAssignmentIndex] = useState(0);
   const [period, setPeriod] = useState('semestre1');
+  const [editing, setEditing] = useState<string | null>(null);
   const [students, setStudents] = useState<Student[]>([]);
   const [scales, setScales] = useState(defaults);
   const [drafts, setDrafts] = useState<Record<string, Partial<Record<Field, string>>>>({});
@@ -120,6 +125,7 @@ export default function TeacherBulletinGrades() {
     }
     if (Object.keys(changes).length === 0) {
       setDrafts(old => ({ ...old, [student.id]: {} }));
+      setEditing(null);
       setSavedNotice('Aucune modification à enregistrer.');
       return;
     }
@@ -132,6 +138,7 @@ export default function TeacherBulletinGrades() {
       });
       setStudents(old => old.map(s => s.id === student.id ? { ...s, grades: result.grades } : s));
       setDrafts(old => ({ ...old, [student.id]: {} }));
+      setEditing(null);
       setSavedNotice('Notes de ' + [student.firstName, student.lastName].filter(Boolean).join(' ') + ' enregistrées.');
     } catch (error) {
       setRowError(error instanceof Error ? error.message : 'Enregistrement impossible.');
@@ -141,12 +148,12 @@ export default function TeacherBulletinGrades() {
   }
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6" aria-labelledby="teacher-bulletin-heading">
+    <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-sm sm:p-5" aria-labelledby="teacher-bulletin-heading">
       <header className="mb-5 flex items-start gap-3">
         <span className="rounded-xl bg-emerald-50 p-2.5 text-emerald-800"><ClipboardPenLine size={22} aria-hidden="true" /></span>
         <div>
-          <h3 className="text-lg font-bold text-slate-900" id="teacher-bulletin-heading">Saisir les notes du bulletin</h3>
-          <p className="text-sm text-slate-600">Seules vos matières attribuées apparaissent ici. Les notes sont converties sur 20 pour le bulletin.</p>
+          <h3 className="text-lg font-bold text-slate-900" id="teacher-bulletin-heading">Notes du bulletin</h3>
+          <p className="text-sm text-slate-600">Les notes de vos matières attribuées sont affichées sur 20.</p>
         </div>
       </header>
       {listError ? (
@@ -156,27 +163,30 @@ export default function TeacherBulletinGrades() {
       ) : assignments === null ? <p className="text-sm text-slate-600" role="status">Chargement de vos matières…</p>
         : assignments.length === 0 ? <p className="text-sm text-slate-600">Aucune matière n’est attribuée à votre compte pour la saisie des bulletins.</p>
         : <>
-          <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
-            <label className="grid gap-1 text-sm font-medium text-slate-800">Classe et matière
+          <div className="grid min-w-0 gap-3">
+            <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-800">Classe et matière
               <select className={inputClass} value={assignmentIndex} disabled={dirty || !!saving} onChange={event => {
-                resetRows(); setScales(defaults); setAssignmentIndex(Number(event.target.value));
+                resetRows(); setEditing(null); setScales(defaults); setAssignmentIndex(Number(event.target.value));
               }}>
                 {assignments.map((a, index) => <option key={a.classId + ':' + a.academicYearId + ':' + a.subjectId} value={index}>
                   {[a.className, a.subjectName, a.academicYearName].filter(Boolean).join(' · ')}
                 </option>)}
               </select>
             </label>
-            <label className="grid gap-1 text-sm font-medium text-slate-800">Période
-              <select className={inputClass} value={period} disabled={dirty || !!saving}
-                onChange={event => { resetRows(); setScales(defaults); setPeriod(event.target.value); }}>
-                <option value="semestre1">1er semestre</option><option value="semestre2">2e semestre</option>
-              </select>
-            </label>
+            <div className="grid grid-cols-2 gap-2" role="group" aria-label="Période du bulletin">
+              {periods.map(item => <button key={item.id} type="button" aria-pressed={period === item.id}
+                disabled={dirty || !!saving} className="min-h-11 rounded-xl border border-slate-200 px-2 text-sm font-semibold text-slate-700 aria-pressed:border-emerald-300 aria-pressed:bg-emerald-50 aria-pressed:text-emerald-950 disabled:opacity-60"
+                onClick={() => { if (period !== item.id) { resetRows(); setEditing(null); setScales(defaults); setPeriod(item.id); } }}>{item.label}</button>)}
+            </div>
+            <p className="text-xs font-medium text-slate-600">{periods.find(item => item.id === period)?.detail}</p>
           </div>
 
           {assignment?.includedInBulletin === false && <p className="mt-3 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">Matière hors bulletin officiel : les notes sont enregistrées mais n’entrent pas dans sa moyenne.</p>}
-          <fieldset className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3" disabled={dirty || !!saving}>
-            <legend className="px-1 text-sm font-semibold text-slate-900">Barème de saisie</legend>
+          <details className="mt-3 rounded-xl border border-slate-200 bg-slate-50 px-2.5 sm:px-3">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold text-slate-900">
+              Barème de saisie <ChevronDown size={16} aria-hidden="true" />
+            </summary>
+            <fieldset className="min-w-0 pb-3" disabled={dirty || !!saving} aria-label="Choix des barèmes de saisie">
             <p className="mb-3 text-xs text-slate-600">Choisissez-le avant de saisir. Il ne modifie ni les notes déjà enregistrées ni les coefficients.</p>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
               {columns.map(([field, label]) => <div key={field} className="min-w-0">
@@ -193,7 +203,8 @@ export default function TeacherBulletinGrades() {
                   onChange={event => setScales(old => ({ ...old, [field]: { ...old[field], custom: event.target.value } }))} />}
               </div>)}
             </div>
-          </fieldset>
+            </fieldset>
+          </details>
 
           {dirty && <p className="mt-3 text-xs text-slate-600">Enregistrez ou annulez les modifications en cours avant de changer de matière, de période ou de barème.</p>}
           {rowError && <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-red-800" role="alert">{rowError}
@@ -204,16 +215,28 @@ export default function TeacherBulletinGrades() {
           {loadingRows ? <p className="py-4 text-sm text-slate-600" role="status">Chargement des élèves…</p>
             : !students.length && !rowError ? <p className="py-4 text-sm text-slate-600">Aucun élève inscrit dans cette classe.</p>
             : <div className="mt-4 space-y-3">
+              {students.length > 0 && !students.some(student => columns.some(([field]) => student.grades[field] != null)) &&
+                <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Aucune note enregistrée pour cette classe, cette matière et cette période.</p>}
               {students.map(student => {
                 const name = [student.firstName, student.lastName].filter(Boolean).join(' ') || student.matricule;
                 const row = drafts[student.id] || {};
                 const modified = Object.keys(row).length > 0;
-                return <form key={student.id} className="rounded-xl border border-slate-200 p-3"
+                return <form key={student.id} className="min-w-0 rounded-xl border border-slate-200 p-2.5 sm:p-3"
                   onSubmit={event => { event.preventDefault(); void save(student); }}>
-                  <div className="mb-2 flex flex-wrap items-baseline gap-x-2">
-                    <p className="font-semibold text-slate-900">{name}</p>
-                    <span className="text-xs text-slate-500">{student.matricule}</span>
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <div className="min-w-0 break-words"><p className="text-sm font-semibold text-slate-900">{name}</p>
+                    <span className="text-xs text-slate-600">{student.matricule}</span></div>
+                    {editing !== student.id && <button type="button" className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 disabled:opacity-50"
+                      disabled={dirty || !!saving} onClick={() => { setEditing(student.id); setSavedNotice(''); }} aria-label={'Modifier les notes de ' + name}>
+                      <Pencil size={14} aria-hidden="true" /> Modifier
+                    </button>}
                   </div>
+                  {editing !== student.id ? <dl className="grid grid-cols-5 gap-1">
+                    {columns.map(([field, label]) => <div key={field} className="min-w-0 rounded-md bg-slate-50 px-0.5 py-2 text-center sm:px-2">
+                      <dt className="break-words text-[10px] text-slate-600 sm:text-xs" title={label}>{field === 'compo' ? 'Compo.' : label}</dt>
+                      <dd className="mt-1 break-words text-xs font-bold leading-tight text-slate-900 sm:text-sm">{student.grades[field] == null ? '—' : show(student.grades[field]!)}</dd>
+                    </div>)}
+                  </dl> : <>
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
                     {columns.map(([field, label]) => {
                       const value = row[field];
@@ -243,14 +266,15 @@ export default function TeacherBulletinGrades() {
                       </div>;
                     })}
                   </div>
-                  {modified && <div className="mt-3 flex flex-wrap justify-end gap-2">
+                  <div className="mt-3 flex flex-wrap justify-end gap-2">
                     <button type="button" disabled={!!saving} className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-700"
-                      onClick={() => { setDrafts(old => ({ ...old, [student.id]: {} })); setRowError(''); }}>Annuler la ligne</button>
-                    <button type="submit" disabled={!!saving} className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-60">
+                      onClick={() => { setDrafts(old => ({ ...old, [student.id]: {} })); setRowError(''); setEditing(null); }}>Annuler</button>
+                    <button type="submit" disabled={!!saving || !modified} className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-60">
                       {saving === student.id ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : <Save size={16} aria-hidden="true" />}
                       {saving === student.id ? 'Enregistrement…' : 'Enregistrer'}
                     </button>
-                  </div>}
+                  </div>
+                  </>}
                 </form>;
               })}
             </div>}

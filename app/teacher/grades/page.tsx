@@ -2,22 +2,13 @@
 
 import { useState, useEffect } from 'react';
 import Card from '@/components/ui/card';
-import AppShell from '@/components/ui/app-shell';
+import TeacherShell from '@/components/teacher/teacher-shell';
 import { ClassSelector } from '@/components/teacher/class-selector';
-import { Home, Users, FileText, BarChart3, Calendar, Download, TrendingUp, TrendingDown, Minus, IdCard } from 'lucide-react';
+import { Users, FileText, BarChart3, TrendingUp, TrendingDown, Minus } from 'lucide-react';
 import { getAuthUserIdFromCookie } from '@/lib/authClient';
 import { fetchTeacherClasses, fetchTeacherGrades, fetchTeacherHomeworks } from '@/services/db.service';
 import { getTeacherRoleLabel } from '@/lib/teacher';
 import TeacherBulletinGrades from '@/components/teacher/teacher-bulletin-grades';
-
-const navItems = [
-  { label: 'Accueil', href: '/teacher/dashboard', icon: <Home size={20} /> },
-  { label: 'Élèves', href: '/teacher/students', icon: <Users size={20} /> },
-  { label: 'Exercices', href: '/teacher/exercises', icon: <FileText size={20} /> },
-  { label: 'Notes', href: '/teacher/grades', icon: <BarChart3 size={20} /> },
-  { label: 'Plan', href: '/teacher/planning', icon: <Calendar size={20} /> },
-  { label: 'Ma carte', href: '/teacher/id-card', icon: <IdCard size={20} /> }
-];
 
 function getInitials(name: string) {
   return name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
@@ -49,12 +40,10 @@ export default function GradesPage() {
   const [selectedClassId, setSelectedClassId] = useState('');
   const [isLoading, setIsLoading] = useState(true);
 
-  const userId = typeof window !== 'undefined' ? getAuthUserIdFromCookie() : null;
-
   const teacherName = dbData?.teacher?.users
     ? `${dbData.teacher.users.first_name || ''} ${dbData.teacher.users.last_name || ''}`.trim()
     : '';
-  const teacherRoleLabel = getTeacherRoleLabel(dbData?.teacher?.gender);
+  const teacherRoleLabel = getTeacherRoleLabel(dbData?.teacher?.gender, dbData?.teacher?.staff_role);
 
   useEffect(() => {
     async function loadFromDb() {
@@ -132,28 +121,20 @@ export default function GradesPage() {
   ];
 
   return (
-    <AppShell
-      navItems={navItems}
-      title="Espace Enseignant"
-      subtitle="AL-BAYAAN"
+    <TeacherShell
       userName={teacherName}
       userRole={teacherRoleLabel}
+      userPhoto={dbData?.teacher?.photo_url}
       notifications={dbData?.notifications || []}
-      headerTitle="Notes et Évaluations"
-      variant="topbar"
     >
       <div className="space-y-6">
-        {/* Header actions */}
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <h2 className="text-2xl sm:text-3xl font-bold text-slate-900">Gestion des Notes</h2>
-            <p className="mt-2 text-slate-600">
-              {dbClasses.length > 0
-                ? `${dbClasses.length} classe(s) — ${filteredStudents.length} élève(s) — ${totalGrades} note(s)`
-                : isLoading ? 'Chargement...' : 'Aucune classe assignée'}
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
+        <header>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Notes et évaluations</h1>
+          <p className="mt-1 text-sm text-slate-600">Consultez les notes du bulletin par classe, matière et période.</p>
+        </header>
+        <TeacherBulletinGrades />
+        <details className="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-3 sm:p-4">
+          <summary className="cursor-pointer text-sm font-semibold text-emerald-950">Autres notes de devoirs et d’exercices</summary>
             {dbClasses.length > 1 && (
               <ClassSelector
                 classes={dbClasses.map((c: any) => ({
@@ -166,29 +147,20 @@ export default function GradesPage() {
                 label="Classe"
               />
             )}
-            <button className="inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-600 to-emerald-700 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-emerald-600/20 transition-all hover:shadow-xl hover:shadow-emerald-600/30 hover:-translate-y-0.5">
-              <Download size={18} />
-              Exporter
-            </button>
-          </div>
-        </div>
-
         {/* Stats */}
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="mt-3 grid grid-cols-2 gap-2 xl:grid-cols-4">
           {stats.map((stat) => (
-            <div key={stat.label} className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all hover:shadow-md">
+            <div key={stat.label} className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-white p-2.5 sm:p-4 shadow-sm transition-all hover:shadow-md">
               <div className={`rounded-2xl ${stat.color} p-3`}>
                 {stat.icon}
               </div>
               <div>
                 <p className="text-sm text-slate-600">{stat.label}</p>
-                <p className="text-2xl font-bold text-slate-900">{stat.value}</p>
+                <p className="text-lg font-bold text-slate-900">{stat.value}</p>
               </div>
             </div>
           ))}
         </div>
-
-        <TeacherBulletinGrades />
 
         {/* Tableau des notes par élève */}
         <Card className="overflow-hidden border-slate-200 p-0 shadow-sm">
@@ -323,7 +295,8 @@ export default function GradesPage() {
             </div>
           </Card>
         )}
+        </details>
       </div>
-    </AppShell>
+    </TeacherShell>
   );
 }

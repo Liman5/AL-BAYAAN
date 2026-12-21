@@ -2,24 +2,15 @@
 
 import { useState, useEffect } from 'react';
 import Card from '@/components/ui/card';
-import AppShell from '@/components/ui/app-shell';
+import TeacherShell from '@/components/teacher/teacher-shell';
 import HomeworkGradesModule from '@/components/teacher/homework-grades-module';
 import { ClassSelector } from '@/components/teacher/class-selector';
 import AcademicYearSelector from '@/components/ui/academic-year-selector';
-import { Home, Users, FileText, BarChart3, Calendar, Plus, Clock, Users2, CheckCircle2, MoreHorizontal, PenSquare, NotebookPen, IdCard } from 'lucide-react';
+import { FileText, Plus, Clock, Users2, CheckCircle2, MoreHorizontal, PenSquare, NotebookPen } from 'lucide-react';
 import { getCurrentAcademicYear } from '@/lib/schoolData';
 import { getAuthUserIdFromCookie } from '@/lib/authClient';
 import { fetchTeacherClasses, fetchTeacherHomeworks } from '@/services/db.service';
 import { getTeacherRoleLabel } from '@/lib/teacher';
-
-const navItems = [
-  { label: 'Accueil', href: '/teacher/dashboard', icon: <Home size={20} /> },
-  { label: 'Élèves', href: '/teacher/students', icon: <Users size={20} /> },
-  { label: 'Exercices', href: '/teacher/exercises', icon: <FileText size={20} /> },
-  { label: 'Notes', href: '/teacher/grades', icon: <BarChart3 size={20} /> },
-  { label: 'Plan', href: '/teacher/planning', icon: <Calendar size={20} /> },
-  { label: 'Ma carte', href: '/teacher/id-card', icon: <IdCard size={20} /> }
-];
 
 function formatDate(dateStr: string) {
   const date = new Date(dateStr);
@@ -53,7 +44,7 @@ export default function ExercisesPage() {
     ? `${dbData.teacher.users.first_name || ''} ${dbData.teacher.users.last_name || ''}`.trim()
     : '';
   const teacherId = dbData?.teacher?.id || userId || '';
-  const teacherRoleLabel = getTeacherRoleLabel(dbData?.teacher?.gender);
+  const teacherRoleLabel = getTeacherRoleLabel(dbData?.teacher?.gender, dbData?.teacher?.staff_role);
 
   useEffect(() => {
     async function loadFromDb() {
@@ -140,17 +131,13 @@ export default function ExercisesPage() {
   ];
 
   return (
-    <AppShell
-      navItems={navItems}
-      title="Espace Enseignant"
-      subtitle="AL-BAYAAN"
+    <TeacherShell
       userName={teacherName}
       userRole={teacherRoleLabel}
+      userPhoto={dbData?.teacher?.photo_url}
       notifications={dbData?.notifications || []}
-      headerTitle="Mes Exercices"
-      variant="topbar"
     >
-      <div className="space-y-8">
+      <div className="min-w-0 space-y-4 sm:space-y-6">
         {/* Header */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -161,7 +148,7 @@ export default function ExercisesPage() {
                 : isLoading ? 'Chargement...' : 'Aucune classe assignée'}
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             {dbClasses.length > 1 && (
               <ClassSelector
                 classes={dbClasses.map((c: any) => ({
@@ -186,9 +173,9 @@ export default function ExercisesPage() {
         </div>
 
         {/* Stats */}
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-4">
           {stats.map((stat) => (
-            <div key={stat.label} className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all hover:shadow-md">
+            <div key={stat.label} className="flex min-w-0 items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-5 transition-all hover:shadow-md">
               <div className={`rounded-2xl ${stat.color} p-3`}>
                 {stat.icon}
               </div>
@@ -228,7 +215,7 @@ export default function ExercisesPage() {
 
         {/* Exercises grid */}
         {displayExercises.length > 0 ? (
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {displayExercises.map((exercise: any) => {
               const remiseColors = getRemiseColor(exercise.submitted || 0, exercise.total || 0);
               const progress = exercise.total > 0 ? Math.round((exercise.submitted / exercise.total) * 100) : 0;
@@ -314,6 +301,6 @@ export default function ExercisesPage() {
           </div>
         )}
       </div>
-    </AppShell>
+    </TeacherShell>
   );
 }

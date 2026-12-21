@@ -13,7 +13,7 @@ export async function POST(request: Request) {
     if (!guard.ok) return guard.response;
     const { supabase: db, teacherId, userId } = guard;
     const [teacherResult, staffAttendance, assignments] = await Promise.all([
-      db.from('teacher_profiles').select('id,gender,matricule,photo_url,staff_role,users(first_name,last_name)')
+      db.from('teacher_profiles').select('id,gender,matricule,photo_url,staff_role,users(first_name,last_name,avatar_url)')
         .eq('id', teacherId).single(),
       loadStaffAttendance(db, userId),
       loadTeacherClassScope(db, teacherId),
@@ -23,7 +23,8 @@ export async function POST(request: Request) {
       ...row.classes, academic_years: row.academic_years,
     }])).values()];
     const classIds = classes.map(row => row.id);
-    const teacher = { ...teacherResult.data, subjects: [...new Set(assignments.map(row => row.subject))] };
+    const teacherUser = Array.isArray(teacherResult.data.users) ? teacherResult.data.users[0] : teacherResult.data.users;
+    const teacher = { ...teacherResult.data, photo_url: teacherResult.data.photo_url || teacherUser?.avatar_url || null, subjects: [...new Set(assignments.map(row => row.subject))] };
     if (!classIds.length) return respond({ success: true, data: {
       teacher, staffAttendance, sections: [], classes, assignments, students: [], homeworks: [],
       grades: [], attendance: [], submissions: [], notifications: [],

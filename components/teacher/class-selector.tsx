@@ -19,18 +19,19 @@ export const ClassSelector: React.FC<ClassSelectorProps> = ({
   const selectedClass = classes.find((c) => c.id === selectedClassId);
 
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex min-w-0 max-w-full items-center gap-2">
       <div className="flex items-center gap-2">
         <div className="rounded-xl bg-blue-50 p-2.5">
           <BookOpen size={18} className="text-blue-600" />
         </div>
         <span className="text-sm font-medium text-slate-600 hidden sm:block">{label}:</span>
       </div>
-      <div className="relative">
+      <div className="relative min-w-0">
         <select
+          aria-label={label}
           value={selectedClassId}
           onChange={(e) => onSelectClass(e.target.value)}
-          className="appearance-none rounded-xl border border-slate-200 bg-white py-2.5 pl-4 pr-10 text-sm font-semibold text-slate-900 shadow-sm outline-none transition-all focus:border-blue-400 focus:ring-4 focus:ring-blue-100 cursor-pointer"
+          className="w-full appearance-none rounded-xl border border-slate-200 bg-white py-2.5 pl-4 pr-10 text-sm font-semibold text-slate-900 shadow-sm outline-none transition-all focus:border-blue-400 focus:ring-4 focus:ring-blue-100 cursor-pointer"
         >
           <option value="">Toutes mes classes</option>
           {classes.map((cls) => (

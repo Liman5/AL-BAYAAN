@@ -2,22 +2,13 @@
 
 import { useState, useEffect } from 'react';
 import Card from '@/components/ui/card';
-import AppShell from '@/components/ui/app-shell';
+import TeacherShell from '@/components/teacher/teacher-shell';
 import { ClassSelector } from '@/components/teacher/class-selector';
 import AcademicYearSelector from '@/components/ui/academic-year-selector';
-import { Home, Users, FileText, BarChart3, Calendar, Plus, Clock, MapPin, PenSquare, Trash2, ChevronLeft, ChevronRight, BookOpen, IdCard } from 'lucide-react';
+import { Calendar, Plus, Clock, MapPin, PenSquare, Trash2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { getAuthUserIdFromCookie } from '@/lib/authClient';
 import { fetchTeacherSchedules, fetchTeacherClasses, saveTeacherSchedule } from '@/services/db.service';
 import { getTeacherRoleLabel } from '@/lib/teacher';
-
-const navItems = [
-  { label: 'Accueil', href: '/teacher/dashboard', icon: <Home size={20} /> },
-  { label: 'Élèves', href: '/teacher/students', icon: <Users size={20} /> },
-  { label: 'Exercices', href: '/teacher/exercises', icon: <FileText size={20} /> },
-  { label: 'Notes', href: '/teacher/grades', icon: <BarChart3 size={20} /> },
-  { label: 'Plan', href: '/teacher/planning', icon: <Calendar size={20} /> },
-  { label: 'Ma carte', href: '/teacher/id-card', icon: <IdCard size={20} /> }
-];
 
 const daysOrder = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
@@ -34,6 +25,7 @@ export default function PlanningPage() {
   const [dbSchedules, setDbSchedules] = useState<any[]>([]);
   const [dbClasses, setDbClasses] = useState<any[]>([]);
   const [dbTeacher, setDbTeacher] = useState<any>(null);
+  const [notifications, setNotifications] = useState<Array<{id: number; message: string; time: string}>>([]);
   const [selectedClassId, setSelectedClassId] = useState('');
   const [loading, setLoading] = useState(true);
   // Formulaire d'ajout cours
@@ -48,7 +40,7 @@ export default function PlanningPage() {
   });
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
-  const teacherRoleLabel = getTeacherRoleLabel(dbTeacher?.gender);
+  const teacherRoleLabel = getTeacherRoleLabel(dbTeacher?.gender, dbTeacher?.staff_role);
 
   useEffect(() => {
     async function loadFromDb() {
@@ -61,6 +53,7 @@ export default function PlanningPage() {
         const result = await fetchTeacherClasses(null, uid);
         if (result.teacher) {
           setDbTeacher(result.teacher);
+          setNotifications(result.notifications);
           setDbClasses(result.classes || []);
           const schedules = await fetchTeacherSchedules(result.teacher.id);
           setDbSchedules(schedules || []);
@@ -128,17 +121,14 @@ export default function PlanningPage() {
   }
 
   return (
-    <AppShell
-      navItems={navItems}
-      title="Espace Enseignant"
-      subtitle="AL-BAYAAN"
+    <TeacherShell
       userName={teacherName || 'Enseignant'}
       userRole={teacherRoleLabel}
-      notifications={[]}
-      headerTitle="Mon Planning"
-      variant="topbar"
+      userPhoto={dbTeacher?.photo_url}
+      notifications={notifications}
     >
-      <div className="space-y-8">
+      <div className="min-w-0 space-y-4 sm:space-y-6">
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Mon planning</h1>
         {/* Message */}
         {msg && (
           <div className={`p-4 rounded-xl border flex items-center gap-3 text-sm ${
@@ -151,7 +141,7 @@ export default function PlanningPage() {
         {/* Formulaire ajout cours */}
         {showForm && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setShowForm(false)}>
-            <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
               <h3 className="text-xl font-bold text-slate-900 mb-4">Ajouter un cours au planning</h3>
               <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-3">
@@ -160,7 +150,7 @@ export default function PlanningPage() {
                     <select
                       value={formData.day_of_week}
                       onChange={(e) => setFormData({ ...formData, day_of_week: e.target.value })}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                      className="w-full min-w-0 px-3 py-2 border border-slate-300 rounded-lg text-sm"
                     >
                       {daysOrder.map((d) => <option key={d} value={d}>{d}</option>)}
                     </select>
@@ -170,7 +160,7 @@ export default function PlanningPage() {
                     <select
                       value={formData.class_id}
                       onChange={(e) => setFormData({ ...formData, class_id: e.target.value })}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                      className="w-full min-w-0 px-3 py-2 border border-slate-300 rounded-lg text-sm"
                     >
                       <option value="">Sélectionner...</option>
                       {dbClasses.map((c: any) => (
@@ -180,14 +170,14 @@ export default function PlanningPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1">Début</label>
                     <input
                       type="time"
                       value={formData.start_time}
                       onChange={(e) => setFormData({ ...formData, start_time: e.target.value })}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                      className="w-full min-w-0 px-3 py-2 border border-slate-300 rounded-lg text-sm"
                     />
                   </div>
                   <div>
@@ -196,7 +186,7 @@ export default function PlanningPage() {
                       type="time"
                       value={formData.end_time}
                       onChange={(e) => setFormData({ ...formData, end_time: e.target.value })}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                      className="w-full min-w-0 px-3 py-2 border border-slate-300 rounded-lg text-sm"
                     />
                   </div>
                   <div>
@@ -206,7 +196,7 @@ export default function PlanningPage() {
                       value={formData.room_number}
                       onChange={(e) => setFormData({ ...formData, room_number: e.target.value })}
                       placeholder="301"
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                      className="w-full min-w-0 px-3 py-2 border border-slate-300 rounded-lg text-sm"
                     />
                   </div>
                 </div>
@@ -218,7 +208,7 @@ export default function PlanningPage() {
                     value={formData.subject}
                     onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
                     placeholder="Mathématiques"
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                    className="w-full min-w-0 px-3 py-2 border border-slate-300 rounded-lg text-sm"
                   />
                 </div>
 
@@ -252,7 +242,7 @@ export default function PlanningPage() {
                 : loading ? 'Chargement...' : 'Aucun cours planifié'}
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             {dbClasses.length > 1 && (
               <ClassSelector
                 classes={dbClasses.map((c: any) => ({ id: c.id, name: c.name }))}
@@ -365,6 +355,6 @@ export default function PlanningPage() {
           </div>
         )}
       </div>
-    </AppShell>
+    </TeacherShell>
   );
 }

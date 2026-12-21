@@ -3,23 +3,14 @@
 import Card from '@/components/ui/card';
 import Link from 'next/link';
 import TeacherAttendancePanel from '@/components/shared/teacher-attendance-panel';
-import AppShell from '@/components/ui/app-shell';
+import TeacherShell from '@/components/teacher/teacher-shell';
 import AcademicYearSelector from '@/components/ui/academic-year-selector';
 import { ClassSelector } from '@/components/teacher/class-selector';
-import { Home, Users, FileText, BarChart3, Calendar, Plus, CheckCircle2, TrendingUp, BookOpen, IdCard } from 'lucide-react';
+import { Users, FileText, BarChart3, Calendar, CheckCircle2, TrendingUp, BookOpen, IdCard } from 'lucide-react';
 import { getAuthUserIdFromCookie } from '@/lib/authClient';
 import { fetchTeacherDashboardSummary, computeStudentAverage, computeAttendanceSummary } from '@/services/db.service';
 import { getTeacherRoleLabel } from '@/lib/teacher';
 import { useEffect, useState } from 'react';
-
-const navItems = [
-  { label: 'Accueil', href: '/teacher/dashboard', icon: <Home size={20} /> },
-  { label: 'Élèves', href: '/teacher/students', icon: <Users size={20} /> },
-  { label: 'Exercices', href: '/teacher/exercises', icon: <FileText size={20} /> },
-  { label: 'Notes', href: '/teacher/grades', icon: <BarChart3 size={20} /> },
-  { label: 'Plan', href: '/teacher/planning', icon: <Calendar size={20} /> },
-  { label: 'Ma carte', href: '/teacher/id-card', icon: <IdCard size={20} /> }
-];
 
 export default function TeacherDashboardPage() {
   // Données réelles Supabase UNIQUEMENT
@@ -155,25 +146,28 @@ export default function TeacherDashboardPage() {
     });
 
   return (
-    <AppShell
-      navItems={navItems}
-      title="Espace Enseignant"
-      subtitle="AL-BAYAAN"
+    <TeacherShell
       userName={displayName || 'Enseignant'}
-      userPhoto={photo}
-      onUserPhotoError={() => setFailedPhoto(photo)}
       userRole={teacherRoleLabel}
+      userPhoto={photo}
       notifications={dbData?.notifications || []}
-      headerTitle="Tableau de Bord"
-      variant="topbar"
     >
-      <div className="space-y-8">
+      <div className="min-w-0 space-y-4 sm:space-y-6">
+        {loadedFromDb && dbData?.teacher && <Card className="flex min-w-0 items-center gap-3 border-emerald-100 bg-gradient-to-br from-emerald-50 via-white to-white p-3.5 shadow-sm sm:p-5">
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-emerald-100 text-lg font-bold text-emerald-900 sm:h-20 sm:w-20">
+            {photo ? <img className="h-full w-full object-cover" src={photo} alt="Photo de profil enseignant" onError={() => setFailedPhoto(photo)} /> : initials || <IdCard size={24} aria-hidden="true" />}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">Mon profil AL-BAYAAN</p>
+            <p className="break-words text-lg font-bold text-slate-900">{displayName || teacherRoleLabel}</p>
+            <p className="text-sm text-slate-600">{teacherRoleLabel}{dbData.teacher.matricule ? " · " + dbData.teacher.matricule : ""}</p>
+            {profileSubjects.length > 0 && <p className="mt-1 text-sm text-slate-600">{profileSubjects.join(", ")}</p>}
+          </div>
+        </Card>}
         {/* Header avec sélecteur année scolaire + sélecteur classe */}
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <h2 className="text-2xl sm:text-3xl font-bold text-slate-900">
-              Bienvenue, <span className="bg-gradient-to-r from-emerald-700 to-emerald-500 bg-clip-text text-transparent">{displayName || 'Enseignant'}</span>
-            </h2>
+            <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">Tableau de bord</h1>
             <p className="mt-2 text-slate-600">
               {dbClasses.length > 0
                 ? `${dbClasses.length} classe(s) — ${dbStudents.length} élève(s)`
@@ -201,32 +195,20 @@ export default function TeacherDashboardPage() {
         {profileFailed && <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           Impossible de charger votre profil enseignant. <Link href="/auth/login" className="font-semibold underline">Reconnectez-vous</Link>.
         </p>}
-        {loadedFromDb && dbData?.teacher && <Card className="flex flex-wrap items-center gap-4 border-emerald-100 p-4 shadow-sm sm:p-5">
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-emerald-100 text-lg font-bold text-emerald-900 sm:h-20 sm:w-20">
-            {photo ? <img className="h-full w-full object-cover" src={photo} alt="Photo de votre carte AL-BAYAAN" onError={() => setFailedPhoto(photo)} /> : initials || <IdCard size={24} aria-hidden="true" />}
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">Mon profil AL-BAYAAN</p>
-            <p className="break-words text-lg font-bold text-slate-900">{displayName || teacherRoleLabel}</p>
-            <p className="text-sm text-slate-600">{teacherRoleLabel}{dbData.teacher.matricule ? " · " + dbData.teacher.matricule : ""}</p>
-            {profileSubjects.length > 0 && <p className="mt-1 text-sm text-slate-600">{profileSubjects.join(", ")}</p>}
-          </div>
-          <Link href="/teacher/id-card" className="rounded-xl border border-emerald-200 px-3 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-50">Ma carte</Link>
-        </Card>}
         {/* Stats grid */}
-        <div className="grid gap-4 sm:gap-6 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 sm:gap-4 xl:grid-cols-4">
           {displayStats.map((stat) => (
             <div
               key={stat.label}
-              className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
+              className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-3 sm:p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
             >
               <div className={`absolute right-0 top-0 h-24 w-24 translate-x-8 -translate-y-8 rounded-full bg-gradient-to-br ${stat.gradient} opacity-10 transition-transform duration-500 group-hover:scale-150`} />
-              <div className="relative flex items-center justify-between">
+              <div className="relative flex min-w-0 items-start justify-between gap-1.5">
                 <div>
-                  <p className="text-sm font-medium text-slate-600">{stat.label}</p>
-                  <p className="mt-2 text-3xl font-bold text-slate-900">{stat.value}</p>
+                  <p className="text-xs font-medium text-slate-600 sm:text-sm">{stat.label}</p>
+                  <p className="mt-1 text-xl font-bold sm:text-3xl text-slate-900">{stat.value}</p>
                 </div>
-                <div className={`rounded-2xl ${stat.bg} p-3 text-slate-700 shadow-sm`}>
+                <div className={`rounded-2xl ${stat.bg} p-1.5 text-slate-700 sm:p-3`}>
                   {stat.icon}
                 </div>
               </div>
@@ -247,9 +229,9 @@ export default function TeacherDashboardPage() {
             </span>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             <div
-              className={`rounded-xl px-4 py-3 ${
+              className={`col-span-2 rounded-xl px-3 py-3 sm:col-span-1 ${
                 myTodayStatus === 'present'
                   ? 'bg-emerald-50'
                   : myTodayStatus === 'late'
@@ -354,9 +336,9 @@ export default function TeacherDashboardPage() {
         <TeacherAttendancePanel mode="teacher" />
 
         {/* Main content 2 columns */}
-        <div className="grid gap-8 lg:grid-cols-3">
+        <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           {/* Left column - 2/3 */}
-          <div className="space-y-8 lg:col-span-2">
+          <div className="min-w-0 space-y-4">
             {/* Classes réelles */}
             <Card className="border-slate-200 shadow-sm">
               <div className="mb-5 flex items-center justify-between">
@@ -366,13 +348,13 @@ export default function TeacherDashboardPage() {
                 </span>
               </div>
               {displayClasses.length > 0 ? (
-                <div className="space-y-3">
+                <div className="grid gap-2 sm:grid-cols-2">
                   {displayClasses.map((classe: any) => (
                     <div
                       key={classe.id}
-                      className="group flex items-center justify-between rounded-2xl border border-slate-100 bg-slate-50/50 p-4 transition-all duration-300 hover:border-emerald-200 hover:bg-white hover:shadow-md cursor-pointer"
+                      className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 p-3"
                     >
-                      <div className="flex flex-1 items-center gap-4">
+                      <div className="flex min-w-0 flex-1 items-center gap-2">
                         <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-100 to-teal-50 text-emerald-700 font-bold">
                           {classe.name.split(' ')[0]}
                         </div>
@@ -381,13 +363,9 @@ export default function TeacherDashboardPage() {
                           <p className="text-sm text-slate-600">{classe.subject}</p>
                         </div>
                       </div>
-                      <div className="hidden sm:block text-center px-4">
-                        <p className="text-2xl font-bold text-emerald-700">{classe.students}</p>
+                      <div className="text-center">
+                        <p className="text-base font-bold text-emerald-700">{classe.students}</p>
                         <p className="text-xs text-slate-500">élèves</p>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-xs text-slate-500">Prochain cours</p>
-                        <p className="text-sm font-medium text-slate-900">À planifier</p>
                       </div>
                     </div>
                   ))}
@@ -572,6 +550,6 @@ export default function TeacherDashboardPage() {
           </div>
         </div>
       </div>
-    </AppShell>
+    </TeacherShell>
   );
 }
