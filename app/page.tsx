@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
+import InstallAndroidApp from '@/components/public/install-android-app';
 import { useEffect, useState } from 'react';
 import { useSiteImages } from '@/components/providers/site-images-provider';
 import {
@@ -459,6 +460,7 @@ export default function HomePage() {
 
       {/* ================= HERO ================= */}
       <section className="relative isolate overflow-hidden bg-emerald-950">
+        <InstallAndroidApp className="absolute right-4 top-3 z-10 sm:right-6" />
         <Image
           src={images.hero}
           alt="Élèves en classe à l’Institut Islamique AL-BAYAAN"

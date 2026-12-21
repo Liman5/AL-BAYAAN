@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import InstallAndroidApp from '@/components/public/install-android-app';
 import { FormEvent, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { signIn, signInWithMatricule, resetPasswordWithParentVerification } from '@/services/auth.service';
@@ -249,7 +250,8 @@ export default function LoginPage() {
 
   return (
     <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-gradient-to-br from-emerald-950 via-slate-900 to-slate-950 px-4 py-16">
-      {/* Décorations d'arrière-plan */}
+      <InstallAndroidApp className="absolute right-4 top-3 z-10 sm:right-6" />
+      {/* Décorations d’arrière-plan */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute -top-24 -right-24 h-96 w-96 rounded-full bg-emerald-500/20 blur-3xl" />
         <div className="absolute -bottom-24 -left-24 h-96 w-96 rounded-full bg-amber-500/10 blur-3xl" />
