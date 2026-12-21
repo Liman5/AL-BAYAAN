@@ -1,5 +1,5 @@
 import { HAS_SUPABASE } from '@/lib/env';
-import { forgetAndroidSession, getAndroidActivity, isAndroidPortalClient } from '@/lib/authClient';
+import { clearAndroidTeacherReturn, forgetAndroidSession, getAndroidActivity, isAndroidPortalClient } from '@/lib/authClient';
 import { isPrivateWorkspace } from '@/lib/androidSession';
 import { isDirectionRole, type LoginWorkspace } from '@/lib/workspaceLogin';
 
@@ -99,6 +99,7 @@ export async function signIn(identifier: string, password: string, newPassword?:
       }
     }
 
+    if (workspace !== 'direction' && isAndroidPortalClient()) clearAndroidTeacherReturn();
     return {
       data: { user: result.user, session: result.session, directionRole: result.directionRole as unknown },
       error: null,
@@ -141,6 +142,7 @@ export async function signInWithMatricule(matricule: string, password: string) {
         access_token: session.access_token, refresh_token: session.refresh_token,
       });
       if (error) return { data: null, error: { message: 'Impossible d’ouvrir la session.' } };
+      clearAndroidTeacherReturn();
     }
     return { data: result.data, error: null };
   } catch (err: any) {

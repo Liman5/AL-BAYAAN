@@ -1,6 +1,16 @@
 const nextConfig = {
   reactStrictMode: true,
+  async headers() {
+    // Let the Android WebView reuse ordinary static assets, never private data.
+    const privatePaths = ['/api/admin/:path*', '/api/teacher/:path*', '/api/parent/:path*', '/api/student/:path*',
+      '/api/auth/:path*', '/admin/:path*', '/teacher/:path*', '/parent/:path*', '/student/:path*'];
+    return privatePaths.map(source => ({
+      source,
+      headers: [{ key: 'Cache-Control', value: 'private, no-store' }],
+    }));
+  },
   images: {
+    qualities: [60, 75],
     remotePatterns: [
       {
         protocol: 'https',

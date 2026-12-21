@@ -1,70 +1,51 @@
-import { promises as fs } from 'fs';
-import path from 'path';
 import { NextRequest, NextResponse } from 'next/server';
-import { SITE_IMAGE_SLOTS, type SiteImageMap } from '@/lib/siteImages';
+import { requireVerifiedAdmin } from '@/lib/verifiedAdmin';
+import {
+  readSiteImageOverrides, SiteImageConfigurationError,
+  validateSiteImageOverrides, writeSiteImageOverrides,
+} from '@/lib/siteImageStorage';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const DATA_DIR = path.join(process.cwd(), 'data');
-const DATA_FILE = path.join(DATA_DIR, 'site-images.json');
-const ALLOWED_KEYS = new Set(SITE_IMAGE_SLOTS.map((slot) => slot.key));
-
-function sanitize(raw: unknown): SiteImageMap {
-  if (!raw || typeof raw !== 'object') return {};
-  const clean: SiteImageMap = {};
-  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
-    if (!ALLOWED_KEYS.has(key) || typeof value !== 'string') continue;
-    const trimmed = value.trim();
-    if (!trimmed || trimmed.length > 2048) continue;
-    clean[key] = trimmed;
-  }
-  return clean;
-}
-
-async function readOverrides(): Promise<SiteImageMap> {
-  try {
-    const raw = await fs.readFile(DATA_FILE, 'utf8');
-    return sanitize(JSON.parse(raw));
-  } catch {
-    return {};
-  }
-}
+const noStore = { 'Cache-Control': 'no-store' };
 
 export async function GET() {
-  return NextResponse.json(
-    { success: true, images: await readOverrides() },
-    { headers: { 'Cache-Control': 'no-store' } },
-  );
+  try {
+    return NextResponse.json(
+      { success: true, images: await readSiteImageOverrides() },
+      { headers: noStore },
+    );
+  } catch {
+    return NextResponse.json(
+      { success: false, message: 'Les images personnalisées sont momentanément indisponibles.' },
+      { status: 503, headers: noStore },
+    );
+  }
 }
 
 export async function POST(request: NextRequest) {
-  const role = request.cookies.get('userRole')?.value;
-  if (role !== 'school_admin' && role !== 'super_admin') {
-    return NextResponse.json(
-      { success: false, message: 'Accès réservé aux administrateurs.' },
-      { status: 403 },
-    );
+  const admin = await requireVerifiedAdmin(request);
+  if (!admin.ok) return admin.response;
+  if (Number(request.headers.get('content-length')) > 40 * 1024) {
+    return NextResponse.json({ success: false, message: 'Configuration trop lourde.' }, { status: 413 });
   }
 
-  let payload: unknown;
-  try {
-    payload = await request.json();
-  } catch {
-    return NextResponse.json({ success: false, message: 'Requête invalide.' }, { status: 400 });
+  const images = validateSiteImageOverrides(await request.json().catch(() => null));
+  if (!images) {
+    return NextResponse.json({
+      success: false,
+      message: 'Configuration invalide. Indiquez un fichier public du site ou une URL HTTPS, pas des données d’image.',
+    }, { status: 400 });
   }
 
-  const source = (payload as { images?: unknown })?.images ?? payload;
-  const images = sanitize(source);
-
   try {
-    await fs.mkdir(DATA_DIR, { recursive: true });
-    await fs.writeFile(DATA_FILE, JSON.stringify(images, null, 2), 'utf8');
-    return NextResponse.json({ success: true, images });
-  } catch {
-    return NextResponse.json(
-      { success: false, message: 'Impossible d’enregistrer les images sur le serveur.' },
-      { status: 500 },
-    );
+    await writeSiteImageOverrides(images);
+    return NextResponse.json({ success: true, images }, { headers: noStore });
+  } catch (error) {
+    return NextResponse.json({
+      success: false,
+      message: error instanceof SiteImageConfigurationError ? error.message : 'Impossible de publier les images du site.',
+    }, { status: 503, headers: noStore });
   }
 }

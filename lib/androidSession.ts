@@ -28,6 +28,13 @@ export function isPrivateWorkspace(pathname: string): boolean {
   return /^\/(admin|teacher|student|parent)(\/|$)/.test(pathname);
 }
 
+export function isWorkspaceAllowedForRole(pathname: string, role: unknown): boolean {
+  const workspace = workspaceForRole(role);
+  if (!workspace) return false;
+  const prefix = '/' + workspace.split('/')[1];
+  return pathname === prefix || pathname.startsWith(prefix + '/');
+}
+
 export function isAndroidPortal(userAgent: string): boolean {
   return /\bALBAYAAN-Android\/[0-9]/.test(userAgent);
 }

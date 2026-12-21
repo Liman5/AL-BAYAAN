@@ -5,8 +5,7 @@ import {
   hasSupabaseAdminConfig,
   serverError,
 } from '@/lib/terminalAuth';
-import { getScannerSettings, resolveTerminalSchoolId } from '@/lib/scannerConfig';
-import { enqueueParentNotifications } from '@/lib/parentNotifications';
+import { resolveTerminalSchoolId } from '@/lib/scannerConfig';
 
 // ============================================================
 // POST /api/terminal/attendance
@@ -73,8 +72,6 @@ export async function POST(request: Request) {
       return badRequest(`Lot trop volumineux (maximum ${MAX_EVENTS} événements).`);
     }
 
-    const settings = await getScannerSettings(supabase, schoolId);
-    const notifyEnabled = Boolean(settings?.notify_parents);
     const now = Date.now();
 
     const results: ItemResult[] = [];
@@ -283,7 +280,7 @@ export async function POST(request: Request) {
 
         accepted++;
         results.push({ eventId, status: 'accepted', serverRecordId: eventId });
-        // Aucune notification parentale pour un membre du personnel.
+        // Le personnel reçoit uniquement son propre pointage dans son espace.
         continue;
       }
 
@@ -387,24 +384,7 @@ export async function POST(request: Request) {
       accepted++;
       results.push({ eventId, status: 'accepted', serverRecordId: eventId });
 
-      if (notifyEnabled) {
-        const localTime = new Intl.DateTimeFormat('fr-FR', {
-          hour: '2-digit',
-          minute: '2-digit',
-          timeZone: settings?.timezone || 'Africa/Lome',
-        }).format(scannedAt);
-
-        await enqueueParentNotifications(supabase, {
-          eventId,
-          studentId: student.id,
-          studentFirstName: student.firstName || 'votre enfant',
-          localDate,
-          localTime,
-          status: status as 'present' | 'late',
-          className: (enrollment as any)?.classes?.name || '',
-          schoolName: 'AL-BAYAAN',
-        });
-      }
+      // Les notifications privées sont créées à l’insertion du pointage.
     }
 
     await supabase

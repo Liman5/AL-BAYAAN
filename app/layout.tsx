@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import { AndroidReleaseGuard } from '@/components/providers/android-release-guard';
 import { AndroidSessionGuard } from '@/components/providers/android-session-guard';
 import { SiteImagesProvider } from '@/components/providers/site-images-provider';
 
@@ -13,6 +14,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="fr" suppressHydrationWarning>
       <body className="min-h-screen bg-[#eff4ef] text-slate-900">
+        <AndroidReleaseGuard />
         <AndroidSessionGuard />
         <SiteImagesProvider>{children}</SiteImagesProvider>
       </body>

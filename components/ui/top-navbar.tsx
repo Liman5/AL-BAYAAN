@@ -16,7 +16,7 @@ interface TopNavbarProps {
   userPhoto?: string;
   onUserPhotoError?: () => void;
   userRole?: string;
-  notifications?: Array<{ id: number; message: string; time: string }>;
+  notifications?: Array<{ id: number | string; message: string; time: string }>;
 }
 
 export default function TopNavbar({

@@ -1,37 +1,18 @@
 'use client';
 
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import dynamic from 'next/dynamic';
 import {
-  Users,
-  BookOpen,
-  FileText,
   Plus,
   Menu,
 } from 'lucide-react';
 import AdminSidebar, { type AdminPage } from '@/components/admin/admin-sidebar';
 import AdminDashboardView from '@/components/admin/admin-dashboard';
-import { AdminSearchBar, StatCard } from '@/components/admin/admin-layout';
-import { StudentList, StudentForm } from '@/components/admin/student-management';
+import { AdminSearchBar } from '@/components/admin/admin-layout';
 import { getSessionHeaders } from '@/services/auth.service';
-import { TeacherList, TeacherForm } from '@/components/admin/teacher-management';
-import { ClassList, ClassDetail } from '@/components/admin/class-management';
-import PassageAnneeModule from '@/components/admin/passage-annee';
-import ClassForm, { type ClassFormValues } from '@/components/admin/class-form';
-import BulletinsModule from '@/components/admin/bulletins-module';
-import StudentDossier from '@/components/admin/student-dossier';
-import PaymentsModule from '@/components/admin/payments-module';
-import SiteImagesManager from '@/components/admin/site-images-manager';
-import AcademicYearsManager from '@/components/admin/academic-years-manager';
-import BadgesModule from '@/components/admin/badges-module';
-import StaffBadgesModule from '@/components/admin/staff-badges-module';
-import StaffIdCardsModule from '@/components/admin/staff-id-cards-module';
-import SectionsModule from '@/components/admin/sections-module';
-import TeacherDossier from '@/components/admin/teacher-dossier';
-import TeacherAttendancePanel from '@/components/shared/teacher-attendance-panel';
+import type { ClassFormValues } from '@/components/admin/class-form';
 import DailyPresencePanel from '@/components/admin/daily-presence';
-import TerminalsModule from '@/components/admin/terminals-module';
-import ScannerSettingsPanel from '@/components/admin/scanner-settings-panel';
 import AcademicYearSelector from '@/components/ui/academic-year-selector';
 import WorkspaceThemePicker from '@/components/ui/workspace-theme-picker';
 import WorkspaceAndroidInstallPrompt from '@/components/shared/workspace-android-install';
@@ -39,106 +20,31 @@ import { getCurrentAcademicYear } from '@/lib/schoolData';
 import { fetchAdminStudents, fetchAdminTeachers, fetchAdminClasses } from '@/services/db.service';
 import { Student, Teacher, Class, StudentGradeReport } from '@/types/admin';
 
-// Composant Dashboard
-const DashboardContent = ({
-  stats,
-  students,
-  teachers,
-  reports,
-  onAddStudent,
-  onAddTeacher,
-  onViewPage,
-}: {
-  stats: any;
-  students: Student[];
-  teachers: Teacher[];
-  reports: StudentGradeReport[];
-  onAddStudent: () => void;
-  onAddTeacher: () => void;
-  onViewPage: (page: AdminPage) => void;
-}) => (
-  <div className="space-y-4 sm:space-y-6">
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-      <StatCard
-        label="Élèves Totaux"
-        value={stats.totalStudents}
-        icon={<Users size={32} />}
-        color="blue"
-      />
-      <StatCard
-        label="Enseignants Actifs"
-        value={stats.activeTeachers}
-        icon={<BookOpen size={32} />}
-        color="green"
-      />
-      <StatCard
-        label="Classes"
-        value={stats.totalClasses}
-        icon={<Users size={32} />}
-        color="purple"
-      />
-      <StatCard
-        label="Matières"
-        value={stats.totalSubjects}
-        icon={<FileText size={32} />}
-        color="yellow"
-      />
-      <StatCard
-        label="Élèves Actifs"
-        value={stats.activeStudents}
-        icon={<Users size={32} />}
-        color="green"
-      />
-      <StatCard
-        label="Rapports Générés"
-        value={reports.length}
-        icon={<FileText size={32} />}
-        color="blue"
-      />
-    </div>
+function LoadingModule() {
+  return <p role="status" className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600">Chargement de la section…</p>;
+}
 
-    {/* Actions Rapides */}
-    <div className="bg-white rounded-lg p-4 sm:p-6 border border-gray-200 shadow-sm">
-      <h3 className="text-lg sm:text-xl font-bold text-gray-900 mb-4">Actions Rapides</h3>
-      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
-        <button
-          onClick={() => {
-            onViewPage('students');
-            onAddStudent();
-          }}
-          className="flex items-center justify-center gap-1 sm:gap-2 px-3 sm:px-4 py-2 sm:py-3 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition-colors text-xs sm:text-sm lg:text-base"
-        >
-          <Plus size={16} className="sm:w-5 sm:h-5" />
-          Ajouter Élève
-        </button>
-        <button
-          onClick={() => {
-            onViewPage('teachers');
-            onAddTeacher();
-          }}
-          className="flex items-center justify-center gap-1 sm:gap-2 px-3 sm:px-4 py-2 sm:py-3 bg-green-600 text-white font-medium rounded-lg hover:bg-green-700 transition-colors text-xs sm:text-sm lg:text-base"
-        >
-          <Plus size={16} className="sm:w-5 sm:h-5" />
-          Ajouter Enseignant
-        </button>
-        <button
-          onClick={() => onViewPage('classes')}
-          className="flex items-center justify-center gap-1 sm:gap-2 px-3 sm:px-4 py-2 sm:py-3 bg-purple-600 text-white font-medium rounded-lg hover:bg-purple-700 transition-colors text-xs sm:text-sm lg:text-base"
-        >
-          <BookOpen size={16} className="sm:w-5 sm:h-5" />
-          Classes
-        </button>
-        <button
-          onClick={() => onViewPage('reports')}
-          className="flex items-center justify-center gap-1 sm:gap-2 px-3 sm:px-4 py-2 sm:py-3 bg-orange-600 text-white font-medium rounded-lg hover:bg-orange-700 transition-colors text-xs sm:text-sm lg:text-base"
-        >
-          <FileText size={16} className="sm:w-5 sm:h-5" />
-          Rapports
-        </button>
-      </div>
-    </div>
-  </div>
-);
+const StudentList = dynamic(() => import('@/components/admin/student-management').then(module => module.StudentList), { loading: LoadingModule });
+const StudentForm = dynamic(() => import('@/components/admin/student-management').then(module => module.StudentForm), { loading: LoadingModule });
+const TeacherList = dynamic(() => import('@/components/admin/teacher-management').then(module => module.TeacherList), { loading: LoadingModule });
+const TeacherForm = dynamic(() => import('@/components/admin/teacher-management').then(module => module.TeacherForm), { loading: LoadingModule });
+const ClassList = dynamic(() => import('@/components/admin/class-management').then(module => module.ClassList), { loading: LoadingModule });
+const ClassDetail = dynamic(() => import('@/components/admin/class-management').then(module => module.ClassDetail), { loading: LoadingModule });
+const PassageAnneeModule = dynamic(() => import('@/components/admin/passage-annee'), { loading: LoadingModule });
+const ClassForm = dynamic(() => import('@/components/admin/class-form'), { loading: LoadingModule });
+const BulletinsModule = dynamic(() => import('@/components/admin/bulletins-module'), { loading: LoadingModule });
+const StudentDossier = dynamic(() => import('@/components/admin/student-dossier'), { loading: LoadingModule });
+const PaymentsModule = dynamic(() => import('@/components/admin/payments-module'), { loading: LoadingModule });
+const SiteImagesManager = dynamic(() => import('@/components/admin/site-images-manager'), { loading: LoadingModule });
+const AcademicYearsManager = dynamic(() => import('@/components/admin/academic-years-manager'), { loading: LoadingModule });
+const BadgesModule = dynamic(() => import('@/components/admin/badges-module'), { loading: LoadingModule });
+const StaffBadgesModule = dynamic(() => import('@/components/admin/staff-badges-module'), { loading: LoadingModule });
+const StaffIdCardsModule = dynamic(() => import('@/components/admin/staff-id-cards-module'), { loading: LoadingModule });
+const SectionsModule = dynamic(() => import('@/components/admin/sections-module'), { loading: LoadingModule });
+const TeacherDossier = dynamic(() => import('@/components/admin/teacher-dossier'), { loading: LoadingModule });
+const TeacherAttendancePanel = dynamic(() => import('@/components/shared/teacher-attendance-panel'), { loading: LoadingModule });
+const TerminalsModule = dynamic(() => import('@/components/admin/terminals-module'), { loading: LoadingModule });
+const ScannerSettingsPanel = dynamic(() => import('@/components/admin/scanner-settings-panel'), { loading: LoadingModule });
 
 export default function AdminDashboard() {
   // Lire le paramètre ?page= de l'URL pour ouvrir directement le bon module
@@ -194,7 +100,6 @@ export default function AdminDashboard() {
   }, []);
   const [searchQuery, setSearchQuery] = useState('');
   const [classFilter, setClassFilter] = useState<string>('');
-  const [termFilter, setTermFilter] = useState<string>('');
 
   // States pour les formulaires
   const [showStudentForm, setShowStudentForm] = useState(false);
@@ -256,10 +161,11 @@ export default function AdminDashboard() {
 
   // Charger les données Supabase au montage
   useEffect(() => {
-    async function loadFromDb() {
-
+    let active = true;
+    async function loadStudents() {
       // Élèves depuis la base
       const dbStudents = await fetchAdminStudents();
+      if (!active) return;
       setRawStudents(dbStudents);
       if (dbStudents.length > 0) {
         setStudents(
@@ -294,37 +200,11 @@ export default function AdminDashboard() {
         );
       }
 
-      // Enseignants depuis la base
-      const dbTeachers = await fetchAdminTeachers();
-      setRawTeachers(dbTeachers);
-      if (dbTeachers.length > 0) {
-        setTeachers(
-          dbTeachers.map((t: any) => {
-            let status: Teacher['status'] = 'inactive';
-            if (t.users?.status === 'suspended') status = 'suspended';
-            else if (t.status === 'pending') status = 'pending';
-            else if (t.status === 'active') status = 'active';
-            else if (t.status === 'on_leave') status = 'on_leave';
-            else status = 'inactive';
+    }
 
-            return {
-              id: t.id,
-              firstName: t.users?.first_name || '',
-              lastName: t.users?.last_name || '',
-              email: t.loginContact ? t.loginContact.email || '' : (t.users?.email?.endsWith('.local') ? '' : t.users?.email || ''),
-              phone: t.loginContact ? t.loginContact.phone || '' : t.users?.phone || '',
-              subjects: Array.isArray(t.subjects) ? t.subjects : [],
-              classAssignments: [],
-              status,
-              hireDate: new Date(t.hire_date),
-              specializations: Array.isArray(t.specializations) ? t.specializations : [],
-            };
-          })
-        );
-      }
-
-      // Classes depuis la base
+    async function loadClasses() {
       const dbClasses = await fetchAdminClasses();
+      if (!active) return;
       setRawClasses(dbClasses);
       if (dbClasses.length > 0) {
         setClasses(
@@ -348,18 +228,23 @@ export default function AdminDashboard() {
       }
     }
 
-    loadFromDb();
+    void loadStudents();
+    void loadClasses();
+    return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshKey]);
 
-  // ⚠️ Recharger les enseignants à chaque ouverture du module Enseignants,
-  // pour afficher les nouveaux inscrits (même ceux créés après le montage).
+  // Recharger la liste après modification ou à l'ouverture d'Enseignants.
+  const lastTeacherRefresh = useRef<number | null>(null);
+  const teachersPage = currentPage === 'teachers';
   useEffect(() => {
-    if (currentPage === 'teachers') {
-      loadTeachersFromDb().catch((e) => console.error('Erreur rechargement enseignants:', e));
-    }
+    const firstLoad = lastTeacherRefresh.current === null;
+    const directTeachersPage = firstLoad && new URLSearchParams(window.location.search).get('page') === 'teachers';
+    if (!teachersPage && (directTeachersPage || lastTeacherRefresh.current === refreshKey)) return;
+    lastTeacherRefresh.current = refreshKey;
+    void loadTeachersFromDb().catch((e) => console.error('Erreur rechargement enseignants:', e));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentPage]);
+  }, [refreshKey, teachersPage]);
 
   // Synchroniser la classe sélectionnée avec les données actualisées
   useEffect(() => {
@@ -701,9 +586,9 @@ export default function AdminDashboard() {
 
       <div className="flex min-w-0 flex-1 flex-col" inert={sidebarOpen}>
         <main className="min-w-0 flex-1">
-          <div className="mx-auto w-full min-w-0 max-w-[1500px] px-3 py-4 sm:px-6 lg:px-8 lg:py-8">
+          <div className="mx-auto w-full min-w-0 max-w-[1500px] px-3 pb-4 sm:px-6 lg:px-8 lg:py-8">
             {/* Header */}
-            <div className="sticky top-0 z-30 -mx-3 mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-100 px-3 py-2 sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:mb-6 lg:gap-3 lg:border-0 lg:bg-transparent lg:p-0">
+            <div className="sticky top-0 z-30 -mx-3 mb-3 flex items-center justify-between gap-1.5 border-b border-slate-200 bg-slate-100 px-3 py-1 sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:mb-6 lg:gap-3 lg:border-0 lg:bg-transparent lg:p-0">
               <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
                 <button
                   type="button"
@@ -715,16 +600,16 @@ export default function AdminDashboard() {
                 >
                   <Menu size={20} />
                 </button>
-                <div>
-                  <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-700/70">
+                <div className="min-w-0">
+                  <p className="hidden text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-700/70 sm:block">
                     Espace administration
                   </p>
-                  <h1 className="break-words text-base font-bold leading-tight text-slate-900 sm:text-2xl">
+                  <h1 className="truncate text-sm font-bold leading-tight text-slate-900 sm:text-2xl" title={pageTitles[currentPage]}>
                     {pageTitles[currentPage]}
                   </h1>
                 </div>
               </div>
-              <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              <div className="flex shrink-0 items-center gap-1.5 sm:gap-2 [&_select]:min-h-11">
                 <AcademicYearSelector compact canActivate />
                 <WorkspaceThemePicker />
               </div>

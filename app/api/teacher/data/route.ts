@@ -12,10 +12,20 @@ export async function POST(request: Request) {
     const guard = await requireVerifiedTeacher(request);
     if (!guard.ok) return guard.response;
     const { supabase: db, teacherId, userId } = guard;
-    const [teacherResult, staffAttendance, assignments] = await Promise.all([
+    // Personal staff attendance is independent of the classroom scope. Start
+    // it now, but do not let it postpone the classroom queries.
+    const staffAttendanceTask = loadStaffAttendance(db, userId).then(
+      value => ({ ok: true as const, value }),
+      error => ({ ok: false as const, error }),
+    );
+    const finishStaffAttendance = async () => {
+      const result = await staffAttendanceTask;
+      if (!result.ok) throw result.error;
+      return result.value;
+    };
+    const [teacherResult, assignments] = await Promise.all([
       db.from('teacher_profiles').select('id,gender,matricule,photo_url,staff_role,users(first_name,last_name,avatar_url)')
         .eq('id', teacherId).single(),
-      loadStaffAttendance(db, userId),
       loadTeacherClassScope(db, teacherId),
     ]);
     if (teacherResult.error) throw teacherResult.error;
@@ -26,7 +36,7 @@ export async function POST(request: Request) {
     const teacherUser = Array.isArray(teacherResult.data.users) ? teacherResult.data.users[0] : teacherResult.data.users;
     const teacher = { ...teacherResult.data, photo_url: teacherResult.data.photo_url || teacherUser?.avatar_url || null, subjects: [...new Set(assignments.map(row => row.subject))] };
     if (!classIds.length) return respond({ success: true, data: {
-      teacher, staffAttendance, sections: [], classes, assignments, students: [], homeworks: [],
+      teacher, staffAttendance: await finishStaffAttendance(), sections: [], classes, assignments, students: [], homeworks: [],
       grades: [], attendance: [], submissions: [], notifications: [],
     }});
     const [enrollments, homeworksResult, gradesResult, attendanceResult, sectionsResult] = await Promise.all([
@@ -95,7 +105,7 @@ export async function POST(request: Request) {
       };
     });
     return respond({ success: true, data: {
-      teacher, staffAttendance, sections, classes, assignments, students, homeworks, grades,
+      teacher, staffAttendance: await finishStaffAttendance(), sections, classes, assignments, students, homeworks, grades,
       attendance, submissions, notifications,
     }});
   } catch {

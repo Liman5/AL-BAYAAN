@@ -27,6 +27,7 @@ import {
 import { useSiteImages } from '@/components/providers/site-images-provider';
 import { clearAuthCookies, isAndroidPortalClient } from '@/lib/authClient';
 import { signOut } from '@/services/auth.service';
+import { ANDROID_TEACHER_RETURN_PATH } from '@/lib/androidDirectionReturn';
 import { TEACHER_RETURN_PATH } from '@/lib/workspaceLogin';
 import { WorkspaceAndroidInstallLink } from '@/components/shared/workspace-android-install';
 
@@ -271,7 +272,13 @@ export default function AdminSidebar({
           <WorkspaceAndroidInstallLink className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-100/10 px-2 py-2 text-center text-sm font-semibold text-emerald-50 hover:bg-emerald-100/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300" />
           <Link
             href={TEACHER_RETURN_PATH}
-            title="Se connecter avec un compte enseignant"
+            prefetch={false}
+            onClick={event => {
+              if (!isAndroidPortalClient()) return;
+              event.preventDefault();
+              window.location.replace(ANDROID_TEACHER_RETURN_PATH);
+            }}
+            title="Revenir à l’espace enseignant"
             className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-100/10 px-2 py-2.5 text-center text-sm font-semibold text-emerald-50 transition-colors hover:bg-emerald-100/20"
           >
             <UserRound size={16} className="shrink-0" aria-hidden="true" />

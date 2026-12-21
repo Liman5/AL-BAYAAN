@@ -2,11 +2,13 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
+import { useAttendanceNotices } from '@/components/shared/use-attendance-notices';
+
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { BarChart3, Bell, Calendar, FileText, Home, LogOut, School, Users, X } from 'lucide-react';
 import { useSiteImages } from '@/components/providers/site-images-provider';
-import { clearAuthCookies } from '@/lib/authClient';
+import { clearAuthCookies, isAndroidPortalClient } from '@/lib/authClient';
 import { DIRECTION_LOGIN_PATH, canShowDirectionShortcut } from '@/lib/workspaceLogin';
 import { signOut } from '@/services/auth.service';
 import WorkspaceThemePicker from '@/components/ui/workspace-theme-picker';
@@ -21,10 +23,12 @@ const links = [
 type Notice = { id: number; message: string; time: string };
 type Props = { children: ReactNode; userName?: string; userPhoto?: string; userRole?: string; staffRole?: string; notifications?: Notice[] };
 
-export default function TeacherShell({ children, userName, userPhoto, userRole, staffRole, notifications = [] }: Props) {
+export default function TeacherShell({ children, userName, userPhoto, userRole, staffRole, notifications: existingNotices = [] }: Props) {
   const pathname = usePathname();
   const { images } = useSiteImages();
   const [open, setOpen] = useState<'notices' | 'profile' | null>(null);
+  const qrNotices = useAttendanceNotices('teacher', open === 'notices');
+  const notifications = [...qrNotices, ...existingNotices];
   const [failedPhoto, setFailedPhoto] = useState('');
   const controls = useRef<HTMLDivElement>(null);
   const activeButton = useRef<HTMLButtonElement | null>(null);
@@ -57,7 +61,7 @@ export default function TeacherShell({ children, userName, userPhoto, userRole, 
     return links.map(([label, href, Icon]) => {
       const active = pathname === href;
       return <Link key={href} href={href} onClick={() => setOpen(null)} aria-current={active ? 'page' : undefined}
-        className={`flex min-w-0 items-center justify-center gap-1 rounded-xl font-semibold focus-visible:outline-2 focus-visible:outline-emerald-600 ${mobile ? 'min-h-12 flex-col px-0.5 text-[11px]' : 'min-h-10 gap-2 px-3 text-sm'} ${active ? 'bg-emerald-100 text-emerald-950' : 'text-slate-700 hover:bg-slate-100'}`}>
+        className={`flex min-w-0 items-center justify-center gap-1 rounded-xl font-semibold focus-visible:outline-2 focus-visible:outline-emerald-600 ${mobile ? 'min-h-11 flex-col px-0.5 text-[11px]' : 'min-h-10 gap-2 px-3 text-sm'} ${active ? 'bg-emerald-100 text-emerald-950' : 'text-slate-700 hover:bg-slate-100'}`}>
         <Icon size={18} aria-hidden="true" /><span>{label}</span>
       </Link>;
     });
@@ -65,9 +69,9 @@ export default function TeacherShell({ children, userName, userPhoto, userRole, 
 
   return <div data-workspace-theme-root className="min-h-screen min-w-0 bg-slate-50 text-slate-900">
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white">
-      <div className="relative mx-auto flex h-16 max-w-screen-2xl items-center justify-between gap-2 px-3 sm:px-6">
-        <Link href="/teacher/dashboard" onClick={() => setOpen(null)} className="flex min-w-0 items-center gap-2.5">
-          <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-emerald-100"><Image src={images.logo} fill sizes="36px" className="object-cover" alt="" /></span>
+      <div className="relative mx-auto flex h-[3.25rem] sm:h-16 max-w-screen-2xl items-center justify-between gap-2 px-3 sm:px-6">
+        <Link href="/teacher/dashboard" onClick={() => setOpen(null)} className="flex min-w-0 items-center gap-2.5 min-h-11">
+          <span className="relative h-8 w-8 sm:h-9 sm:w-9 shrink-0 overflow-hidden rounded-lg border border-emerald-100"><Image src={images.logo} fill sizes="36px" className="object-cover" alt="" /></span>
           <span className="min-w-0"><span className="block text-sm font-bold leading-tight text-emerald-950">AL-BAYAAN</span><span className="block text-xs text-slate-600">Espace enseignant</span></span>
         </Link>
         <nav aria-label="Espace enseignant" className="hidden gap-1 lg:flex">{navigation(false)}</nav>
@@ -101,7 +105,13 @@ export default function TeacherShell({ children, userName, userPhoto, userRole, 
               </ul> : <p className="px-4 py-6 text-sm text-slate-600">Aucune notification pour le moment.</p>}
             </div> : <div className="space-y-2 px-4 py-3">
               <p className="break-words font-semibold">{name}</p><p className="text-sm text-slate-600">{userRole}</p>
-              {canShowDirectionShortcut(staffRole) && <Link href={DIRECTION_LOGIN_PATH} prefetch={false} onClick={() => setOpen(null)}
+              {canShowDirectionShortcut(staffRole) && <Link href={DIRECTION_LOGIN_PATH} prefetch={false} onClick={event => {
+                setOpen(null);
+                if (isAndroidPortalClient()) {
+                  event.preventDefault();
+                  void import('@/services/android-direction-return').then(({ openAndroidDirection }) => openAndroidDirection(), () => window.location.assign(DIRECTION_LOGIN_PATH));
+                }
+              }}
                 className="flex min-h-12 items-center gap-2.5 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-950 hover:bg-emerald-100">
                 <School size={18} className="shrink-0" aria-hidden="true" />
                 <span>Accéder à la direction <span className="block text-xs font-normal text-emerald-800">Connexion administrateur requise</span></span>
@@ -114,11 +124,11 @@ export default function TeacherShell({ children, userName, userPhoto, userRole, 
         </div>
       </div>
     </header>
-    <main className="mx-auto w-full min-w-0 max-w-screen-2xl px-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pt-6 lg:pb-12">
+    <main className="mx-auto w-full min-w-0 max-w-screen-2xl px-3 pb-[calc(4.5rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:pt-6 lg:pb-12">
       <WorkspaceAndroidInstallPrompt className="mb-4 sm:mb-6" />
       {children}
     </main>
-    <nav aria-label="Espace enseignant" className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white px-1 pt-1.5 pb-[calc(.375rem+env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(15,23,42,.06)] lg:hidden">
+    <nav aria-label="Espace enseignant" className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white px-1 pt-0.5 pb-[calc(.125rem+env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(15,23,42,.06)] lg:hidden">
       <div className="grid grid-cols-5 gap-1">{navigation(true)}</div>
     </nav>
   </div>;

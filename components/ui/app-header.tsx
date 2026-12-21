@@ -11,7 +11,7 @@ import { useSiteImages } from '@/components/providers/site-images-provider';
 
 interface AppHeaderProps {
   showNotifications?: boolean;
-  notifications?: Array<{ id: number; message: string; time: string }>;
+  notifications?: Array<{ id: number | string; message: string; time: string }>;
   onNotificationClick?: () => void;
   title?: string;
   userName?: string;
@@ -70,12 +70,12 @@ export default function AppHeader({
 
   return (
     <header className="sticky top-0 z-40 border-b border-emerald-900/10 bg-white/90 backdrop-blur-xl shadow-sm">
-      <div className="mx-auto flex items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
+      <div className="mx-auto flex items-center justify-between gap-2 px-3 py-1 sm:gap-4 sm:px-6 sm:py-3 lg:px-8">
         {/* Menu button (mobile) */}
         {onMenuClick && (
           <button
             onClick={onMenuClick}
-            className="rounded-xl border border-slate-200 p-2 text-slate-600 transition-colors hover:bg-slate-100 lg:hidden"
+            className="grid min-h-11 min-w-11 place-items-center rounded-xl border border-slate-200 text-slate-600 transition-colors hover:bg-slate-100 lg:hidden"
             aria-label="Ouvrir le menu"
           >
             <Menu size={20} />
@@ -83,8 +83,8 @@ export default function AppHeader({
         )}
 
         {/* Logo and title */}
-        <div className="flex items-center gap-3">
-          <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-2xl border border-emerald-900/10 bg-white shadow-md">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          <div className="relative h-8 w-8 shrink-0 overflow-hidden sm:h-11 sm:w-11 rounded-2xl border border-emerald-900/10 bg-white shadow-md">
             <Image
               src={images.logo}
               alt="Logo AL-BAYAAN"
@@ -94,7 +94,7 @@ export default function AppHeader({
             />
           </div>
           <div>
-            <h1 className="text-lg font-bold tracking-tight text-emerald-950">{title}</h1>
+            <h1 className="break-words text-sm font-bold tracking-tight text-emerald-950 sm:text-lg">{title}</h1>
             <p className="hidden sm:block text-xs text-slate-500">Plateforme pédagogique</p>
           </div>
         </div>
@@ -102,14 +102,14 @@ export default function AppHeader({
         {/* Notifications & Profile */}
         <div className="flex items-center gap-2 sm:gap-4">
           {/* Notifications */}
-          <div className="relative" ref={notifRef}>
+          <div className="sm:relative" ref={notifRef}>
             <button
               onClick={() => {
                 const newState = !isShowingNotifications;
                 setLocalShowNotifications(newState);
                 onNotificationClick?.();
               }}
-              className={`relative rounded-xl p-2.5 transition-all ${
+              className={`relative grid min-h-11 min-w-11 place-items-center rounded-xl transition-all ${
                 isShowingNotifications
                   ? 'bg-amber-50 text-amber-700'
                   : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
@@ -125,7 +125,7 @@ export default function AppHeader({
             </button>
 
             {isShowingNotifications && notifications && (
-              <div className="absolute right-0 mt-2 w-80 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl z-50">
+              <div className="absolute inset-x-2 top-full mt-1 sm:inset-x-auto sm:right-0 sm:mt-2 sm:w-80 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl z-50">
                 <div className="border-b border-slate-100 bg-gradient-to-r from-emerald-50 to-amber-50 px-4 py-3">
                   <h3 className="font-semibold text-emerald-950">Notifications</h3>
                 </div>

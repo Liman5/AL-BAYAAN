@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Crop, Loader2, Minus, Plus, RotateCcw, X } from 'lucide-react';
 import { getSlotAspect, getSlotAspectLabel } from '@/lib/siteImages';
+import { getSessionHeaders } from '@/services/auth.service';
 
 interface ImageCropperProps {
   slotKey: string;
@@ -184,12 +185,12 @@ export default function ImageCropper({
         );
       } catch {
         throw new Error(
-          'Cette image distante ne permet pas le recadrage. Téléversez-la d’abord dans public/image.',
+          'Cette image distante ne permet pas le recadrage. Importez le fichier depuis votre appareil.',
         );
       }
       if (!blob) {
         throw new Error(
-          'Recadrage impossible. Téléversez l’image dans public/image puis réessayez.',
+          'Recadrage impossible. Importez le fichier depuis votre appareil puis réessayez.',
         );
       }
 
@@ -199,6 +200,7 @@ export default function ImageCropper({
 
       const response = await fetch('/api/site-images/upload', {
         method: 'POST',
+        headers: await getSessionHeaders(),
         body: form,
       });
       const data = await response.json().catch(() => ({}));
@@ -335,7 +337,7 @@ export default function ImageCropper({
 
           <p className="mx-auto mt-2 max-w-xl text-center text-[11px] text-slate-400">
             Faites glisser la photo dans le cadre pour choisir la partie visible. L’image recadrée
-            sera enregistrée dans <code className="rounded bg-slate-100 px-1">data/site-uploads/</code>.
+            sera téléversée dans le stockage des images du site.
           </p>
 
           {error && (

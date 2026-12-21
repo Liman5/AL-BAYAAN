@@ -3,7 +3,7 @@
 import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
 import { forgetAndroidSession, getAndroidActivity, isAndroidPortalClient, touchAndroidActivity } from '@/lib/authClient';
-import { isPrivateWorkspace } from '@/lib/androidSession';
+import { isPrivateWorkspace, isWorkspaceAllowedForRole } from '@/lib/androidSession';
 
 export function AndroidSessionGuard() {
   const pathname = usePathname();
@@ -16,16 +16,26 @@ export function AndroidSessionGuard() {
       forgetAndroidSession();
       window.location.replace('/auth/login');
     };
-    const check = () => {
-      if (document.visibilityState === 'visible' && !getAndroidActivity()) expire();
+    const validated = () => {
+      if (document.visibilityState !== 'visible' || leaving || !isPrivateWorkspace(window.location.pathname)) return false;
+      const activity = getAndroidActivity();
+      if (!activity) { expire(); return false; }
+      // A previous WebView history document can be restored without a
+      // network request. Never renew a different role in that document.
+      if (!isWorkspaceAllowedForRole(window.location.pathname, activity.role)) {
+        leaving = true;
+        window.location.replace('/auth/resume');
+        return false;
+      }
+      return true;
     };
+    const check = () => { validated(); };
     const reopen = () => {
-      if (document.visibilityState === 'visible' && !leaving && !touchAndroidActivity(Date.now(), true)) expire();
+      if (validated() && !touchAndroidActivity(Date.now(), true)) expire();
     };
     const touch = (event: Event) => {
-      if (event.isTrusted && document.visibilityState === 'visible' && !leaving && !touchAndroidActivity()) expire();
+      if (event.isTrusted && validated() && !touchAndroidActivity()) expire();
     };
-
     check();
     document.addEventListener('visibilitychange', reopen);
     window.addEventListener('pageshow', reopen);

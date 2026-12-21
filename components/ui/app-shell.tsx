@@ -14,7 +14,7 @@ interface AppShellProps {
   userPhoto?: string;
   onUserPhotoError?: () => void;
   userRole?: string;
-  notifications?: Array<{ id: number; message: string; time: string }>;
+  notifications?: Array<{ id: number | string; message: string; time: string }>;
   headerTitle?: string;
   variant?: 'sidebar' | 'topbar';
 }
@@ -33,7 +33,6 @@ export default function AppShell({
   variant = 'sidebar',
 }: AppShellProps) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [showNotifications, setShowNotifications] = useState(false);
 
   // Topbar variant: horizontal navbar instead of sidebar
   if (variant === 'topbar') {
@@ -91,9 +90,7 @@ export default function AppShell({
       {/* Main content */}
       <div className="flex min-w-0 flex-1 flex-col">
         <AppHeader
-          showNotifications={showNotifications}
           notifications={notifications}
-          onNotificationClick={() => setShowNotifications(!showNotifications)}
           title={headerTitle || title}
           userName={userName}
           userRole={userRole}

@@ -1,8 +1,8 @@
 // ============================================================================
 // Images du site — source de vérité pour les valeurs par défaut et les
 // emplacements affichés dans l'admin (menu « Images du site »).
-// Les surcharges enregistrées par l'admin sont stockées dans
-// data/site-images.json et servies par /api/site-images.
+// Les surcharges publiées par l’administration sont servies par /api/site-images.
+// En production, fichiers et références sont stockés dans Cloudflare R2.
 //
 // ⚠️ Les photos ci-dessous sont celles d'AL-BAYAAN (logo officiel + photos
 // libres d'illustration). Remplacez-les depuis l'administration :
@@ -21,8 +21,7 @@ export interface SiteImageSlot {
 }
 
 // Logo officiel AL-BAYAAN (déjà utilisé dans les en-têtes et la connexion)
-const LOGO_SRC =
-  'https://www.image2url.com/r2/default/images/1779783874231-dae3f087-5437-4ef2-98c9-67a961155f8f.jpg';
+const LOGO_SRC = '/brand/al-bayaan-192.png';
 
 // Photos d'illustration (à remplacer par les photos réelles de l'établissement)
 const PHOTO_CLASSE =

@@ -2,7 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Crop,
@@ -12,6 +12,7 @@ import {
   MapPin,
   RotateCcw,
   Save,
+  Upload,
 } from 'lucide-react';
 import {
   SITE_IMAGE_SLOTS,
@@ -21,6 +22,7 @@ import {
 } from '@/lib/siteImages';
 import { useSiteImages } from '@/components/providers/site-images-provider';
 import ImageCropper from '@/components/admin/image-cropper';
+import { getSessionHeaders } from '@/services/auth.service';
 
 const GROUP_ORDER = ['Identité', 'Page d’accueil', 'Cycles', 'Galerie d’événements'];
 
@@ -32,7 +34,31 @@ export default function SiteImagesManager() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>(null);
-  const [cropping, setCropping] = useState<SiteImageSlot | null>(null);
+  const [cropping, setCropping] = useState<{ slot: SiteImageSlot; source?: string } | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const objectUrl = useRef<string | null>(null);
+
+  useEffect(() => () => {
+    if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
+  }, []);
+
+  function closeCropper() {
+    if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
+    objectUrl.current = null;
+    setCropping(null);
+  }
+
+  function chooseFile(slot: SiteImageSlot, file?: File) {
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || !file.size || file.size > 15 * 1024 * 1024) {
+      setFeedback({ type: 'error', text: 'Choisissez un JPEG, PNG ou WebP de 15 Mo maximum avant recadrage.' });
+      return;
+    }
+    if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
+    objectUrl.current = URL.createObjectURL(file);
+    setCropping({ slot, source: objectUrl.current });
+    setFeedback(null);
+  }
 
   useEffect(() => {
     let alive = true;
@@ -40,8 +66,12 @@ export default function SiteImagesManager() {
       try {
         const response = await fetch('/api/site-images', { cache: 'no-store' });
         const data = await response.json();
-        if (alive && data?.success && data.images) {
+        if (!response.ok || !data?.success || !data.images) {
+          throw new Error('Configuration indisponible.');
+        }
+        if (alive) {
           setValues(data.images as SiteImageMap);
+          setLoaded(true);
         }
       } catch {
         if (alive) {
@@ -88,7 +118,7 @@ export default function SiteImagesManager() {
     try {
       const response = await fetch('/api/site-images', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...await getSessionHeaders() },
         body: JSON.stringify({ images: nextValues }),
       });
       const data = await response.json().catch(() => ({}));
@@ -101,6 +131,7 @@ export default function SiteImagesManager() {
         type: 'success',
         text: 'Images enregistrées. Elles sont désormais visibles sur tout le site.',
       });
+      return true;
     } catch (error) {
       setFeedback({
         type: 'error',
@@ -109,6 +140,7 @@ export default function SiteImagesManager() {
             ? error.message
             : 'Une erreur est survenue pendant l’enregistrement.',
       });
+      return false;
     } finally {
       setSaving(false);
     }
@@ -116,7 +148,6 @@ export default function SiteImagesManager() {
 
   async function handleResetAll() {
     if (!window.confirm('Rétablir toutes les images par défaut ?')) return;
-    setValues({});
     await persist({});
   }
 
@@ -148,13 +179,10 @@ export default function SiteImagesManager() {
         </p>
         <ol className="mt-2 list-decimal space-y-1 pl-6 text-xs leading-6 text-sky-900/80">
           <li>
-            Déposez votre fichier dans le dossier{' '}
-            <code className="rounded bg-white px-1 py-0.5 font-semibold">public/image/</code> du
-            projet.
+            Cliquez sur « Importer » pour choisir une photo de votre appareil, puis ajustez le cadrage.
           </li>
           <li>
-            Indiquez son chemin dans le champ de l’image concernée, par exemple{' '}
-            <code className="rounded bg-white px-1 py-0.5 font-semibold">/image/ma-photo.jpg</code>.
+            Une fois le recadrage validé, la photo est publiée sur le site. N’importez ici que des images destinées à tous les visiteurs.
           </li>
           <li>
             Vous pouvez aussi coller une URL complète commençant par{' '}
@@ -284,17 +312,29 @@ export default function SiteImagesManager() {
                             <RotateCcw size={15} />
                           </button>
                         </div>
-                        <div className="mt-2 flex items-center justify-between gap-2">
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                           <p className="min-w-0 truncate text-[10px] text-slate-400">
                             Par défaut : {slot.defaultSrc}
                           </p>
-                          <button
-                            type="button"
-                            onClick={() => setCropping(slot)}
-                            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-sky-50 px-2.5 py-1 text-[11px] font-bold text-sky-700 transition hover:bg-sky-100"
-                          >
-                            <Crop size={13} /> Recadrer
-                          </button>
+                          <div className="flex flex-wrap gap-2">
+                            <label className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100 focus-within:ring-2 focus-within:ring-emerald-600 has-[:disabled]:opacity-50">
+                              <Upload size={14} aria-hidden="true" /> Importer
+                              <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only"
+                                aria-label={`Importer — ${slot.label}`} disabled={!loaded || saving}
+                                onChange={event => {
+                                  chooseFile(slot, event.currentTarget.files?.[0]);
+                                  event.currentTarget.value = '';
+                                }} />
+                            </label>
+                            <button
+                              type="button"
+                              disabled={!loaded || saving}
+                              onClick={() => setCropping({ slot })}
+                              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg bg-sky-50 px-2.5 text-xs font-bold text-sky-700 transition hover:bg-sky-100 disabled:opacity-50"
+                            >
+                              <Crop size={13} /> Recadrer
+                            </button>
+                          </div>
                         </div>
                       </div>
                     </article>
@@ -310,15 +350,13 @@ export default function SiteImagesManager() {
       {/* Barre d'actions */}
       <div className="sticky bottom-3 z-10 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-lg shadow-slate-900/5 backdrop-blur sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs leading-5 text-slate-500">
-          Les modifications sont enregistrées dans{' '}
-          <code className="rounded bg-slate-100 px-1 py-0.5">data/site-images.json</code> et
-          s’appliquent à tous les visiteurs.
+          Les images publiées sont conservées dans le stockage du site, hors de la base des élèves.
         </p>
         <div className="flex flex-col gap-2 sm:flex-row">
           <button
             type="button"
             onClick={handleResetAll}
-            disabled={saving || loading}
+            disabled={saving || loading || !loaded}
             className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-rose-300 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <RotateCcw size={16} /> Tout réinitialiser
@@ -326,7 +364,7 @@ export default function SiteImagesManager() {
           <button
             type="button"
             onClick={() => persist(values)}
-            disabled={saving || loading}
+            disabled={saving || loading || !loaded}
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-900 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-emerald-900/15 transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
@@ -347,20 +385,15 @@ export default function SiteImagesManager() {
 
       {cropping && (
         <ImageCropper
-          slotKey={cropping.key}
-          title={cropping.label}
-          imageSrc={(values[cropping.key] || cropping.defaultSrc).trim()}
-          onClose={() => setCropping(null)}
+          slotKey={cropping.slot.key}
+          title={cropping.slot.label}
+          imageSrc={cropping.source ?? (values[cropping.slot.key] || cropping.slot.defaultSrc).trim()}
+          onClose={closeCropper}
           onCropped={async (path) => {
-            const key = cropping.key;
-            const next = { ...values, [key]: path };
-            setValues(next);
-            await persist(next);
-            setFeedback({
-              type: 'success',
-              text: 'Photo recadrée, téléversée et enregistrée. Elle est déjà visible sur le site.',
-            });
-            setCropping(null);
+            if (!(await persist({ ...values, [cropping.slot.key]: path }))) {
+              throw new Error('Image téléversée, mais sa publication a échoué. Réessayez.');
+            }
+            closeCropper();
           }}
         />
       )}

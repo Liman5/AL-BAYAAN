@@ -255,17 +255,17 @@ function WhatsAppIcon({ size = 20, className = '' }: { size?: number; className?
 
 function BrandMark({ compact = false, logoUrl }: { compact?: boolean; logoUrl: string }) {
   return (
-    <span className="flex items-center gap-3">
-      <span className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-800 to-emerald-950 text-amber-300 shadow-lg ring-1 ring-emerald-900/10">
+    <span className="flex items-center gap-2.5">
+      <span className="relative flex h-9 w-9 sm:h-11 sm:w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-800 to-emerald-950 text-amber-300 shadow-lg ring-1 ring-emerald-900/10">
         {logoUrl ? (
-          <Image src={logoUrl} alt={`Logo ${SCHOOL.fullName}`} fill className="object-cover" sizes="44px" />
+          <Image src={logoUrl} alt={`Logo ${SCHOOL.fullName}`} fill className="object-contain" sizes="(min-width: 640px) 44px, 36px" />
         ) : (
           <GraduationCap size={23} />
         )}
       </span>
       <span className="flex flex-col leading-tight">
-        <span className="text-lg font-black tracking-tight text-emerald-950">{SCHOOL.name}</span>
-        <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-amber-700">
+        <span className="text-base font-black tracking-tight text-emerald-950 sm:text-lg">{SCHOOL.name}</span>
+        <span className="text-[9px] font-semibold uppercase tracking-wide text-amber-700 sm:text-[10px] sm:tracking-[0.2em]">
           {compact ? 'École' : SCHOOL.fullName}
         </span>
       </span>
@@ -382,9 +382,9 @@ export default function HomePage() {
       </div>
 
       {/* ================= HEADER ================= */}
-      <header className="sticky top-0 z-50 border-b border-emerald-900/10 bg-white/90 shadow-sm backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <Link href="#accueil" aria-label={SCHOOL.fullName}>
+      <header className="sticky top-0 z-50 border-b border-emerald-900/10 bg-white/95 shadow-sm sm:backdrop-blur-md">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-3 py-1 sm:gap-4 sm:px-6 sm:py-2">
+          <Link href="#accueil" aria-label={SCHOOL.fullName} className="inline-flex min-h-11 min-w-0 items-center">
             <BrandMark logoUrl={images.logo} />
           </Link>
 
@@ -418,7 +418,7 @@ export default function HomePage() {
               onClick={() => setMenuOpen((open) => !open)}
               aria-label={menuOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
               aria-expanded={menuOpen}
-              className="rounded-xl border border-slate-200 p-2.5 text-slate-700 transition hover:bg-slate-100 xl:hidden"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-700 transition hover:bg-slate-100 xl:hidden"
             >
               {menuOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
@@ -426,14 +426,14 @@ export default function HomePage() {
         </div>
 
         {menuOpen && (
-          <div className="border-t border-slate-100 bg-white px-4 pb-5 pt-3 xl:hidden">
+          <div className="max-h-[calc(100dvh-3.25rem)] overflow-y-auto border-t border-slate-100 bg-white px-3 pb-3 pt-2 xl:hidden">
             <nav className="grid gap-1">
               {NAV_LINKS.map((link) => (
                 <a
                   key={link.href}
                   href={link.href}
                   onClick={() => setMenuOpen(false)}
-                  className="rounded-xl px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-emerald-50 hover:text-emerald-900"
+                  className="flex min-h-11 items-center rounded-xl px-3 text-sm font-semibold text-slate-700 transition hover:bg-emerald-50 hover:text-emerald-900"
                 >
                   {link.label}
                 </a>
@@ -467,7 +467,9 @@ export default function HomePage() {
           src={images.hero}
           alt="Élèves en classe à l’Institut Islamique AL-BAYAAN"
           fill
-          priority
+          fetchPriority="high"
+          loading="eager"
+          quality={60}
           sizes="100vw"
           className="object-cover object-center opacity-45"
         />
@@ -935,6 +937,7 @@ export default function HomePage() {
           alt="Élèves de l’Institut Islamique AL-BAYAAN"
           fill
           sizes="100vw"
+          quality={60}
           className="object-cover opacity-20"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-emerald-950 via-emerald-950/95 to-emerald-900/70" />

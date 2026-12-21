@@ -1,89 +1,44 @@
-import { promises as fs } from 'fs';
-import path from 'path';
+import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { SITE_IMAGE_SLOTS } from '@/lib/siteImages';
+import { requireVerifiedAdmin } from '@/lib/verifiedAdmin';
+import {
+  detectSiteImage, SiteImageConfigurationError, SITE_IMAGE_MAX_BYTES, writeSiteImage,
+} from '@/lib/siteImageStorage';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const ALLOWED_SLOTS = new Set(SITE_IMAGE_SLOTS.map((slot) => slot.key));
-const MAX_BYTES = 8 * 1024 * 1024;
-
-function detectExtension(buffer: Buffer): string | null {
-  if (buffer[0] === 0xff && buffer[1] === 0xd8) return 'jpg';
-  if (
-    buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
-  ) {
-    return 'png';
-  }
-  if (buffer.subarray(0, 4).toString() === 'RIFF' && buffer.subarray(8, 12).toString() === 'WEBP') {
-    return 'webp';
-  }
-  return null;
-}
+const ALLOWED_SLOTS = new Set(SITE_IMAGE_SLOTS.map(slot => slot.key));
+const fail = (message: string, status: number) => NextResponse.json({ success: false, message }, { status });
 
 export async function POST(request: NextRequest) {
-  const role = request.cookies.get('userRole')?.value;
-  if (role !== 'school_admin' && role !== 'super_admin') {
-    return NextResponse.json(
-      { success: false, message: 'Accès réservé aux administrateurs.' },
-      { status: 403 },
-    );
-  }
+  const admin = await requireVerifiedAdmin(request);
+  if (!admin.ok) return admin.response;
 
-  let form: FormData;
-  try {
-    form = await request.formData();
-  } catch {
-    return NextResponse.json({ success: false, message: 'Requête invalide.' }, { status: 400 });
+  if (Number(request.headers.get('content-length')) > SITE_IMAGE_MAX_BYTES + 16 * 1024) {
+    return fail('Image trop lourde (4 Mo maximum après recadrage).', 413);
   }
-
+  const form = await request.formData().catch(() => null);
+  if (!form) return fail('Requête invalide.', 400);
   const file = form.get('file');
   const slot = String(form.get('slot') || '');
 
-  if (!(file instanceof File)) {
-    return NextResponse.json({ success: false, message: 'Aucun fichier reçu.' }, { status: 400 });
-  }
-  if (!ALLOWED_SLOTS.has(slot)) {
-    return NextResponse.json({ success: false, message: 'Emplacement inconnu.' }, { status: 400 });
-  }
-  if (!file.type.startsWith('image/')) {
-    return NextResponse.json(
-      { success: false, message: 'Le fichier doit être une image.' },
-      { status: 400 },
-    );
-  }
-  if (file.size > MAX_BYTES) {
-    return NextResponse.json(
-      { success: false, message: 'Image trop lourde (8 Mo maximum).' },
-      { status: 413 },
-    );
-  }
+  if (!(file instanceof File) || !file.size) return fail('Aucun fichier reçu.', 400);
+  if (!ALLOWED_SLOTS.has(slot)) return fail('Emplacement inconnu.', 400);
+  if (file.size > SITE_IMAGE_MAX_BYTES) return fail('Image trop lourde (4 Mo maximum après recadrage).', 413);
 
-  const buffer = Buffer.from(await file.arrayBuffer());
-  const extension = detectExtension(buffer);
-  if (!extension) {
-    return NextResponse.json(
-      { success: false, message: 'Format d’image non reconnu (JPEG, PNG ou WebP).' },
-      { status: 400 },
-    );
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const format = detectSiteImage(bytes);
+  if (!format || (file.type && file.type !== format.contentType)) {
+    return fail('Format d’image non reconnu (JPEG, PNG ou WebP).', 400);
   }
-
-  const uploadDir = path.join(process.cwd(), 'data', 'site-uploads');
-  const safeSlot = slot.replace(/[^a-z0-9-]/gi, '-');
-  const filename = `${safeSlot}-${Date.now()}.${extension}`;
+  const filename = `${slot}-${randomUUID()}.${format.extension}`;
 
   try {
-    await fs.mkdir(uploadDir, { recursive: true });
-    await fs.writeFile(path.join(uploadDir, filename), buffer);
-    return NextResponse.json({
-      success: true,
-      path: `/api/site-images/file/${filename}`,
-    });
-  } catch {
-    return NextResponse.json(
-      { success: false, message: 'Impossible d’enregistrer le fichier sur le serveur.' },
-      { status: 500 },
-    );
+    const storage = await writeSiteImage(filename, bytes, format.contentType);
+    return NextResponse.json({ success: true, path: `/api/site-images/file/${filename}`, storage });
+  } catch (error) {
+    return fail(error instanceof SiteImageConfigurationError ? error.message : 'Le stockage des images est momentanément indisponible.', 503);
   }
 }

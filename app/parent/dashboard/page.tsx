@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { getAuthUserIdFromCookie } from '@/lib/authClient';
 import { fetchParentData } from '@/services/db.service';
 import AppShell from '@/components/ui/app-shell';
+import { useAttendanceNotices } from '@/components/shared/use-attendance-notices';
+
 import { LayoutDashboard, Users, BookOpen, TrendingUp, MessageSquare, Bell, AlertCircle, GraduationCap, Calendar, Clock } from 'lucide-react';
 
 const navItems = [
@@ -14,6 +16,7 @@ const navItems = [
 ];
 
 export default function ParentDashboardPage() {
+  const attendanceNotices = useAttendanceNotices('parent');
   const [data, setData] = useState<any>(null);
 
   useEffect(() => {
@@ -51,6 +54,7 @@ export default function ParentDashboardPage() {
       subtitle="AL-BAYAAN"
       userName={parentName}
       userRole="Parent"
+      notifications={attendanceNotices}
       headerTitle="Tableau de bord"
     >
       <div className="space-y-8">

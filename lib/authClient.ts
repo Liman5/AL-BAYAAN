@@ -1,3 +1,4 @@
+import { ANDROID_TEACHER_RETURN_KEY } from '@/lib/androidDirectionReturn';
 import type { UserRole } from '@/types';
 import {
   ANDROID_ACTIVITY_COOKIE,
@@ -70,8 +71,13 @@ export function touchAndroidActivity(now = Date.now(), force = false): boolean {
   return true;
 }
 
+export function clearAndroidTeacherReturn() {
+  try { sessionStorage.removeItem(ANDROID_TEACHER_RETURN_KEY); } catch { /* storage is optional */ }
+}
+
 export function forgetAndroidSession() {
   clearAuthCookies();
+  clearAndroidTeacherReturn();
   const storageKey = portalAuthStorageKey(process.env.NEXT_PUBLIC_SUPABASE_URL);
   if (!storageKey) return;
   try {

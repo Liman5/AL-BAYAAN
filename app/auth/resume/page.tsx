@@ -1,11 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { getAndroidActivity, isAndroidPortalClient, forgetAndroidSession, touchAndroidActivity } from '@/lib/authClient';
 import { isTemporarySessionFailure, workspaceForRole } from '@/lib/androidSession';
 import { getPersistedSession } from '@/services/auth.service';
 
 export default function ResumeSessionPage() {
+  const router = useRouter();
   const [attempt, setAttempt] = useState(0);
   const [retry, setRetry] = useState(false);
 
@@ -17,11 +19,11 @@ export default function ResumeSessionPage() {
     const requireLogin = () => {
       if (controller.signal.aborted) return;
       forgetAndroidSession();
-      replace('/auth/login');
+      router.replace('/auth/login');
     };
 
     async function resume() {
-      if (!isAndroidPortalClient()) { replace('/auth/login'); return; }
+      if (!isAndroidPortalClient()) { router.replace('/auth/login'); return; }
       const activity = getAndroidActivity();
       if (!activity) { requireLogin(); return; }
 
@@ -56,7 +58,7 @@ export default function ResumeSessionPage() {
     }
     void resume();
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt, router]);
 
   return (
     <main className="grid min-h-dvh place-items-center bg-[#eff4ef] px-4">
@@ -68,7 +70,7 @@ export default function ResumeSessionPage() {
             <button className="min-h-11 rounded-xl bg-emerald-800 px-5 py-2 font-semibold text-white"
               onClick={() => { setRetry(false); setAttempt(n => n + 1); }}>Réessayer</button>
             <button className="block min-h-11 w-full text-sm font-medium text-emerald-900 underline"
-              onClick={() => { forgetAndroidSession(); window.location.replace('/auth/login'); }}>Changer de compte</button>
+              onClick={() => { forgetAndroidSession(); router.replace('/auth/login'); }}>Changer de compte</button>
           </div>
         ) : <p role="status" className="mt-3">Vérification de votre session…</p>}
       </section>

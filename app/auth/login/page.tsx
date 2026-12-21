@@ -8,7 +8,7 @@ import { signIn, signInWithMatricule, resetPasswordWithParentVerification } from
 import { getProfileByUserId } from '@/services/auth.service';
 import { roles } from '@/lib/constants';
 import { TEACHER_PASSWORD_MIN_LENGTH } from '@/lib/teacherLogin';
-import { setAuthCookies } from '@/lib/authClient';
+import { isAndroidPortalClient, setAuthCookies } from '@/lib/authClient';
 import {
   GraduationCap,
   Mail,
@@ -72,26 +72,25 @@ export default function LoginPage() {
     setAuthCookies(profileRole as any, userId);
     setSuccess('Connexion réussie ! Redirection...');
 
-    setTimeout(() => {
-      switch (profileRole) {
-        case roles.TEACHER:
-          router.push('/teacher/dashboard');
-          break;
-        case roles.STUDENT:
-          router.push('/student/dashboard');
-          break;
-        case roles.PARENT:
-          router.push('/parent/dashboard');
-          break;
-        case roles.SCHOOL_ADMIN:
-        case roles.SUPER_ADMIN:
-          router.push('/admin');
-          break;
-        default:
-          setError('Rôle inconnu. Contactez l\'administrateur.');
-          setLoading(false);
-      }
-    }, 800);
+    const go = (path: string) => isAndroidPortalClient() ? router.replace(path) : router.push(path);
+    switch (profileRole) {
+      case roles.TEACHER:
+        go('/teacher/dashboard');
+        break;
+      case roles.STUDENT:
+        go('/student/dashboard');
+        break;
+      case roles.PARENT:
+        go('/parent/dashboard');
+        break;
+      case roles.SCHOOL_ADMIN:
+      case roles.SUPER_ADMIN:
+        go('/admin');
+        break;
+      default:
+        setError('Rôle inconnu. Contactez l\'administrateur.');
+        setLoading(false);
+    }
   }
 
   async function handleSubmit(e: FormEvent) {
