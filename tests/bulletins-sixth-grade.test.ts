@@ -141,5 +141,5 @@ test('les ex æquo partagent la première place, le suivant est troisième et un
   assert.ok(script);
   runInNewContext(script,{window:{},document:{getElementById:()=>output}});
   const pages = output.innerHTML.split('<section class="page">').slice(1);
-  assert.deepEqual(pages.map(p=>p.includes('<div class="tie">ex æquo</div>')), [true,true,false,false]);
+  assert.deepEqual(pages.map(p=>p.includes('1er <span aria-label="Ex æquo" title="Ex æquo">=</span>')), [true,true,false,false]);
 });

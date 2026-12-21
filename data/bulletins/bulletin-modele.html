@@ -83,7 +83,6 @@
   .avg .rk small{font-size:6.2pt;text-transform:uppercase;letter-spacing:.7px;opacity:.85;display:block}
   .avg .rk .v{font-size:15pt;font-weight:700;line-height:1.1}
   .avg .rk .v i{font-style:normal;font-size:9pt;opacity:.85;font-weight:500}
-  .avg .rk .tie{font-size:8pt;font-weight:600;line-height:1.1}
   .avg .rk .m{margin-top:1.6mm;padding:.5mm 2.6mm;display:inline-block;border-radius:10mm;background:rgba(201,154,46,.95);color:#2b2108;font-size:7.4pt;font-weight:700}
   .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1.6mm}
   .stat{border:.3mm solid var(--line);border-radius:2.2mm;padding:1.5mm 2.2mm;background:rgba(255,255,255,.45)}
@@ -269,7 +268,7 @@ function renderOne(data){
   const chk = (on,l)=>`<span><i class="${on?"on":""}"></i>${l}</span>`;
   const sc = CONFIG.school;
   const contact = [sc.bp, sc.address, sc.phone, sc.email].filter(Boolean).join(" · ");
-  const rank = sm.rang ? `${esc(sm.rang)}<i> / ${esc(sm.rankedCount??(st.effectif||sm.effectif||""))}</i>` : `<i>&nbsp;</i>`;
+  const rank = sm.rang ? `${esc(sm.rang)}${sm.rankTied ? ' <span aria-label="Ex æquo" title="Ex æquo">=</span>' : ""}<i> / ${esc(sm.rankedCount??(st.effectif||sm.effectif||""))}</i>` : `<i>&nbsp;</i>`;
 
   return `
   <section class="page">
@@ -323,7 +322,6 @@ function renderOne(data){
         <div class="big"><b>${f2(sm.incomplete ? num(sm.provisionalAverage) : moy)||"–"}</b><span>${sm.incomplete?"PROVISOIRE /20":"MOYENNE /20"}</span></div>
         <div class="rk">
           <small>${sm.incomplete?"Bulletin incomplet":"Rang"}</small><div class="v">${sm.incomplete?"Non classé":rank}</div>
-          ${sm.rankTied && sm.rang && !sm.incomplete ? '<div class="tie">ex æquo</div>' : ""}
           ${moy!==null?`<div class="m">${esc(appr(moy))}</div>`:""}
         </div>
       </div>

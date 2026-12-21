@@ -895,7 +895,7 @@ export default function BulletinsModule() {
                     ) : formatAverage(student.moyenne)}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-center text-sm text-slate-700">
-                      {student.missingSubjects?.length ? 'Non classé' : student.rang ? student.rang + (student.rankTied ? ' ex æquo' : '') : '—'}
+                      {student.missingSubjects?.length ? 'Non classé' : student.rang ? <>{student.rang}{student.rankTied && <> <span aria-label="Ex æquo" title="Ex æquo">=</span></>}</> : '—'}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-right">
                       <div className="inline-flex items-center gap-2">
