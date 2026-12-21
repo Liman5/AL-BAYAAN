@@ -19,6 +19,7 @@ import {
   BULLETIN_PERIODS,
   BULLETIN_SUBJECTS,
   DEFAULT_BULLETIN_PERIOD,
+  isSixthGradeBulletin,
   type AppreciationChoice,
   type AppreciationMode,
   type BulletinConfig,
@@ -31,8 +32,7 @@ import {
 //
 // Le bulletin imprimé est le gabarit HTML officiel
 // (data/bulletins/bulletin-modele.html) servi par
-// /api/bulletins/render : design, couleurs, logo et mise en page
-// strictement inchangés.
+// /api/bulletins/render.
 //
 // Ici, l'administration :
 //   * choisit la classe (6e) et la période (1er semestre) ;
@@ -869,8 +869,7 @@ export default function BulletinsModule() {
                 </h3>
                 <p className="mt-1 text-xs text-slate-500">
                   {data.documentLabel} · {data.class.name}
-                  {data.academicYear ? ` · ${data.academicYear.name}` : ''} · notes sur 20 (un champ
-                  vide = case vide sur le bulletin).
+                  {data.academicYear ? ` · ${data.academicYear.name}` : ''} · notes sur 20.
                 </p>
               </div>
               <button
@@ -885,6 +884,12 @@ export default function BulletinsModule() {
             </div>
 
             <div className="flex-1 overflow-y-auto p-5">
+              {isSixthGradeBulletin(data.class.name) && (
+                <p className="mb-3 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">
+                  PCT et EPS : si une seule interrogation a eu lieu, saisissez sa note une fois.
+                  Le bulletin la reporte dans les trois cases. Les autres notes restent inchangées.
+                </p>
+              )}
               <div className="overflow-x-auto rounded-2xl border border-slate-200">
                 <table className="min-w-full divide-y divide-slate-100">
                   <thead className="bg-slate-50">

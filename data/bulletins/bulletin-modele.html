@@ -127,16 +127,16 @@ const CONFIG = {
     section: "",                            // ligne optionnelle sous le nom (vide = masquée)
     founded: "Fondée en 2012",
     /* IDENTITÉ DE L'ÉCOLE – à compléter (les champs vides s'impriment en pointillés) */
-    dre: "",            // Direction Régionale de l'Éducation (ex. Golfe-Ouest)
+    dre: "Grand Lomé",  // Direction régionale de l’éducation
     inspection: "",     // optionnel : s'affiche seulement s'il est rempli
-    bp: "",             // Boîte postale (ex. 04 BP 123)
-    city: "",           // Ville
-    phone: "",          // Téléphone
+    bp: "",             // Boîte postale, si communiquée
+    address: "Aflao Gakli",
+    phone: "+233 594225745", // Contact Ghana figurant au verso de la carte
     email: ""
   },
   showGovHeader: true,                      // ligne République togolaise / Ministère
   gov: {
-    ministry: "MINISTÈRE DES ENSEIGNEMENTS PRIMAIRE, SECONDAIRE ET DE LA FORMATION PROFESSIONNELLE",
+    ministry: "MINISTÈRE DE L’ÉDUCATION NATIONALE",
     republic: "RÉPUBLIQUE TOGOLAISE",
     motto: "Travail – Liberté – Patrie"
   },
@@ -236,13 +236,13 @@ function renderOne(data){
   const moy = totalCoef>0 ? totalPts/totalCoef : (num(sm.moyenne)!==null?num(sm.moyenne):null);
   const optAvg = avg(optNotes);
   body += `<tr class="total"><td class="l" colspan="8" style="text-align:right;padding-right:3mm">TOTAL</td>
-           <td>${totalCoef||""}</td><td>${totalPts?f2(totalPts):""}</td><td colspan="${cols-10}"></td></tr>`;
+           <td>${totalCoef||""}</td><td>${totalCoef?f2(totalPts):""}</td><td colspan="${cols-10}"></td></tr>`;
 
   const h = CONFIG.honors;
   const dist = moy===null ? null : (moy>=h.felicitations?"fel":moy>=h.encouragements?"enc":moy>=h.honneur?"hon":null);
   const chk = (on,l)=>`<span><i class="${on?"on":""}"></i>${l}</span>`;
   const sc = CONFIG.school;
-  const contact = [sc.bp, sc.city, sc.phone, sc.email].filter(Boolean).join(" · ");
+  const contact = [sc.bp, sc.address, sc.phone, sc.email].filter(Boolean).join(" · ");
   const rank = sm.rang ? `${esc(sm.rang)}<i> / ${esc(st.effectif||sm.effectif||"")}</i>` : `<i>&nbsp;</i>`;
 
   return `
@@ -261,7 +261,7 @@ function renderOne(data){
         <h1>${esc(sc.name)}</h1>
         <p>${esc(sc.subtitle)}${sc.founded?` · ${esc(sc.founded)}`:""}</p>
         ${sc.section?`<span class="sec">${esc(sc.section)}</span>`:""}
-        <div class="ident">${sc.bp?esc(sc.bp):"BP "+dots(8)} ${esc(sc.city)||dots(8)} · Tél : ${esc(sc.phone)||dots(14)}${sc.email?` · ${esc(sc.email)}`:""}</div>
+        <div class="ident">${sc.bp?`${esc(sc.bp)} · `:""}Adresse : ${esc(sc.address)} · Tél. : ${esc(sc.phone)}${sc.email?` · ${esc(sc.email)}`:""}</div>
       </div>
       <div class="doc">
         <div class="t">${esc(CONFIG.title)}</div>
@@ -301,7 +301,7 @@ function renderOne(data){
         </div>
       </div>
       <div class="stats">
-        <div class="stat"><small>Total points</small><b>${totalPts?f2(totalPts):"&nbsp;"}</b></div>
+        <div class="stat"><small>Total points</small><b>${totalCoef?f2(totalPts):"&nbsp;"}</b></div>
         <div class="stat"><small>Total coef.</small><b>${totalCoef||"&nbsp;"}</b></div>
         <div class="stat"><small>Moy. classe</small><b>${f2(num(sm.moyenneClasse))||"&nbsp;"}</b></div>
         <div class="stat"><small>Facultatives</small><b>${f2(optAvg)||"&nbsp;"}</b></div>

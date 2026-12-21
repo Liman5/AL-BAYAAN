@@ -1,0 +1,70 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import {
+  buildBulletinData, DEFAULT_BULLETIN_PERIOD, EMPTY_GRADE_VALUES, injectBulletinData,
+  isSixthGradeBulletin, type BulletinGradeInput, type BulletinGradeValues,
+} from '../lib/bulletins';
+
+function fixture(className = '6ème A') {
+  const grade = (studentId: string, subjectId: string, values: Partial<BulletinGradeValues>): BulletinGradeInput =>
+    ({ studentId, subjectId, ...EMPTY_GRADE_VALUES, ...values });
+  return buildBulletinData({
+    className, academicYearName: '2026-2027', period: DEFAULT_BULLETIN_PERIOD, summaries: [],
+    students: ['A', 'B'].map((id) => ({
+      id, firstName: 'Élève fictif', lastName: id, matricule: null, gender: null, dateOfBirth: null, status: null,
+    })),
+    grades: [
+      grade('A', 'pct', { inter1: 2, dev: 10, compo: 14 }),
+      grade('A', 'eps', { inter2: 0, compo: 10 }),
+      grade('A', 'fr', { inter1: 8, inter2: 10, inter3: 12, dev: 12, compo: 13 }),
+      grade('A', 'math', { inter1: 6 }),
+      grade('A', 'des', { inter1: 20 }),
+      grade('B', 'pct', { inter1: 3, inter2: 5, inter3: 7 }),
+      grade('B', 'eps', { inter1: 4, inter3: 6 }),
+    ],
+  });
+}
+
+test('6e : la note unique de PCT/EPS remplit trois cases sans modifier la saisie', () => {
+  for (const name of ['6ème A', '6ᵉ', 'Sixième A', '6eB']) assert.equal(isSixthGradeBulletin(name), true);
+  for (const name of ['5ème A', '60', '7e']) assert.equal(isSixthGradeBulletin(name), false);
+  const { rows, bulletins } = fixture();
+  const printInterros = (id: string, index = 0) => {
+    const { inter1, inter2, inter3 } = bulletins[index].grades[id];
+    return [inter1, inter2, inter3];
+  };
+  assert.deepEqual(printInterros('pct'), [2, 2, 2]);
+  assert.deepEqual(printInterros('eps'), [0, 0, 0]);
+  assert.deepEqual(printInterros('pct', 1), [3, 5, 7]);
+  assert.deepEqual(printInterros('eps', 1), [4, null, 6]);
+  assert.deepEqual(printInterros('math'), [6, null, null]);
+  assert.deepEqual(printInterros('svt'), [null, null, null]);
+  assert.equal(rows[0].grades.pct.inter2, null);
+  assert.equal(fixture('5ème A').bulletins[0].grades.pct.inter2, null);
+});
+
+test('bulletin imprimé : même moyenne et même rang que les données, avec en-tête complet', () => {
+  const { rows, bulletins } = fixture();
+  // Français 12×2 + PCT 10×1 + EPS 5×1 + maths 6×1 = 45 / 5.
+  assert.equal(rows[0].moyenne, 9);
+  assert.equal(rows[0].rang, '1er');
+
+  const template = readFileSync('data/bulletins/bulletin-modele.html', 'utf8');
+  const html = injectBulletinData(template, bulletins);
+  const root = { innerHTML: '' };
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+  assert.ok(script);
+  runInNewContext(script, { window: {}, document: { getElementById: () => root } });
+  const output = root.innerHTML.replace(/<img\b[^>]*>/g, '');
+  assert.equal((output.match(/<section class="page">/g) || []).length, 2);
+  assert.match(output, /PCT\)<\/span>.*?<\/td>\s*<td>2,00<\/td><td>2,00<\/td><td>2,00<\/td><td>10,00<\/td><td>6,00<\/td><td>14,00<\/td>/);
+  assert.match(output, /<b>9,00<\/b><span>MOYENNE \/20/);
+  assert.match(output, /MINISTÈRE DE L’ÉDUCATION NATIONALE/);
+  assert.match(output, /Grand Lomé/);
+  assert.match(output, /Adresse : Aflao Gakli/);
+  const cardContact = readFileSync('scripts/verso-contact-draw.ps1', 'utf8').match(/\$text = '.*(\+233 [\d ]+)'/)?.[1];
+  assert.ok(cardContact);
+  assert.ok(output.includes('Tél. : ' + cardContact));
+});

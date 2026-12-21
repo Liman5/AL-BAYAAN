@@ -1,8 +1,7 @@
 // ============================================================
 // AL-BAYAAN — Bulletins officiels (modèle `bulletin_albayan_modele.html`)
 //
-// Le gabarit HTML (data/bulletins/bulletin-modele.html) reste
-// INTOUCHÉ (design, couleurs, logo, mise en page). Il calcule
+// Le gabarit HTML (data/bulletins/bulletin-modele.html) calcule
 // lui-même M.Clas, la note /20, les notes coefficientées, le total,
 // la moyenne générale, les appréciations et les distinctions.
 //
@@ -246,6 +245,26 @@ function average(values: Array<number | null | undefined>): number | null {
 
 function round2(value: number): number {
   return Math.round(value * 100) / 100;
+}
+
+/** Les libellés usuels du niveau de sixième (6e, 6ème, 6ᵉ, Sixième). */
+export function isSixthGradeBulletin(className: string): boolean {
+  const name = className.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+  return /^(?:6[ .-]*(?:e(?:me)?)?|sixieme)(?=$|[\s.-]|[a-z]$)/.test(name);
+}
+
+/**
+ * En 6e, une interrogation unique de PCT ou d'EPS compte dans les trois
+ * colonnes, à poids égal. Les notes brutes restent intactes pour la saisie.
+ */
+function bulletinDisplayGrades(className: string, subjectId: string, values: BulletinGradeValues) {
+  if ((subjectId !== 'pct' && subjectId !== 'eps') || !isSixthGradeBulletin(className)) return values;
+  const interros = [values.inter1, values.inter2, values.inter3].filter(
+    (value): value is number => typeof value === 'number' && Number.isFinite(value),
+  );
+  return interros.length === 1
+    ? { ...values, inter1: interros[0], inter2: interros[0], inter3: interros[0] }
+    : values;
 }
 
 /** M.Clas et note /20 — formule identique à computeNote() du gabarit. */
@@ -502,13 +521,21 @@ export function buildBulletinData(options: BuildBulletinsOptions): BuildBulletin
     };
   }
 
+  // Distinguer l'affichage et le calcul officiels de la saisie des notes brutes.
+  const printGradeMap = new Map(Array.from(gradeMap, ([studentId, grades]) => [
+    studentId,
+    Object.fromEntries(Object.entries(grades).map(([id, values]) => [
+      id, bulletinDisplayGrades(className, id, values),
+    ])),
+  ]));
+
   const summaryByStudent = new Map<string, BulletinSummaryInput>();
   for (const summary of options.summaries) summaryByStudent.set(summary.studentId, summary);
 
   // Notes /20 par élève et par matière (formule du gabarit).
   const subjectNotes = new Map<string, Record<string, number | null>>();
   for (const student of students) {
-    const perStudent = gradeMap.get(student.id)!;
+    const perStudent = printGradeMap.get(student.id)!;
     const notes: Record<string, number | null> = {};
     for (const subject of BULLETIN_SUBJECTS) {
       notes[subject.id] = computeBulletinSubject(perStudent[subject.id]).note;
@@ -530,7 +557,7 @@ export function buildBulletinData(options: BuildBulletinsOptions): BuildBulletin
 
   // Moyennes générales et rang général.
   const averages = students.map((student) =>
-    computeBulletinAverage(gradeMap.get(student.id)!),
+    computeBulletinAverage(printGradeMap.get(student.id)!),
   );
   const generalRanks = competitionRanks(averages);
 
@@ -556,7 +583,7 @@ export function buildBulletinData(options: BuildBulletinsOptions): BuildBulletin
 
     const gradesPayload: Record<string, BulletinGradePayload> = {};
     for (const subject of BULLETIN_SUBJECTS) {
-      const values = perStudent[subject.id];
+      const values = printGradeMap.get(student.id)![subject.id];
       const note = subjectNotes.get(student.id)![subject.id];
       // Appréciation imprimée : réglage individuel, sinon configuration globale.
       // 'blank' → espace (case vide pour écriture manuscrite, sans modifier le
