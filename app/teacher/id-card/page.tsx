@@ -1,4 +1,5 @@
 'use client';
+import { getSessionHeaders } from '@/services/auth.service';
 
 import { useEffect, useState } from 'react';
 import {
@@ -59,7 +60,7 @@ export default function TeacherIdCardPage() {
       }
 
       try {
-        const response = await fetch('/api/teacher/id-card', { cache: 'no-store' });
+        const response = await fetch('/api/teacher/id-card', { cache: 'no-store', headers: await getSessionHeaders() });
         const payload = await response.json();
         if (!response.ok || !payload?.success) {
           setError(payload?.message || 'Carte indisponible.');

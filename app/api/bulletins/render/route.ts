@@ -1,8 +1,7 @@
 import { promises as fs } from 'fs';
 import path from 'path';
-import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
-import { requireAdmin } from '@/lib/adminGuard';
+import { requireVerifiedAdmin } from '@/lib/verifiedAdmin';
 import { getAdminClient, hasSupabaseAdminConfig } from '@/lib/terminalAuth';
 import {
   buildDemoBulletin,
@@ -24,8 +23,7 @@ import { loadBulletinData } from '@/lib/bulletinsServer';
 // remplacée par `window.BULLETINS = [...]`. Design, couleurs, logo
 // et mise en page restent strictement identiques.
 //
-// Accès : administrateur, ou enseignant pour une de ses classes
-// (lecture seule). Le rendu est conçu pour l'impression A4
+// Accès : administrateur vérifié uniquement. Le rendu est conçu pour l'impression A4
 // (@page A4, marges 0, arrière-plans/logo en filigrane activés).
 // ============================================================
 
@@ -33,51 +31,6 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const TEMPLATE_PATH = path.join(process.cwd(), 'data', 'bulletins', 'bulletin-modele.html');
-
-async function isTeacherAuthenticated(): Promise<boolean> {
-  if (!hasSupabaseAdminConfig()) return false;
-  const cookieStore = await cookies();
-  const userId = cookieStore.get('userId')?.value;
-  if (!userId) return false;
-  const { data } = await getAdminClient()
-    .from('teacher_profiles')
-    .select('id')
-    .eq('user_id', userId)
-    .maybeSingle();
-  return Boolean(data?.id);
-}
-
-async function isTeacherOfClass(classId: string): Promise<boolean> {
-  if (!hasSupabaseAdminConfig()) return false;
-  const cookieStore = await cookies();
-  const userId = cookieStore.get('userId')?.value;
-  if (!userId) return false;
-
-  const supabase = getAdminClient();
-  const { data: profile } = await supabase
-    .from('teacher_profiles')
-    .select('id')
-    .eq('user_id', userId)
-    .maybeSingle();
-  if (!profile?.id) return false;
-
-  const { data: assignment } = await supabase
-    .from('class_assignments')
-    .select('id')
-    .eq('class_id', classId)
-    .eq('teacher_id', profile.id)
-    .limit(1)
-    .maybeSingle();
-  if (assignment) return true;
-
-  const { data: ownedClass } = await supabase
-    .from('classes')
-    .select('id')
-    .eq('id', classId)
-    .eq('class_teacher_id', profile.id)
-    .maybeSingle();
-  return Boolean(ownedClass);
-}
 
 export async function GET(request: NextRequest) {
   try {
@@ -92,18 +45,8 @@ export async function GET(request: NextRequest) {
       .filter(Boolean);
     const demo = url.searchParams.get('demo') === '1';
 
-    const adminGuard = await requireAdmin();
-    let authorized = adminGuard.ok;
-
-    if (!authorized && demo) authorized = await isTeacherAuthenticated();
-    if (!authorized && !demo && classId) authorized = await isTeacherOfClass(classId);
-
-    if (!authorized) {
-      return NextResponse.json(
-        { success: false, message: 'Accès refusé. Reconnectez-vous ou vérifiez vos droits.' },
-        { status: 403 },
-      );
-    }
+    const adminGuard = await requireVerifiedAdmin(request);
+    if (!adminGuard.ok) return adminGuard.response;
 
     let payloads: BulletinPayload[] = [];
 

@@ -1,5 +1,4 @@
 import { HAS_SUPABASE } from '@/lib/env';
-import { getAuthUserIdFromCookie } from '@/lib/authClient';
 import { getSessionHeaders } from '@/services/auth.service';
 
 async function getSupabase() {
@@ -144,7 +143,7 @@ export async function fetchAdminTeachers() {
   // pour garantir que l'admin voit TOUS les enseignants, même
   // sans session Supabase active dans le navigateur.
   try {
-    const res = await fetch('/api/admin/teachers', { cache: 'no-store' });
+    const res = await fetch('/api/admin/teachers', { cache: 'no-store', headers: await getSessionHeaders() });
     const result = await res.json();
     if (result.success) return result.data || [];
     console.error('Erreur fetchAdminTeachers:', result.message);
@@ -331,6 +330,8 @@ export async function fetchTeacherClasses(teacherProfileId: string | null, userI
   const empty = {
     teacher: null,
     classes: [],
+    assignments: [],
+    sections: [],
     students: [],
     notifications: [],
     submissions: [],
@@ -341,8 +342,8 @@ export async function fetchTeacherClasses(teacherProfileId: string | null, userI
   try {
     const res = await fetch('/api/teacher/data', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId: id }),
+      headers: { 'Content-Type': 'application/json', ...await getSessionHeaders() },
+      body: JSON.stringify({}),
       cache: 'no-store',
     });
     const result = await res.json();
@@ -351,6 +352,8 @@ export async function fetchTeacherClasses(teacherProfileId: string | null, userI
       return {
         teacher: result.data.teacher,
         classes: result.data.classes || [],
+        assignments: result.data.assignments || [],
+        sections: result.data.sections || [],
         students: result.data.students || [],
         notifications: result.data.notifications || [],
         submissions: result.data.submissions || [],
@@ -370,8 +373,8 @@ export async function fetchTeacherHomeworks(teacherProfileId: string) {
   try {
     const res = await fetch('/api/teacher/data', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId: teacherProfileId }),
+      headers: { 'Content-Type': 'application/json', ...await getSessionHeaders() },
+      body: JSON.stringify({}),
       cache: 'no-store',
     });
     const result = await res.json();
@@ -388,8 +391,8 @@ export async function fetchTeacherGrades(teacherProfileId: string) {
   try {
     const res = await fetch('/api/teacher/data', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId: teacherProfileId }),
+      headers: { 'Content-Type': 'application/json', ...await getSessionHeaders() },
+      body: JSON.stringify({}),
       cache: 'no-store',
     });
     const result = await res.json();
@@ -406,8 +409,8 @@ export async function fetchTeacherAttendance(teacherProfileId: string) {
   try {
     const res = await fetch('/api/teacher/data', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId: teacherProfileId }),
+      headers: { 'Content-Type': 'application/json', ...await getSessionHeaders() },
+      body: JSON.stringify({}),
       cache: 'no-store',
     });
     const result = await res.json();
@@ -422,20 +425,16 @@ export async function fetchTeacherAttendance(teacherProfileId: string) {
 export async function fetchAttendanceForClass(classId: string, date: string) {
   // 🔑 Utilise la route API serveur (service_role bypass RLS)
   try {
-    const userId = typeof window !== 'undefined'
-      ? getAuthUserIdFromCookie()
-      : null;
-
     const res = await fetch(
-      `/api/teacher/attendance?classId=${encodeURIComponent(classId)}&date=${encodeURIComponent(date)}${userId ? `&userId=${encodeURIComponent(userId)}` : ''}`,
-      { cache: 'no-store' }
+      `/api/teacher/attendance?classId=${encodeURIComponent(classId)}&date=${encodeURIComponent(date)}`,
+      { cache: 'no-store', headers: await getSessionHeaders() }
     );
     const result = await res.json();
     if (result.success) return result.data || [];
-    return [];
+    throw new Error(result.message || 'Appel indisponible.');
   } catch (e) {
     console.error('Erreur fetchAttendanceForClass:', e);
-    return [];
+    throw e;
   }
 }
 
@@ -443,7 +442,7 @@ export async function fetchClassScans(classId: string, date: string) {
   try {
     const res = await fetch(
       `/api/teacher/scan-attendance?classId=${encodeURIComponent(classId)}&date=${encodeURIComponent(date)}`,
-      { cache: 'no-store' },
+      { cache: 'no-store', headers: await getSessionHeaders() },
     );
     const result = await res.json();
     if (result.success && result.data) {
@@ -479,12 +478,12 @@ export async function upsertAttendanceRecords(
   }>
 ) {
   // 🔑 Utilise la route API serveur (service_role bypass RLS)
-  const userId = records[0]?.teacher_id || null;
+
   try {
     const res = await fetch('/api/teacher/attendance', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId, records }),
+      headers: { 'Content-Type': 'application/json', ...await getSessionHeaders() },
+      body: JSON.stringify({ records }),
       cache: 'no-store',
     });
     const result = await res.json();
@@ -552,8 +551,8 @@ export async function fetchTeacherDashboardSummary(teacherProfileId: string) {
   try {
     const res = await fetch('/api/teacher/data', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId: teacherProfileId }),
+      headers: { 'Content-Type': 'application/json', ...await getSessionHeaders() },
+      body: JSON.stringify({}),
       cache: 'no-store',
     });
     const result = await res.json();
@@ -574,8 +573,8 @@ export async function fetchTeacherSchedules(teacherProfileId: string) {
   try {
     const res = await fetch('/api/teacher/schedules', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId: teacherProfileId }),
+      headers: { 'Content-Type': 'application/json', ...await getSessionHeaders() },
+      body: JSON.stringify({}),
       cache: 'no-store',
     });
     const result = await res.json();
@@ -615,9 +614,8 @@ export async function saveTeacherSchedule(data: {
   try {
     const res = await fetch('/api/teacher/schedules', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...await getSessionHeaders() },
       body: JSON.stringify({
-        userId: data.teacher_id,
         action: 'create',
         schedule: data,
       }),

@@ -42,6 +42,7 @@ test('teacher endpoint scopes reads and writes and updates only selected cells',
       return Response.json({ id: auth === 'Bearer suspended' ? 'suspended-account' : 'teacher-account' });
     }
     switch (url.pathname) {
+      case '/rest/v1/teacher_login_accounts': return Response.json([]);
       case '/rest/v1/teacher_profiles':
         assert.equal(p.get('users.status'), 'eq.active');
         assert.equal(p.get('staff_role'), 'eq.teacher');

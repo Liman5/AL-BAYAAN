@@ -6,7 +6,7 @@ import AppShell from '@/components/ui/app-shell';
 import AttendanceModule from '@/components/teacher/attendance-module';
 import { ClassSelector } from '@/components/teacher/class-selector';
 import AcademicYearSelector from '@/components/ui/academic-year-selector';
-import { Home, Users, FileText, BarChart3, Calendar, Search, Mail, Filter, GraduationCap, UserCheck, ClipboardCheck, Phone, IdCard } from 'lucide-react';
+import { Home, Users, FileText, BarChart3, Calendar, Search, Filter, GraduationCap, UserCheck, ClipboardCheck, Phone, IdCard } from 'lucide-react';
 import { getCurrentAcademicYear } from '@/lib/schoolData';
 import { getAuthUserIdFromCookie } from '@/lib/authClient';
 import { fetchTeacherClasses } from '@/services/db.service';
@@ -91,9 +91,7 @@ export default function StudentsPage() {
     id: s.id,
     name: `${s.users?.first_name || ''} ${s.users?.last_name || ''}`.trim() || s.matricule || 'Inconnu',
     nameAr: `${s.users?.first_name_ar || ''} ${s.users?.last_name_ar || ''}`.trim(),
-    notes: s.notes || '',
     matricule: s.matricule || '',
-    email: s.users?.email || '',
     classId: s.classId || '',
     className: s.className || '',
     sections: Array.isArray(s.sections) ? s.sections : [],
@@ -114,7 +112,7 @@ export default function StudentsPage() {
   );
 
   // Convertir les élèves pour le module d'appel
-  const attendanceStudents = displayStudents.map((s: any) => ({
+  const attendanceStudents = displayStudents.filter(s => s.classId === displayClass?.id).map((s: any) => ({
     id: s.id,
     name: s.name,
     matricule: s.matricule,
@@ -185,12 +183,14 @@ export default function StudentsPage() {
               <UserCheck size={18} className="text-emerald-600" />
               Appel / Présence — {displayClass.name} — {academicYear}
             </h3>
-            <AttendanceModule
+              <AttendanceModule
+                key={displayClass.id}
+                academicYearId={displayClass.academic_year_id}
               classId={displayClass.id}
               className={displayClass.name}
               teacherId={teacherId}
               teacherName={teacherName}
-              academicYear={academicYear}
+              academicYear={displayClass.academic_years?.name || academicYear}
               students={attendanceStudents}
             />
           </Card>
@@ -286,7 +286,7 @@ export default function StudentsPage() {
               </thead>
               <tbody className="divide-y divide-slate-50 bg-white">
                 {filteredStudents.map((student: any) => (
-                  <tr key={student.id} className="group transition-colors hover:bg-emerald-50/40">
+                  <tr key={student.id + ':' + student.classId} className="group transition-colors hover:bg-emerald-50/40">
                     <td className="whitespace-nowrap px-6 py-4">
                       <div className="flex items-center gap-3">
                         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-xs font-bold text-white shadow-sm">
@@ -301,15 +301,6 @@ export default function StudentsPage() {
                               lang="ar"
                             >
                               {student.nameAr}
-                            </p>
-                          )}
-                          {student.notes && (
-                            <p className="text-[11px] text-amber-700">⚠ {student.notes}</p>
-                          )}
-                          {student.email && (
-                            <p className="flex items-center gap-1 text-xs text-slate-500">
-                              <Mail size={12} />
-                              {student.email}
                             </p>
                           )}
                         </div>

@@ -26,7 +26,7 @@ export async function getUserRoleByUserId(userId: string): Promise<string | null
   try {
     const res = await fetch('/api/auth/get-role', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...await getSessionHeaders() },
       body: JSON.stringify({ userId }),
     });
     const result = await res.json();
@@ -39,19 +39,21 @@ export async function getUserRoleByUserId(userId: string): Promise<string | null
   }
 }
 
-export async function signIn(email: string, password: string) {
+export async function signIn(identifier: string, password: string, newPassword?: string) {
   try {
     // 1. Authentification côté serveur : plus fiable que le fetch direct
     //    du navigateur vers Supabase (extensions, cache, réseau...).
     const response = await fetch('/api/auth/login-email', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: email.trim(), password }),
+      body: JSON.stringify({ ...(identifier.includes('@') ? { email: identifier.trim() } : { phone: identifier.trim() }), password, newPassword }),
       cache: 'no-store',
     });
 
     const result = await response.json().catch(() => ({} as any));
 
+    if (result.needsPassword) return { data: { user: null, session: null }, error: null, needsPassword: true };
+    if (result.activated) return { data: { user: null, session: null }, error: null, activated: true };
     if (!response.ok || !result.success) {
       return {
         data: { user: null, session: null },
@@ -165,7 +167,7 @@ export async function getProfileByUserId(userId: string) {
   try {
     const res = await fetch('/api/auth/get-role', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...await getSessionHeaders() },
       body: JSON.stringify({ userId }),
     });
     const result = await res.json();

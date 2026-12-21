@@ -13,6 +13,8 @@ interface TopNavbarProps {
   title: string;
   subtitle?: string;
   userName?: string;
+  userPhoto?: string;
+  onUserPhotoError?: () => void;
   userRole?: string;
   notifications?: Array<{ id: number; message: string; time: string }>;
 }
@@ -22,6 +24,8 @@ export default function TopNavbar({
   title,
   subtitle,
   userName = 'Utilisateur',
+  userPhoto,
+  onUserPhotoError,
   userRole = 'Membre',
   notifications = [],
 }: TopNavbarProps) {
@@ -137,7 +141,7 @@ export default function TopNavbar({
                   className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white py-1.5 pl-1.5 pr-2.5 transition-colors hover:bg-slate-50 sm:gap-3 sm:pr-3"
                 >
                   <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-500 to-emerald-700 text-sm font-bold text-white shadow-sm">
-                    {initials}
+                    {userPhoto ? <img src={userPhoto} alt="" className="h-full w-full rounded-xl object-cover" onError={onUserPhotoError} /> : initials}
                   </div>
                   <div className="hidden text-left md:block">
                     <p className="text-sm font-semibold leading-tight text-slate-900">{userName}</p>

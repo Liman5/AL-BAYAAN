@@ -28,6 +28,8 @@ type LoginMode = 'email' | 'matricule' | 'reset';
 export default function LoginPage() {
   const [mode, setMode] = useState<LoginMode>('email');
   const [email, setEmail] = useState('');
+  const [teacherSetup, setTeacherSetup] = useState(false);
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [matricule, setMatricule] = useState('');
   const [password, setPassword] = useState('');
   const [parentEmail, setParentEmail] = useState('');
@@ -86,7 +88,22 @@ export default function LoginPage() {
           return;
         }
 
-        const res = await signIn(email, password);
+        if (teacherSetup && (newPassword.length < 10 || newPassword !== confirmPassword)) {
+          setError('Utilisez au moins 10 caractères et confirmez votre nouveau mot de passe.');
+          return;
+        }
+        let res = await signIn(email, password, teacherSetup ? newPassword : undefined);
+        if (res.needsPassword) {
+          setTeacherSetup(true);
+          return;
+        }
+        if (res.activated) {
+          setTeacherSetup(false);
+          res = await signIn(email, newPassword);
+          setPassword('');
+          setNewPassword('');
+          setConfirmPassword('');
+        }
         if (res.error) {
           setError(res.error.message === 'Invalid login credentials'
             ? 'Email ou mot de passe incorrect.'
@@ -287,7 +304,7 @@ export default function LoginPage() {
             {mode === 'reset' ? 'Réinitialiser le mot de passe' : 'Connexion'}
           </h1>
           <p className="mt-2 text-sm text-slate-500">
-            {mode === 'email' && 'Accédez à votre tableau de bord avec votre e-mail.'}
+            {mode === 'email' && 'E-mail ou téléphone renseigné par l’administration pour les enseignants.'}
             {mode === 'matricule' && 'Connectez-vous avec votre matricule (ALB-2026-0001).'}
             {mode === 'reset' && 'Vérifiez votre identité via les informations du parent.'}
           </p>
@@ -319,11 +336,11 @@ export default function LoginPage() {
                 }`}
               >
                 <Mail size={16} />
-                E-mail
+                E-mail / téléphone
               </button>
               <button
                 type="button"
-                onClick={() => { setMode('matricule'); setError(null); setSuccess(null); }}
+                onClick={() => { setMode('matricule'); setTeacherSetup(false); setPassword(''); setNewPassword(''); setConfirmPassword(''); setError(null); setSuccess(null); }}
                 className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-all ${
                   mode === 'matricule'
                     ? 'bg-emerald-900 text-white shadow-md'
@@ -341,14 +358,14 @@ export default function LoginPage() {
             {mode === 'email' && (
               <>
                 <div>
-                  <label className="mb-1.5 block text-sm font-medium text-slate-700">Adresse e-mail</label>
+                  <label className="mb-1.5 block text-sm font-medium text-slate-700" htmlFor="login-identifier">E-mail ou téléphone</label>
                   <div className="relative">
                     <Mail size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
                     <input
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      type="email"
-                      placeholder="vous@exemple.com"
+                      onChange={(e) => setEmail(e.target.value)} disabled={teacherSetup}
+                      type="text" autoComplete="username" id="login-identifier"
+                      placeholder="vous@exemple.com ou +228 90 00 00 00"
                       className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-3.5 pl-12 pr-4 text-sm text-slate-900 outline-none transition-all focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-100"
                     />
                   </div>
@@ -375,6 +392,20 @@ export default function LoginPage() {
                   </div>
                 </div>
               </>
+            )}
+
+            {mode === 'email' && !teacherSetup && (
+              <p className="text-xs text-slate-600">Première connexion enseignant ? Saisissez le code temporaire remis par l’administration à la place du mot de passe.</p>
+            )}
+            {mode === 'email' && teacherSetup && (
+              <div className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+                <h2 className="font-semibold text-emerald-950">Choisissez votre mot de passe</h2>
+                <label className="block text-sm font-medium" htmlFor="teacher-new">Nouveau mot de passe (10 caractères minimum)</label>
+                <input id="teacher-new" type="password" autoComplete="new-password" required minLength={10} maxLength={72} value={newPassword} onChange={e => setNewPassword(e.target.value)} className="w-full rounded-xl border border-slate-300 bg-white p-3" />
+                <label className="block text-sm font-medium" htmlFor="teacher-confirm">Confirmer le mot de passe</label>
+                <input id="teacher-confirm" type="password" autoComplete="new-password" required value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} className="w-full rounded-xl border border-slate-300 bg-white p-3" />
+                <button type="button" className="text-sm font-semibold text-emerald-900 underline" onClick={() => { setTeacherSetup(false); setPassword(''); setNewPassword(''); setConfirmPassword(''); setError(null); }}>Changer d’identifiant</button>
+              </div>
             )}
 
             {/* Mode Matricule */}
@@ -508,7 +539,7 @@ export default function LoginPage() {
               ) : mode === 'reset' ? (
                 'Réinitialiser le mot de passe'
               ) : (
-                'Se connecter'
+                teacherSetup ? 'Créer mon mot de passe' : 'Se connecter'
               )}
             </button>
           </form>

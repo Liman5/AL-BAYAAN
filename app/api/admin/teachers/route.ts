@@ -1,3 +1,5 @@
+import { requireVerifiedAdmin } from '@/lib/verifiedAdmin';
+import { attendanceAllowsUnassigned, resolveAttendanceSchool } from '@/lib/teacherAttendanceServer';
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 
@@ -8,28 +10,18 @@ import { NextResponse } from 'next/server';
 // même si la session Supabase du navigateur n'est pas active.
 // ============================================================
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL as string;
-const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY as string;
 
 export const runtime = 'nodejs';
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    if (!supabaseUrl || !serviceRoleKey) {
-      return NextResponse.json(
-        { success: false, message: 'Configuration Supabase manquante.' },
-        { status: 500 }
-      );
-    }
-
-    const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey, {
-      auth: {
-        autoRefreshToken: false,
-        persistSession: false,
-      },
-    });
-
-    const { data, error } = await supabaseAdmin
+    const guard = await requireVerifiedAdmin(request);
+    if (!guard.ok) return guard.response;
+    const { supabase: supabaseAdmin } = guard;
+    const school = await resolveAttendanceSchool(supabaseAdmin, guard.schoolId);
+    if (!school) return NextResponse.json({ success: false, message: 'École non vérifiée.' }, { status: 403 });
+    const allowUnassigned = await attendanceAllowsUnassigned(supabaseAdmin, school);
+    let query = supabaseAdmin
       .from('teacher_profiles')
       .select(`
         id,
@@ -52,6 +44,8 @@ export async function GET() {
         )
       `)
       .order('matricule');
+    query = allowUnassigned ? query.or('school_id.eq.' + school + ',school_id.is.null') : query.eq('school_id', school);
+    const { data, error } = await query;
 
     if (error) {
       return NextResponse.json(
@@ -60,7 +54,12 @@ export async function GET() {
       );
     }
 
-    return NextResponse.json({ success: true, data: data || [] });
+    const ids = (data || []).map(row => row.id);
+    const links = ids.length ? await supabaseAdmin.from('teacher_login_accounts').select('teacher_id,email,phone').in('teacher_id', ids) : null;
+    if (links?.error && !['42P01','PGRST205'].includes(links.error.code)) throw links.error;
+    const logins = new Map((links?.data ?? []).map(row => [row.teacher_id, row]));
+    return NextResponse.json({ success: true, data: (data || []).map(row => ({ ...row, loginContact: logins.get(row.id) ?? null })) },
+      { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (err: any) {
     return NextResponse.json(
       { success: false, message: err?.message || 'Erreur serveur.' },

@@ -21,6 +21,27 @@ export async function POST(request: Request) {
 
     const sb = createClient(supabaseUrl, serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false } });
 
+    if (typeof userId === 'string' && /^[0-9a-f-]{36}$/i.test(userId)) {
+      const link = await sb.from('teacher_login_accounts').select('teacher_id,setup_expires_at')
+        .eq('auth_user_id', userId).maybeSingle();
+      if (link.error && !['42P01', 'PGRST205'].includes(link.error.code)) {
+        return NextResponse.json({ success: false, message: 'Vérification du profil indisponible.' }, { status: 503 });
+      }
+      if (link.data) {
+        const token = request.headers.get('authorization')?.match(/^Bearer ([^\s]+)$/i)?.[1];
+        const verified = token ? await sb.auth.getUser(token) : null;
+        if (verified?.error || verified?.data.user?.id !== userId || link.data.setup_expires_at) {
+          return NextResponse.json({ success: false, message: 'Session enseignant invalide.' }, { status: 401 });
+        }
+        const { data: teacher } = await sb.from('teacher_profiles')
+          .select('users!inner(id,first_name,last_name,status,avatar_url)').eq('id', link.data.teacher_id)
+          .eq('status', 'active').eq('staff_role', 'teacher').eq('users.status', 'active').maybeSingle();
+        const user = Array.isArray(teacher?.users) ? teacher.users[0] : teacher?.users;
+        if (!user) return NextResponse.json({ success: false, message: 'Compte enseignant inactif.' }, { status: 403 });
+        return NextResponse.json({ success: true, role: 'teacher', user, userId: user.id }, { headers: { 'Cache-Control': 'private, no-store' } });
+      }
+    }
+
     // 0. Récupérer l'email via Auth (pour chercher par email si l'ID ne matche pas)
     const { data: authUser } = await sb.auth.admin.getUserById(userId);
     const authEmail = authUser?.user?.email;
@@ -70,7 +91,8 @@ export async function POST(request: Request) {
 
     // Retourner l'ID RÉEL (users.id) et non l'UUID supabase auth
     // pour que les cookies/dashboards retrouvent le bon profil
-    return NextResponse.json({ success: true, user, role, userId: realUserId });
+    const { password_hash: _passwordHash, ...safeUser } = user;
+    return NextResponse.json({ success: true, user: safeUser, role, userId: realUserId }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (err: any) {
     return NextResponse.json({ success: false, message: err?.message || 'Erreur serveur.' }, { status: 500 });
   }

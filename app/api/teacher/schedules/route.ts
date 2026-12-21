@@ -1,139 +1,46 @@
-import { createClient } from '@supabase/supabase-js';
+import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
-
-// ============================================================
-// API — Emploi du temps de l'enseignant
-// GET  → récupérer les horaires de cours (course_schedules)
-// POST → créer un nouveau cours (si body.action = 'create')
-// Utilise la clé service_role (bypass RLS)
-// ============================================================
-
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL as string;
-const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY as string;
+import { requireVerifiedTeacher } from '@/lib/verifiedTeacher';
+import { loadTeacherClassScope, sameTeacherSubject, teacherResponseHeaders } from '@/lib/teacherClassScope';
 
 export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+const reply = (body: object, status = 200) => NextResponse.json(body, { status, headers: teacherResponseHeaders });
+const validTime = (v: unknown): v is string => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 
 export async function POST(request: Request) {
   try {
-    if (!supabaseUrl || !serviceRoleKey) {
-      return NextResponse.json(
-        { success: false, message: 'Configuration Supabase manquante.' },
-        { status: 500 }
-      );
-    }
-
-    const body = await request.json();
-    const { userId, action, schedule } = body;
-
-    if (!userId) {
-      return NextResponse.json(
-        { success: false, message: 'userId manquant.' },
-        { status: 400 }
-      );
-    }
-
-    const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey, {
-      auth: { autoRefreshToken: false, persistSession: false },
-    });
-
-    // Résoudre le profil enseignant
-    const { data: teacherProfile } = await supabaseAdmin
-      .from('teacher_profiles')
-      .select('id')
-      .or(`id.eq.${userId},user_id.eq.${userId}`)
-      .maybeSingle();
-
-    if (!teacherProfile) {
-      return NextResponse.json(
-        { success: false, message: 'Profil enseignant introuvable.' },
-        { status: 404 }
-      );
-    }
-
-    // CRÉER un nouveau cours
-    if (action === 'create') {
-      const { day_of_week, start_time, end_time, room_number, class_id, subject, academic_year_id } = schedule || {};
-
-      if (!day_of_week || !start_time || !end_time || !class_id || !subject) {
-        return NextResponse.json(
-          { success: false, message: 'Jour, horaires, classe et matière sont requis.' },
-          { status: 400 }
-        );
+    const guard = await requireVerifiedTeacher(request);
+    if (!guard.ok) return guard.response;
+    const body = await request.json().catch(() => null);
+    if (!body) return reply({ success: false, message: 'Données invalides.' }, 400);
+    const { supabase: db, teacherId } = guard;
+    const assignments = await loadTeacherClassScope(db, teacherId);
+    if (body.action === 'create') {
+      const { day_of_week, start_time, end_time, room_number, class_id, subject, academic_year_id } = body.schedule ?? {};
+      if (!['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'].includes(day_of_week)
+        || !validTime(start_time) || !validTime(end_time) || start_time >= end_time
+        || (room_number != null && (typeof room_number !== 'string' || room_number.length > 80))) {
+        return reply({ success: false, message: 'Jour ou horaires invalides.' }, 400);
       }
-
-      // ⚠️ Résoudre academic_year_id : si absent, chercher l'année scolaire active
-      let yearId = academic_year_id;
-      if (!yearId) {
-        // 1. Depuis la classe (academic_year_id de la classe)
-        const { data: classData } = await supabaseAdmin
-          .from('classes')
-          .select('academic_year_id')
-          .eq('id', class_id)
-          .maybeSingle();
-        yearId = classData?.academic_year_id || null;
-
-        // 2. Sinon, l'année scolaire la plus récente
-        if (!yearId) {
-          const { data: years } = await supabaseAdmin
-            .from('academic_years')
-            .select('id')
-            .order('start_date', { ascending: false })
-            .limit(1);
-          yearId = years?.[0]?.id || null;
-        }
-      }
-      if (!yearId) {
-        return NextResponse.json(
-          { success: false, message: 'Aucune année scolaire trouvée.' },
-          { status: 400 }
-        );
-      }
-
-      const { data: inserted, error } = await supabaseAdmin
-        .from('course_schedules')
-        .insert({
-          id: `schedule-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-          day_of_week,
-          start_time,
-          end_time,
-          room_number: room_number || null,
-          class_id,
-          teacher_id: teacherProfile.id,
-          subject,
-          academic_year_id: yearId,
-        })
-        .select()
-        .single();
-
-      if (error) {
-        return NextResponse.json(
-          { success: false, message: error.message },
-          { status: 400 }
-        );
-      }
-
-      return NextResponse.json({ success: true, data: inserted });
+      const assignment = assignments.find(row => row.class_id === class_id
+        && (!academic_year_id || academic_year_id === row.academic_year_id) && sameTeacherSubject(row.subject, subject));
+      if (!assignment) return reply({ success: false, message: 'Cette matière ne vous est pas attribuée dans cette classe.' }, 403);
+      const { data, error } = await db.from('course_schedules').insert({
+        id: `schedule-${randomUUID()}`, day_of_week, start_time, end_time, room_number: room_number || null,
+        class_id, teacher_id: teacherId, subject: assignment.subject, academic_year_id: assignment.academic_year_id,
+      }).select().single();
+      if (error) throw error;
+      return reply({ success: true, data });
     }
-
-    // Récupérer les horaires (par défaut)
-    const { data, error } = await supabaseAdmin
-      .from('course_schedules')
-      .select('*, classes (id, name), academic_years (id, name)')
-      .eq('teacher_id', teacherProfile.id)
-      .order('day_of_week');
-
-    if (error) {
-      return NextResponse.json(
-        { success: false, message: error.message },
-        { status: 400 }
-      );
-    }
-
-    return NextResponse.json({ success: true, data: data || [] });
-  } catch (err: any) {
-    return NextResponse.json(
-      { success: false, message: err?.message || 'Erreur serveur.' },
-      { status: 500 }
-    );
+    if (!assignments.length) return reply({ success: true, data: [] });
+    const { data, error } = await db.from('course_schedules').select('*,classes(id,name),academic_years(id,name)')
+      .eq('teacher_id', teacherId).in('class_id', [...new Set(assignments.map(row => row.class_id))]).order('day_of_week');
+    if (error) throw error;
+    return reply({ success: true, data: (data ?? []).filter(row => assignments.some(assignment =>
+      row.class_id === assignment.class_id && row.academic_year_id === assignment.academic_year_id
+      && sameTeacherSubject(assignment.subject, row.subject))) });
+  } catch {
+    return reply({ success: false, message: 'Impossible de charger ou d’enregistrer votre emploi du temps.' }, 500);
   }
 }

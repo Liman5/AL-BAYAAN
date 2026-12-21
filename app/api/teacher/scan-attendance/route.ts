@@ -1,109 +1,34 @@
-import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
+import { requireVerifiedTeacher } from '@/lib/verifiedTeacher';
+import { isoDate, loadActiveClassStudents, loadTeacherClassScope, teacherResponseHeaders } from '@/lib/teacherClassScope';
 
-// ============================================================
-// GET /api/teacher/scan-attendance?classId=...&date=YYYY-MM-DD
-//
-// Renvoie les **pointages du scanner d'entrée** (terminal Android) pour
-// les élèves d'une classe, à une date donnée. Permet à l'enseignant de :
-//   - voir qui est déjà passé (présent / en retard, avec l'heure) ;
-//   - repérer ceux qui ne sont pas encore scannés ;
-//   - déclarer ensuite les absents / excusés (route attendance existante).
-//
-// Lecture seule : aucune écriture dans les événements du terminal.
-// ============================================================
-
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL as string;
-const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY as string;
-
+const respond = (body: object, status = 200) => NextResponse.json(body, { status, headers: teacherResponseHeaders });
 export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
   try {
-    if (!supabaseUrl || !serviceRoleKey) {
-      return NextResponse.json(
-        { success: false, message: 'Configuration Supabase manquante.' },
-        { status: 500 },
-      );
-    }
-
-    const url = new URL(request.url);
-    const classId = url.searchParams.get('classId') || '';
-    const date = url.searchParams.get('date') || '';
-
-    if (!classId || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-      return NextResponse.json(
-        { success: false, message: 'classId et date (YYYY-MM-DD) sont requis.' },
-        { status: 400 },
-      );
-    }
-
-    const admin = createClient(supabaseUrl, serviceRoleKey, {
-      auth: { autoRefreshToken: false, persistSession: false },
-    });
-
-    // 1. Élèves inscrits dans la classe
-    const { data: enrollments, error: enrollmentError } = await admin
-      .from('student_enrollments')
-      .select('student_id, status')
-      .eq('class_id', classId);
-
-    if (enrollmentError) {
-      return NextResponse.json(
-        { success: false, message: enrollmentError.message },
-        { status: 400 },
-      );
-    }
-
-    const studentIds = Array.from(
-      new Set(
-        (enrollments || [])
-          .filter((row: any) => (row.status || 'active') === 'active')
-          .map((row: any) => row.student_id)
-          .filter(Boolean),
-      ),
-    );
-
-    if (studentIds.length === 0) {
-      return NextResponse.json({
-        success: true,
-        data: { scans: [], scannedCount: 0, lateCount: 0, studentIds: [] },
-      });
-    }
-
-    // 2. Pointages du jour pour ces élèves
-    const { data: events, error } = await admin
-      .from('terminal_attendance_events')
-      .select('id, student_id, student_code, scanned_at, status, session')
-      .in('student_id', studentIds)
-      .eq('local_date', date)
-      .order('scanned_at', { ascending: true });
-
-    if (error) {
-      return NextResponse.json({ success: false, message: error.message }, { status: 400 });
-    }
-
-    const scans = (events || []).map((row: any) => ({
-      studentId: row.student_id,
-      studentCode: row.student_code,
-      scannedAt: row.scanned_at,
-      status: row.status,
-      session: row.session,
-    }));
-
-    return NextResponse.json({
-      success: true,
-      data: {
-        scans,
-        scannedCount: scans.length,
-        lateCount: scans.filter((scan) => scan.status === 'late').length,
-        studentIds,
-      },
-    });
-  } catch (err: any) {
-    return NextResponse.json(
-      { success: false, message: err?.message || 'Erreur serveur.' },
-      { status: 500 },
-    );
+    const guard = await requireVerifiedTeacher(request);
+    if (!guard.ok) return guard.response;
+    const p = new URL(request.url).searchParams;
+    const classId = p.get('classId'), date = p.get('date');
+    if (!classId || classId.length > 180 || !isoDate(date)) return respond({ success: false, message: 'Classe ou date invalide.' }, 400);
+    const scope = (await loadTeacherClassScope(guard.supabase, guard.teacherId, classId))[0];
+    if (!scope) return respond({ success: false, message: 'Cette classe ne vous est pas attribuée.' }, 403);
+    const studentIds = await loadActiveClassStudents(guard.supabase, classId, scope.academic_year_id);
+    if (!studentIds.length) return respond({ success: true, data: { scans: [], scannedCount: 0, lateCount: 0, studentIds: [] } });
+    const { data, error } = await guard.supabase.from('terminal_attendance_events')
+      .select('student_id,student_code,scanned_at,status,session').in('student_id', studentIds)
+      .eq('local_date', date).in('status', ['present', 'late']).order('scanned_at', { ascending: true });
+    if (error) throw error;
+    // Un seul élève compte une seule fois, même s'il a pointé à plusieurs sessions.
+    const scans = [...new Map((data ?? []).map(row => [row.student_id, {
+      studentId: row.student_id, studentCode: row.student_code, scannedAt: row.scanned_at,
+      status: row.status, session: row.session,
+    }])).values()];
+    return respond({ success: true, data: { scans, scannedCount: scans.length,
+      lateCount: scans.filter(scan => scan.status === 'late').length, studentIds } });
+  } catch {
+    return respond({ success: false, message: 'Impossible de consulter les pointages.' }, 500);
   }
 }

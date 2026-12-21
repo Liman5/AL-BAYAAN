@@ -196,6 +196,7 @@ export default function AdminDashboard() {
   const [showStudentForm, setShowStudentForm] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState<Student | undefined>();
   const [showTeacherForm, setShowTeacherForm] = useState(false);
+  const [teacherCode, setTeacherCode] = useState<string | null>(null);
   const [selectedTeacher, setSelectedTeacher] = useState<Teacher | undefined>();
   const [teacherDossierId, setTeacherDossierId] = useState<string | null>(null);
   const [selectedClass, setSelectedClass] = useState<Class | undefined>();
@@ -236,8 +237,8 @@ export default function AdminDashboard() {
             id: t.id,
             firstName: t.users?.first_name || '',
             lastName: t.users?.last_name || '',
-            email: t.users?.email || '',
-            phone: t.users?.phone || '',
+            email: t.loginContact ? t.loginContact.email || '' : (t.users?.email?.endsWith('.local') ? '' : t.users?.email || ''),
+            phone: t.loginContact ? t.loginContact.phone || '' : t.users?.phone || '',
             subjects: Array.isArray(t.subjects) ? t.subjects : [],
             classAssignments: [],
             status,
@@ -306,8 +307,8 @@ export default function AdminDashboard() {
               id: t.id,
               firstName: t.users?.first_name || '',
               lastName: t.users?.last_name || '',
-              email: t.users?.email || '',
-              phone: t.users?.phone || '',
+              email: t.loginContact ? t.loginContact.email || '' : (t.users?.email?.endsWith('.local') ? '' : t.users?.email || ''),
+              phone: t.loginContact ? t.loginContact.phone || '' : t.users?.phone || '',
               subjects: Array.isArray(t.subjects) ? t.subjects : [],
               classAssignments: [],
               status,
@@ -507,11 +508,19 @@ export default function AdminDashboard() {
     setShowTeacherForm(true);
   };
 
-  const handleSubmitTeacher = async (teacher: Teacher) => {
+  const handleSubmitTeacher = async (teacher: Teacher, issueCode = false) => {
     if (selectedTeacher) {
       // Les informations de carte (date de naissance, profession, photo…)
       // se modifient dans le module « Cartes d'identité ».
       try {
+        const headers = { 'Content-Type': 'application/json', ...await getSessionHeaders() };
+        if (issueCode || teacher.email.trim() !== selectedTeacher.email.trim() || (teacher.phone ?? '').trim() !== (selectedTeacher.phone ?? '').trim()) {
+          const login = await fetch('/api/admin/teachers/login', { method: 'PATCH', headers,
+            body: JSON.stringify({ profileId: teacher.id, email: teacher.email, phone: teacher.phone, issueCode }) });
+          const result = await login.json();
+          if (!login.ok || !result.success) throw new Error(result.message || 'Identifiants non enregistrés.');
+          if (result.temporaryCode) setTeacherCode(result.temporaryCode);
+        }
         const response = await fetch('/api/admin/teachers/subjects', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json', ...await getSessionHeaders() },
@@ -572,7 +581,7 @@ export default function AdminDashboard() {
     try {
       const res = await fetch('/api/auth/approve-teacher', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...await getSessionHeaders() },
         body: JSON.stringify({ teacherId: teacher.id }),
       });
       const result = await res.json();
@@ -592,7 +601,7 @@ export default function AdminDashboard() {
     try {
       const res = await fetch('/api/auth/suspend-teacher', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...await getSessionHeaders() },
         body: JSON.stringify({ teacherId: teacher.id }),
       });
       const result = await res.json();
@@ -823,6 +832,15 @@ export default function AdminDashboard() {
                 </button>
               </div>
 
+              {teacherCode && (
+                <section className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4" aria-label="Code temporaire enseignant">
+                  <p className="font-semibold text-amber-950">Code temporaire enseignant</p>
+                  <p className="text-sm text-slate-700">Remettez-le en privé à l’enseignant. Il est valable 48 heures et n’est affiché qu’ici.</p>
+                  <output className="my-3 block select-all break-all font-mono font-bold text-slate-900">{teacherCode}</output>
+                  <button type="button" className="mr-4 text-sm font-semibold underline" onClick={() => navigator.clipboard.writeText(teacherCode).catch(() => undefined)}>Copier</button>
+                  <button type="button" className="text-sm font-semibold underline" onClick={() => setTeacherCode(null)}>Masquer</button>
+                </section>
+              )}
               {teacherDossierId ? (
                 <TeacherDossier
                   profileId={teacherDossierId}

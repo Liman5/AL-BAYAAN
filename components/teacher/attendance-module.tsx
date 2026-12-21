@@ -9,7 +9,6 @@ import {
 } from '@/lib/schoolData';
 import { HAS_SUPABASE } from '@/lib/env';
 import {
-  fetchTeacherClasses,
   fetchAttendanceForClass,
   fetchClassScans,
   upsertAttendanceRecords,
@@ -21,6 +20,7 @@ interface AttendanceModuleProps {
   teacherId: string;
   teacherName: string;
   academicYear: string;
+  academicYearId: string;
   students: Array<{ id: string; name: string; matricule?: string }>;
 }
 
@@ -59,188 +59,98 @@ export default function AttendanceModule({
   teacherId,
   teacherName,
   academicYear,
+  academicYearId,
   students,
 }: AttendanceModuleProps) {
   const today = new Date().toISOString().split('T')[0];
   const [date, setDate] = useState(today);
-  const [entries, setEntries] = useState<Record<string, AttendanceStatus>>(() => {
-    const saved = getAttendanceForClass(classId, today);
-    const initial: Record<string, AttendanceStatus> = {};
-    students.forEach((student) => {
-      const record = saved.find((r) => r.studentId === student.id);
-      initial[student.id] = record ? record.status : 'present';
-    });
-    return initial;
-  });
-  const [comments, setComments] = useState<Record<string, string>>(() => {
-    const saved = getAttendanceForClass(classId, today);
-    const initial: Record<string, string> = {};
-    saved.forEach((record) => {
-      initial[record.studentId] = record.comment || '';
-    });
-    return initial;
-  });
+  const [entries, setEntries] = useState<Partial<Record<string, AttendanceStatus>>>({});
+  const [comments, setComments] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState(false);
-  const [dbState, setDbState] = useState<{
-    ready: boolean;
-    teacherProfileId: string | null;
-    academicYearId: string | null;
-  }>({ ready: false, teacherProfileId: null, academicYearId: null });
-
-  // Pointages du scanner d'entrée pour la classe et la date choisies.
-  const [scans, setScans] = useState<
-    Record<string, { at: string; status: 'present' | 'late' }>
-  >({});
+  const [loading, setLoading] = useState(HAS_SUPABASE);
+  const [saving, setSaving] = useState(false);
+  const [loadOk, setLoadOk] = useState(!HAS_SUPABASE);
+  const [error, setError] = useState('');
+  const [scans, setScans] = useState<Record<string, { at: string; status: 'present' | 'late' }>>({});
   const [scanTotals, setScanTotals] = useState({ scanned: 0, late: 0 });
 
-  // Résoudre le profil enseignant + academic_year_id pour Supabase
   useEffect(() => {
-    async function resolveDbContext() {
-      if (!HAS_SUPABASE) {
-        setDbState({ ready: true, teacherProfileId: null, academicYearId: null });
-        return;
-      }
-      try {
-        const result = await fetchTeacherClasses(null, teacherId);
-        const teacherProfileId = result.teacher?.id || null;
-        // academicYear ressemble à "2025-2026" → id DB "ay-2025-2026"
-        let academicYearId: string | null = null;
-        if (result.classes && result.classes.length > 0) {
-          const match = result.classes[0]?.academic_years;
-          if (match) academicYearId = match.id;
-        }
-        if (!academicYearId) academicYearId = `ay-${academicYear}`;
-        setDbState({ ready: true, teacherProfileId, academicYearId });
-      } catch {
-        setDbState({ ready: true, teacherProfileId: null, academicYearId: null });
-      }
-    }
-    resolveDbContext();
-  }, [teacherId, academicYear]);
-
-  // Charger les présences depuis Supabase quand disponible
-  useEffect(() => {
-    async function loadFromDb() {
-      if (!dbState.ready || !dbState.teacherProfileId || !HAS_SUPABASE) return;
-      try {
-        const [records, scanData] = await Promise.all([
-          fetchAttendanceForClass(classId, date),
-          fetchClassScans(classId, date),
-        ]);
-
-        // Pointages du scanner d'entrée (terminal Android)
-        const scanMap: Record<string, { at: string; status: 'present' | 'late' }> = {};
-        (scanData?.scans || []).forEach((scan) => {
-          scanMap[scan.studentId] = { at: scan.scannedAt, status: scan.status };
-        });
-        setScans(scanMap);
-        setScanTotals({
-          scanned: scanData?.scannedCount || 0,
-          late: scanData?.lateCount || 0,
-        });
-
-        // Priorité : appel déjà enregistré > pointage du scanner > présent
-        const newEntries: Record<string, AttendanceStatus> = {};
-        const newComments: Record<string, string> = {};
-        students.forEach((student) => {
-          const record = records?.find((r: any) => r.student_id === student.id);
-          const scan = scanMap[student.id];
-          newEntries[student.id] = record
-            ? record.status
-            : scan
-              ? scan.status
-              : (entries[student.id] || 'present');
-          newComments[student.id] = record?.comment || '';
-        });
-        setEntries(newEntries);
-        setComments(newComments);
-      } catch {
-        // Silencieux : on garde le localStorage
-      }
-    }
-    loadFromDb();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dbState.ready, date, classId]);
-
-  function handleDateChange(newDate: string) {
-    setDate(newDate);
+    setSaved(false);
+    setEntries({});
+    setComments({});
     setScans({});
     setScanTotals({ scanned: 0, late: 0 });
-    const savedRecords = getAttendanceForClass(classId, newDate);
-    const newEntries: Record<string, AttendanceStatus> = {};
-    const newComments: Record<string, string> = {};
-    students.forEach((student) => {
-      const record = savedRecords.find((r) => r.studentId === student.id);
-      newEntries[student.id] = record ? record.status : 'present';
-      newComments[student.id] = record?.comment || '';
-    });
-    setEntries(newEntries);
-    setComments(newComments);
-    setSaved(false);
-  }
+    if (!date) return;
+    if (!HAS_SUPABASE) {
+      const local = getAttendanceForClass(classId, date);
+      setEntries(Object.fromEntries(local.map(row => [row.studentId, row.status])));
+      setComments(Object.fromEntries(local.map(row => [row.studentId, row.comment || ''])));
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    setLoadOk(false);
+    setError('');
+    Promise.all([fetchAttendanceForClass(classId, date), fetchClassScans(classId, date)])
+      .then(([records, scanData]) => {
+        if (cancelled) return;
+        const scanMap: Record<string, { at: string; status: 'present' | 'late' }> = {};
+        for (const scan of scanData?.scans || []) scanMap[scan.studentId] = { at: scan.scannedAt, status: scan.status };
+        setScans(scanMap);
+        setScanTotals({ scanned: scanData?.scannedCount || 0, late: scanData?.lateCount || 0 });
+        const current: Record<string, AttendanceStatus> = {};
+        const notes: Record<string, string> = {};
+        for (const [id, scan] of Object.entries(scanMap)) current[id] = scan.status;
+        for (const record of records) {
+          current[record.student_id] = record.status;
+          notes[record.student_id] = record.comment || '';
+        }
+        setEntries(current);
+        setComments(notes);
+        setLoadOk(true);
+      }).catch(() => {
+        if (!cancelled) setError('Impossible de charger cet appel. Vérifiez votre connexion et réessayez.');
+      }).finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [classId, date]);
+
+  function handleDateChange(newDate: string) { setDate(newDate); }
 
   function handleStatusChange(studentId: string, status: AttendanceStatus) {
-    setEntries((prev) => ({ ...prev, [studentId]: status }));
+    setEntries(prev => ({ ...prev, [studentId]: status }));
     setSaved(false);
   }
 
-  /**
-   * Un clic : tous les élèves **non passés au scanner** sont marqués absents.
-   * L'enseignant peut ensuite ajuster individuellement (excuse, retard…).
-   */
   function markUnscannedAbsent() {
-    setEntries((prev) => {
+    setEntries(prev => {
       const next = { ...prev };
-      students.forEach((student) => {
-        if (!scans[student.id]) next[student.id] = 'absent';
-      });
+      for (const student of students) if (!scans[student.id] && !next[student.id]) next[student.id] = 'absent';
       return next;
     });
     setSaved(false);
   }
 
   async function handleSave() {
-    const payload = students.map((student) => ({
-      studentId: student.id,
-      studentName: student.name,
-      status: entries[student.id] || 'present',
-      comment: comments[student.id] || undefined,
-    }));
-
-    // 1. Essayer Supabase si configuré + profil résolu
-    if (HAS_SUPABASE && dbState.teacherProfileId && dbState.academicYearId) {
-      try {
-        const result = await upsertAttendanceRecords(
-          payload.map((entry) => ({
-            student_id: entry.studentId,
-            class_id: classId,
-            teacher_id: dbState.teacherProfileId!,
-            academic_year_id: dbState.academicYearId!,
-            date,
-            status: entry.status,
-            comment: entry.comment,
-          }))
-        );
-        if (result.success) {
-          setSaved(true);
-          return;
-        }
-        // Sinon fallback localStorage
-      } catch {
-        // Fallback localStorage
-      }
+    setError('');
+    const payload = students.flatMap(student => {
+      const status = entries[student.id];
+      return status ? [{ studentId: student.id, studentName: student.name, status,
+        comment: comments[student.id] || undefined }] : [];
+    });
+    if (!payload.length || !date || saving || loading || !loadOk) return;
+    if (HAS_SUPABASE) {
+      if (!academicYearId) { setError('Année scolaire de la classe introuvable.'); return; }
+      setSaving(true);
+      const result = await upsertAttendanceRecords(payload.map(entry => ({
+        student_id: entry.studentId, class_id: classId, teacher_id: teacherId,
+        academic_year_id: academicYearId, date, status: entry.status, comment: entry.comment,
+      })));
+      setSaving(false);
+      if (result.success) setSaved(true);
+      else setError(typeof result.error === 'string' ? result.error : 'Impossible d’enregistrer cet appel.');
+      return;
     }
-
-    // 2. Fallback localStorage (mode démo / sans Supabase)
-    saveAttendanceForClass(
-      classId,
-      className,
-      date,
-      teacherId,
-      teacherName,
-      academicYear,
-      payload
-    );
+    saveAttendanceForClass(classId, className, date, teacherId, teacherName, academicYear, payload);
     setSaved(true);
   }
 
@@ -295,18 +205,22 @@ export default function AttendanceModule({
           )}
         <button
           onClick={handleSave}
-          className={`inline-flex items-center justify-center gap-2 rounded-2xl px-6 py-3 text-sm font-semibold text-white shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl ${
+          disabled={loading || saving || !loadOk || !date || !students.some(student => entries[student.id])}
+          className={`inline-flex items-center justify-center gap-2 rounded-2xl px-6 py-3 text-sm font-semibold text-white shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl disabled:opacity-50 ${
             saved
               ? 'bg-emerald-600 shadow-emerald-600/20'
               : 'bg-gradient-to-r from-emerald-600 to-emerald-700 shadow-emerald-600/20 hover:shadow-emerald-600/30'
           }`}
         >
           <Save size={18} />
-          {saved ? 'Appel enregistré ✓' : 'Enregistrer l\'appel'}
+          {saving ? 'Enregistrement…' : saved ? 'Appel enregistré ✓' : 'Enregistrer l\'appel'}
         </button>
         </div>
       </div>
 
+      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      {loading && <p role="status" className="text-sm text-slate-500">Chargement de l’appel…</p>}
+      <p className="text-sm text-slate-600">L’appel est facultatif. Sans pointage ni saisie, la présence reste non renseignée.</p>
       {/* Tableau des élèves */}
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="overflow-x-auto">
@@ -351,6 +265,8 @@ export default function AttendanceModule({
                           <button
                             key={status}
                             onClick={() => handleStatusChange(student.id, status)}
+                            disabled={loading || saving || !loadOk}
+                            aria-pressed={active}
                             className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-semibold transition-all ${
                               active ? config.activeColor : `${config.color} hover:opacity-80`
                             }`}
@@ -370,6 +286,8 @@ export default function AttendanceModule({
                         setComments((prev) => ({ ...prev, [student.id]: e.target.value }));
                         setSaved(false);
                       }}
+                      maxLength={500}
+                      disabled={loading || saving || !loadOk}
                       placeholder="Commentaire..."
                       className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-100"
                     />

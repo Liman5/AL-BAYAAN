@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { getAdminClient, hasSupabaseAdminConfig } from '@/lib/terminalAuth';
+import { getAdminClient } from '@/lib/terminalAuth';
+import { requireVerifiedTeacher } from '@/lib/verifiedTeacher';
 import {
   activeAssignment, gradeScores, GRADE_FIELDS, officialSubjectForAssignment, parseGradeChanges,
 } from '@/lib/teacherBulletinGrades';
@@ -16,18 +17,9 @@ const fail = (message: string, status: number) => respond({ success: false, mess
 const conflict = () => fail('Une note a chang\u00e9 depuis l\u2019ouverture. Rechargez le relev\u00e9 avant de r\u00e9essayer.', 409);
 
 async function identity(request: Request) {
-  if (!hasSupabaseAdminConfig()) return { response: fail('Configuration Supabase manquante.', 500) } as const;
-  const token = request.headers.get('authorization')?.match(/^Bearer ([^\s]+)$/i)?.[1];
-  if (!token) return { response: fail('Reconnectez-vous \u00e0 votre espace enseignant.', 401) } as const;
-  const supabase = getAdminClient();
-  const auth = await supabase.auth.getUser(token);
-  if (auth.error || !auth.data.user) return { response: fail('Session expir\u00e9e. Reconnectez-vous.', 401) } as const;
-  const { data, error } = await supabase.from('teacher_profiles')
-    .select('id, users!inner(status)').eq('user_id', auth.data.user.id)
-    .eq('users.status', 'active').eq('staff_role', 'teacher').eq('status', 'active').maybeSingle();
-  if (error) return { response: fail('Impossible de v\u00e9rifier votre profil.', 500) } as const;
-  if (!data) return { response: fail('Aucun profil enseignant actif.', 403) } as const;
-  return { supabase, teacherId: data.id } as const;
+  const result = await requireVerifiedTeacher(request);
+  if (!result.ok) return { response: result.response } as const;
+  return { supabase: result.supabase, teacherId: result.teacherId } as const;
 }
 
 type Scope = { classId: string; academicYearId: string; subjectId: string; period: 'semestre1' | 'semestre2' };

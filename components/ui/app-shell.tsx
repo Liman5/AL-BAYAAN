@@ -11,6 +11,8 @@ interface AppShellProps {
   title: string;
   subtitle?: string;
   userName?: string;
+  userPhoto?: string;
+  onUserPhotoError?: () => void;
   userRole?: string;
   notifications?: Array<{ id: number; message: string; time: string }>;
   headerTitle?: string;
@@ -23,6 +25,8 @@ export default function AppShell({
   title,
   subtitle,
   userName = 'Utilisateur',
+  userPhoto,
+  onUserPhotoError,
   userRole = 'Membre',
   notifications = [],
   headerTitle,
@@ -40,6 +44,8 @@ export default function AppShell({
           title={title}
           subtitle={subtitle}
           userName={userName}
+          userPhoto={userPhoto}
+          onUserPhotoError={onUserPhotoError}
           userRole={userRole}
           notifications={notifications}
         />

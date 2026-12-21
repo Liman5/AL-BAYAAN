@@ -159,7 +159,7 @@ export const TeacherList: React.FC<TeacherListProps> = ({
 interface TeacherFormProps {
   teacher?: Teacher;
   knownSubjects?: string[];
-  onSubmit?: (teacher: Teacher) => void;
+  onSubmit?: (teacher: Teacher, issueCode?: boolean) => void | Promise<void>;
   onCancel?: () => void;
 }
 
@@ -181,6 +181,8 @@ export const TeacherForm: React.FC<TeacherFormProps> = ({ teacher, knownSubjects
   };
 
   const [customSubject, setCustomSubject] = useState('');
+  const [issueCode, setIssueCode] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [subjectError, setSubjectError] = useState('');
   const choices = uniqueSubjects([...predefinedTeacherSubjects, ...knownSubjects.flatMap(splitTeacherSubjects)]);
   const handleAddSubjects = (subject: string, clearDraft = false) => {
@@ -202,7 +204,7 @@ export const TeacherForm: React.FC<TeacherFormProps> = ({ teacher, knownSubjects
     }));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const subjects = parseTeacherSubjects([
       ...(formData.subjects ?? []),
@@ -226,7 +228,8 @@ export const TeacherForm: React.FC<TeacherFormProps> = ({ teacher, knownSubjects
         hireDate: formData.hireDate || new Date(),
         specializations: formData.specializations || [],
       };
-      onSubmit(teacherData);
+      setSaving(true);
+      try { await onSubmit(teacherData, issueCode); } finally { setSaving(false); }
     }
   };
 
@@ -276,11 +279,25 @@ export const TeacherForm: React.FC<TeacherFormProps> = ({ teacher, knownSubjects
             name="phone"
             value={formData.phone || ''}
             onChange={handleChange}
-            placeholder="+213 555 200 001"
+            placeholder="+228 90 00 00 00"
             className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
       </div>
+
+      {teacher?.status === 'active' ? (
+        <fieldset className="rounded-lg border border-blue-200 bg-blue-50 p-4">
+          <legend className="px-2 text-sm font-semibold text-blue-950">Accès à l’espace enseignant</legend>
+          <label className="flex items-start gap-2 text-sm text-slate-800">
+            <input type="checkbox" className="mt-1" checked={issueCode} onChange={e => setIssueCode(e.target.checked)} />
+            <span>Générer un code temporaire
+              <span className="block text-xs text-slate-600">Pour une première connexion ou un remplacement du mot de passe. Remettez le code en privé ; aucun e-mail ni SMS n’est envoyé.</span>
+            </span>
+          </label>
+        </fieldset>
+      ) : !teacher ? (
+        <p className="text-sm text-slate-600">Après la création, ouvrez la fiche pour générer le code de première connexion.</p>
+      ) : null}
 
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-2">Matières enseignées</label>
@@ -358,7 +375,7 @@ export const TeacherForm: React.FC<TeacherFormProps> = ({ teacher, knownSubjects
           </button>
         )}
         <button
-          type="submit"
+          type="submit" disabled={saving}
           className="flex items-center gap-2 px-6 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition-colors"
         >
           <Check size={18} />

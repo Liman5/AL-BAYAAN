@@ -232,6 +232,9 @@ export default function BulletinsModule() {
   const [saving, setSaving] = useState(false);
   const [entryError, setEntryError] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ title: string; url: string } | null>(null);
+  const [previewDocument, setPreviewDocument] = useState<{ request: { title: string; url: string }; blobUrl?: string; error?: string } | null>(null);
+  const previewBlobUrl = previewDocument?.request === preview ? previewDocument?.blobUrl : undefined;
+  const previewError = previewDocument?.request === preview ? previewDocument?.error : undefined;
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [configOpen, setConfigOpen] = useState(false);
   const [configForm, setConfigForm] = useState<ConfigFormState | null>(null);
@@ -317,6 +320,29 @@ export default function BulletinsModule() {
     };
   }, [preview, editing, saving, configOpen, savingConfig]);
 
+
+  useEffect(() => {
+    if (!preview) return;
+    const requestUrl = preview.url;
+    const controller = new AbortController();
+    let blobUrl: string | undefined;
+    void (async () => {
+      try {
+        const response = await fetch(requestUrl, { headers: await getSessionHeaders(), cache: 'no-store', signal: controller.signal });
+        if (!response.ok) throw new Error((await response.json().catch(() => null))?.message || 'Bulletin indisponible.');
+        const body = await response.blob();
+        if (controller.signal.aborted) return;
+        blobUrl = URL.createObjectURL(body);
+        setPreviewDocument({ request: preview, blobUrl });
+      } catch (err) {
+        if (!controller.signal.aborted) setPreviewDocument({ request: preview, error: err instanceof Error ? err.message : 'Bulletin indisponible.' });
+      }
+    })();
+    return () => {
+      controller.abort();
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
+    };
+  }, [preview]);
 
   // --- Aperçu / impression ---
   const openPreview = (title: string, params: Record<string, string>) => {
@@ -1446,18 +1472,19 @@ export default function BulletinsModule() {
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <a
-                  href={preview.url}
+                {previewBlobUrl && <a
+                  href={previewBlobUrl}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
                 >
                   <ExternalLink size={14} />
                   Nouvel onglet
-                </a>
+                </a>}
                 <button
                   type="button"
                   onClick={printPreview}
+                  disabled={!previewBlobUrl}
                   className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-800"
                 >
                   <Printer size={16} />
@@ -1473,13 +1500,13 @@ export default function BulletinsModule() {
                 </button>
               </div>
             </div>
-            <iframe
+            {previewBlobUrl ? <iframe
               ref={iframeRef}
-              src={preview.url}
+              src={previewBlobUrl}
               title={preview.title}
               className="w-full flex-1 border-0 bg-slate-200"
               style={{ minHeight: 0 }}
-            />
+            /> : <p role={previewError ? 'alert' : 'status'} className="p-6 text-sm text-slate-700">{previewError || 'Chargement du bulletin…'}</p>}
           </div>
         </div>
       )}

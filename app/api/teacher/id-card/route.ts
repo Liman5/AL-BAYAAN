@@ -1,4 +1,4 @@
-import { cookies } from 'next/headers';
+import { requireVerifiedTeacher } from '@/lib/verifiedTeacher';
 import { NextResponse } from 'next/server';
 import { getAdminClient, hasSupabaseAdminConfig } from '@/lib/terminalAuth';
 import { applyStaffCardUpdates } from '@/lib/staffCardUpdates';
@@ -24,33 +24,14 @@ import {
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-async function resolveOwnProfile() {
-  if (!hasSupabaseAdminConfig()) {
-    return {
-      error: NextResponse.json(
-        { success: false, message: 'Configuration Supabase manquante.' },
-        { status: 500 },
-      ),
-    };
-  }
-
-  const cookieStore = await cookies();
-  const userId = cookieStore.get('userId')?.value;
-
-  if (!userId) {
-    return {
-      error: NextResponse.json(
-        { success: false, message: 'Session introuvable. Reconnectez-vous.' },
-        { status: 401 },
-      ),
-    };
-  }
-
-  const supabase = getAdminClient();
+async function resolveOwnProfile(request: Request) {
+  const identity = await requireVerifiedTeacher(request);
+  if (!identity.ok) return { error: identity.response };
+  const { supabase, teacherId, userId } = identity;
   const { data, error } = await supabase
     .from('teacher_profiles')
     .select(STAFF_CARD_COLUMNS)
-    .eq('user_id', userId)
+    .eq('id', teacherId)
     .maybeSingle();
 
   if (error) {
@@ -85,8 +66,8 @@ async function resolveOwnProfile() {
   return { supabase, person: mapStaffCardRow(row), userId };
 }
 
-export async function GET() {
-  const result = await resolveOwnProfile();
+export async function GET(request: Request) {
+  const result = await resolveOwnProfile(request);
   if ('error' in result) return result.error;
 
   // Année scolaire active → « Academic Year » du verso (texte dynamique).
@@ -105,7 +86,7 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
-  const own = await resolveOwnProfile();
+  const own = await resolveOwnProfile(request);
   if ('error' in own) return own.error;
 
   try {

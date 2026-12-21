@@ -1,6 +1,7 @@
 'use client';
 
 import Card from '@/components/ui/card';
+import Link from 'next/link';
 import TeacherAttendancePanel from '@/components/shared/teacher-attendance-panel';
 import AppShell from '@/components/ui/app-shell';
 import AcademicYearSelector from '@/components/ui/academic-year-selector';
@@ -24,20 +25,23 @@ export default function TeacherDashboardPage() {
   // Données réelles Supabase UNIQUEMENT
   const [dbData, setDbData] = useState<any>(null);
   const [loadedFromDb, setLoadedFromDb] = useState(false);
+  const [profileFailed, setProfileFailed] = useState(false);
+  const [failedPhoto, setFailedPhoto] = useState('');
   const [selectedClassId, setSelectedClassId] = useState('');
 
   useEffect(() => {
     async function loadFromDb() {
       const userId = getAuthUserIdFromCookie();
-      if (!userId) return;
+      if (!userId) { setProfileFailed(true); return; }
 
       try {
         const result = await fetchTeacherDashboardSummary(userId);
         if (result) {
           setDbData(result);
           setLoadedFromDb(true);
-        }
+        } else setProfileFailed(true);
       } catch (e) {
+        setProfileFailed(true);
         console.error('Erreur chargement tableau de bord:', e);
       }
     }
@@ -66,7 +70,7 @@ export default function TeacherDashboardPage() {
   const displayClasses = dbClasses.map((c: any) => ({
     id: c.id,                     // ← le vrai id DB
     name: c.name,
-    subject: dbAssignments.find((a: any) => a.class_id === c.id)?.subject || 'Titulaire',
+    subject: dbAssignments.filter((a: any) => a.class_id === c.id).map((a: any) => a.subject).join(', ') || 'Matière non renseignée',
     students: (dbData?.students ?? []).filter((s: any) => s.classId === c.id).length,
     nextClass: '',
   }));
@@ -76,6 +80,10 @@ export default function TeacherDashboardPage() {
     ? `${dbData.teacher.users?.first_name || ''} ${dbData.teacher.users?.last_name || ''}`.trim()
     : '';
   const teacherRoleLabel = getTeacherRoleLabel(dbData?.teacher?.gender);
+  const candidatePhoto: string = dbData?.teacher?.photo_url || '';
+  const photo = /^(https?:\/\/|\/(?!\/))/.test(candidatePhoto) && candidatePhoto !== failedPhoto ? candidatePhoto : '';
+  const initials = displayName.split(/\s+/).filter(Boolean).slice(0, 2).map((part: string) => part[0]?.toUpperCase()).join('');
+  const profileSubjects: string[] = dbData?.teacher?.subjects ?? [];
 
   // Présence de l'enseignant (pointages scanner) — fournie par /api/teacher/data.
   const myAttendance = dbData?.staffAttendance ?? null;
@@ -152,6 +160,8 @@ export default function TeacherDashboardPage() {
       title="Espace Enseignant"
       subtitle="AL-BAYAAN"
       userName={displayName || 'Enseignant'}
+      userPhoto={photo}
+      onUserPhotoError={() => setFailedPhoto(photo)}
       userRole={teacherRoleLabel}
       notifications={dbData?.notifications || []}
       headerTitle="Tableau de Bord"
@@ -176,7 +186,7 @@ export default function TeacherDashboardPage() {
                 classes={dbClasses.map((c: any) => ({
                   id: c.id,
                   name: c.name,
-                  subject: dbAssignments.find((a: any) => a.class_id === c.id)?.subject,
+                  subject: dbAssignments.filter((a: any) => a.class_id === c.id).map((a: any) => a.subject).join(', '),
                   students: (dbData?.students ?? []).filter((s: any) => s.classId === c.id).length,
                 }))}
                 selectedClassId={selectedClassId}
@@ -188,6 +198,21 @@ export default function TeacherDashboardPage() {
           </div>
         </div>
 
+        {profileFailed && <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          Impossible de charger votre profil enseignant. <Link href="/auth/login" className="font-semibold underline">Reconnectez-vous</Link>.
+        </p>}
+        {loadedFromDb && dbData?.teacher && <Card className="flex flex-wrap items-center gap-4 border-emerald-100 p-4 shadow-sm sm:p-5">
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-emerald-100 text-lg font-bold text-emerald-900 sm:h-20 sm:w-20">
+            {photo ? <img className="h-full w-full object-cover" src={photo} alt="Photo de votre carte AL-BAYAAN" onError={() => setFailedPhoto(photo)} /> : initials || <IdCard size={24} aria-hidden="true" />}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">Mon profil AL-BAYAAN</p>
+            <p className="break-words text-lg font-bold text-slate-900">{displayName || teacherRoleLabel}</p>
+            <p className="text-sm text-slate-600">{teacherRoleLabel}{dbData.teacher.matricule ? " · " + dbData.teacher.matricule : ""}</p>
+            {profileSubjects.length > 0 && <p className="mt-1 text-sm text-slate-600">{profileSubjects.join(", ")}</p>}
+          </div>
+          <Link href="/teacher/id-card" className="rounded-xl border border-emerald-200 px-3 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-50">Ma carte</Link>
+        </Card>}
         {/* Stats grid */}
         <div className="grid gap-4 sm:gap-6 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
           {displayStats.map((stat) => (
