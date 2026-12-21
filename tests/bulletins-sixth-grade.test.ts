@@ -48,6 +48,7 @@ test('6e : la note unique de PCT/EPS remplit trois cases sans modifier la saisie
 test('bulletin imprimé : même moyenne et même rang que les données, avec en-tête complet', () => {
   const { rows, bulletins } = fixture();
   assert.equal(rows[0].moyenne, null);
+  assert.equal(rows[0].provisionalAverage, 7.8);
   assert.equal(fixture('5e A').rows[0].moyenne, 9);
   assert.equal(rows[0].rang, '');
   assert.ok(rows[0].missingSubjects.includes('math'));
@@ -64,6 +65,7 @@ test('bulletin imprimé : même moyenne et même rang que les données, avec en-
   assert.match(output, /Bulletin incomplet<\/small><div class="v">Non classé/);
   assert.match(output, /MINISTÈRE DE L’ÉDUCATION NATIONALE/);
   assert.match(output, /Grand Lomé/);
+  assert.ok(output.includes("<b>7,80</b><span>PROVISOIRE /20</span>"));
   assert.match(output, /1er Trimestre/);
   assert.doesNotMatch(output, /1er Semestre/);
   assert.equal(BULLETIN_PERIODS.semestre1.label, '1er Trimestre');
@@ -118,7 +120,26 @@ test('6e : seuls les dossiers complets entrent dans le classement', () => {
     }))) });
   assert.deepEqual(result.rows.map(r => r.rang), ['', '1er', '2e']);
   assert.equal(result.rows[0].moyenne, null);
+  assert.ok(Number(result.rows[0].provisionalAverage) > Number(result.rows[1].moyenne));
+  assert.equal(result.rows[1].provisionalAverage, null);
   assert.deepEqual(result.rows[0].missingSubjects, ['ang']);
   assert.equal(result.bulletins[1].summary.rankedCount, 2);
   assert.equal(result.classStats.effectif, 3);
+});
+
+test('les ex æquo partagent la première place, le suivant est troisième et un dossier incomplet reste non classé', () => {
+  const students = ['A','B','C','D'].map(id => ({id, firstName: 'Cas fictif', lastName: id, matricule: null, gender: null, dateOfBirth: null, status: null}));
+  const grades = students.flatMap(student => BULLETIN_SUBJECTS.filter(s => s.group !== 'opt').map(subject => ({
+    ...EMPTY_GRADE_VALUES, studentId: student.id, subjectId: subject.id,
+    inter1: 14, inter2: 14, inter3: 14, dev: 14, compo: student.id === 'D' ? null : student.id === 'C' ? 12 : 14,
+  })));
+  const result = buildBulletinData({ className:'6e A', academicYearName:'2026-2027', period:DEFAULT_BULLETIN_PERIOD, students, grades, summaries:[] });
+  assert.deepEqual(result.rows.map(r=>[r.rang,r.rankTied]), [['1er',true],['1er',true],['3e',false],['',false]]);
+  const output = { innerHTML: '' };
+  const template = readFileSync('data/bulletins/bulletin-modele.html','utf8');
+  const script = injectBulletinData(template,result.bulletins).match(/<script>([\s\S]*?)<\/script>/)?.[1];
+  assert.ok(script);
+  runInNewContext(script,{window:{},document:{getElementById:()=>output}});
+  const pages = output.innerHTML.split('<section class="page">').slice(1);
+  assert.deepEqual(pages.map(p=>p.includes('<div class="tie">ex æquo</div>')), [true,true,false,false]);
 });
