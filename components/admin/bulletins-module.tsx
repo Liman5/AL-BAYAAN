@@ -16,6 +16,8 @@ import {
 } from 'lucide-react';
 import { fetchAdminClasses } from '@/services/db.service';
 import { getSessionHeaders } from '@/services/auth.service';
+import { isInstalledAndroidApp } from '@/lib/androidAppDownload';
+import { ANDROID_SYSTEM_PRINT_PATH, hasNativeBulletinPrint, prepareBulletinPrint } from '@/lib/bulletinPrint';
 import {
   BULLETIN_PERIODS,
   BULLETIN_SUBJECTS,
@@ -240,7 +242,15 @@ export default function BulletinsModule() {
   const [configForm, setConfigForm] = useState<ConfigFormState | null>(null);
   const [savingConfig, setSavingConfig] = useState(false);
   const [configError, setConfigError] = useState<string | null>(null);
-  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const printFrame = useRef<HTMLIFrameElement>(null);
+  const printSheet = useRef<HTMLElement | null>(null);
+  const [printReadyUrl, setPrintReadyUrl] = useState<string>();
+  const [printError, setPrintError] = useState<string>();
+  const [agent, setAgent] = useState('');
+  useEffect(() => setAgent(navigator.userAgent), []);
+  const nativePrint = hasNativeBulletinPrint(agent);
+  const inAndroidApp = isInstalledAndroidApp(agent);
+  const printReady = Boolean(previewBlobUrl && printReadyUrl === previewBlobUrl);
 
   // --- Classes (réutilise l'API admin des classes) ---
   useEffect(() => {
@@ -474,8 +484,41 @@ export default function BulletinsModule() {
     }
   };
 
+  useEffect(() => {
+    setPrintError(undefined);
+    return () => {
+      printSheet.current?.remove();
+      printSheet.current = null;
+      delete document.body.dataset.albayaanBulletinPrint;
+    };
+  }, [previewBlobUrl]);
+
+  const preparePrint = async (frame: HTMLIFrameElement) => {
+    if (!previewBlobUrl || frame !== printFrame.current) return;
+    printSheet.current?.remove();
+    delete document.body.dataset.albayaanBulletinPrint;
+    setPrintReadyUrl(undefined);
+    setPrintError(undefined);
+    try {
+      const sheet = frame.contentDocument && prepareBulletinPrint(frame.contentDocument, document);
+      if (!sheet) throw new Error('Aperçu indisponible.');
+      printSheet.current = sheet.host;
+      await sheet.ready;
+      if (printSheet.current !== sheet.host || !sheet.host.isConnected) return;
+      document.body.dataset.albayaanBulletinPrint = 'true';
+      setPrintReadyUrl(previewBlobUrl);
+    } catch {
+      setPrintError("Impossible de préparer l’impression. Fermez puis rouvrez le bulletin.");
+    }
+  };
+
   const printPreview = () => {
-    iframeRef.current?.contentWindow?.print();
+    if (!printReady || !printSheet.current?.isConnected) return;
+    if (typeof window.print !== 'function') {
+      setPrintError("L’impression n’est pas disponible dans ce navigateur.");
+      return;
+    }
+    window.print();
   };
 
   // --- Saisie des notes ---
@@ -1468,12 +1511,11 @@ export default function BulletinsModule() {
                   {preview.title}
                 </h3>
                 <p className="text-[11px] text-slate-500">
-                  A4 prêt à imprimer — le logo en filigrane et les fonds sont conservés (activez
-                  « Arrière-plans graphiques » si le navigateur le demande).
+                  Choisissez une imprimante ou « Enregistrer au format PDF » dans la fenêtre d’impression.
                 </p>
               </div>
               <div className="flex w-full min-w-0 flex-wrap items-center gap-1.5 sm:w-auto sm:gap-2">
-                {previewBlobUrl && <a
+                {previewBlobUrl && !inAndroidApp && <a
                   href={previewBlobUrl}
                   target="_blank"
                   rel="noreferrer"
@@ -1482,15 +1524,23 @@ export default function BulletinsModule() {
                   <ExternalLink size={14} />
                   Nouvel onglet
                 </a>}
-                <button
-                  type="button"
-                  onClick={printPreview}
-                  disabled={!previewBlobUrl}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-800"
-                >
-                  <Printer size={16} />
-                  Imprimer / PDF
-                </button>
+                {nativePrint && printReady ? (
+                  <a
+                    href={ANDROID_SYSTEM_PRINT_PATH}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800"
+                  >
+                    <Printer size={16} aria-hidden="true" /> Imprimer / PDF
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={printPreview}
+                    disabled={!printReady || inAndroidApp}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+                  >
+                    <Printer size={16} aria-hidden="true" /> Imprimer / PDF
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setPreview(null)}
@@ -1501,8 +1551,14 @@ export default function BulletinsModule() {
                 </button>
               </div>
             </div>
+            {inAndroidApp && !nativePrint && <p role="status" className="px-3 py-2 text-xs text-slate-700">
+              Mettez à jour l’application AL-BAYAAN pour imprimer ou enregistrer ce bulletin en PDF.
+            </p>}
+            {printError && <p role="alert" className="px-3 py-2 text-xs text-red-700">{printError}</p>}
             {previewBlobUrl ? <iframe
-              ref={iframeRef}
+              key={previewBlobUrl}
+              ref={printFrame}
+              onLoad={event => void preparePrint(event.currentTarget)}
               src={previewBlobUrl}
               title={preview.title}
               className="w-full flex-1 border-0 bg-slate-200"

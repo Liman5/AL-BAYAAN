@@ -402,3 +402,36 @@ html[data-albayaan-pull-refresh='true'] body {
   text-align: center;
 }
 .albayaan-pull-refresh[data-phase='idle'] { visibility: hidden; }
+
+/* Keep Android's system print focused on the bulletin instead of its iframe or the admin UI. */
+#albayaan-bulletin-print-sheet {
+  position: fixed;
+  inset-inline-start: -10000px;
+  inset-block-start: 0;
+  width: 210mm;
+  visibility: hidden;
+  pointer-events: none;
+}
+@page albayaan-bulletin { size: A4; margin: 0; }
+@media print {
+  body[data-albayaan-bulletin-print] {
+    margin: 0 !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: white !important;
+  }
+  body[data-albayaan-bulletin-print] > :not(#albayaan-bulletin-print-sheet) {
+    display: none !important;
+  }
+  body[data-albayaan-bulletin-print] > #albayaan-bulletin-print-sheet {
+    position: static;
+    display: block;
+    visibility: visible;
+    width: 210mm;
+    margin: 0;
+    padding: 0;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
