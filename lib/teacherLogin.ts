@@ -14,5 +14,7 @@ export function phoneForTeacher(value: unknown): string | null {
   return /^\+[1-9]\d{7,14}$/.test(digits) ? digits : null;
 }
 
+export const TEACHER_PASSWORD_MIN_LENGTH = 6;
+
 export const teacherPasswordValid = (value: unknown): value is string =>
-  typeof value === 'string' && value.length >= 10 && new TextEncoder().encode(value).length <= 72;
+  typeof value === 'string' && value.length >= TEACHER_PASSWORD_MIN_LENGTH && new TextEncoder().encode(value).length <= 72;

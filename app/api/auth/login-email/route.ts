@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAdminClient, hasSupabaseAdminConfig } from '@/lib/terminalAuth';
-import { phoneForTeacher, teacherPasswordValid } from '@/lib/teacherLogin';
+import { phoneForTeacher, teacherPasswordValid, TEACHER_PASSWORD_MIN_LENGTH } from '@/lib/teacherLogin';
 import { isAdministrativeAuthAccount, teacherIdentity } from '@/lib/verifiedTeacher';
 import { loginTeachingRoles } from '@/lib/teacher';
 
@@ -59,7 +59,7 @@ export async function POST(request: Request) {
         }
         if (body.newPassword === undefined) return reply({ success: false, needsPassword: true });
         if (!teacherPasswordValid(body.newPassword) || body.newPassword === password) {
-          return reply({ success: false, message: 'Choisissez un nouveau mot de passe de 10 caractères minimum, différent du code.' }, 400);
+          return reply({ success: false, message: `Choisissez un mot de passe d’au moins ${TEACHER_PASSWORD_MIN_LENGTH} caractères, différent du code.` }, 400);
         }
         const reset = await admin.auth.admin.updateUserById(authId, { password: body.newPassword });
         if (reset.error) return reply({ success: false, message: 'Mot de passe refusé. Choisissez-en un autre.' }, 400);

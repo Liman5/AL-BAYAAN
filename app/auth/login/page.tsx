@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { signIn, signInWithMatricule, resetPasswordWithParentVerification } from '@/services/auth.service';
 import { getProfileByUserId } from '@/services/auth.service';
 import { roles } from '@/lib/constants';
+import { TEACHER_PASSWORD_MIN_LENGTH } from '@/lib/teacherLogin';
 import { setAuthCookies } from '@/lib/authClient';
 import {
   GraduationCap,
@@ -24,6 +25,28 @@ import {
 } from 'lucide-react';
 
 type LoginMode = 'email' | 'matricule' | 'reset';
+
+function PasswordSetupField({ id, label, value, onChange }: {
+  id: string; label: string; value: string; onChange: (value: string) => void;
+}) {
+  const [visible, setVisible] = useState(false);
+  const fieldName = id === 'teacher-new' ? 'le nouveau mot de passe' : 'la confirmation du mot de passe';
+  return (
+    <div className="space-y-1.5">
+      <label className="block text-sm font-medium" htmlFor={id}>{label}</label>
+      <div className="relative">
+        <input id={id} type={visible ? 'text' : 'password'} autoComplete="new-password"
+          required minLength={TEACHER_PASSWORD_MIN_LENGTH} maxLength={72} value={value}
+          onChange={e => onChange(e.target.value)} className="w-full rounded-xl border border-slate-300 bg-white p-3 pr-14" />
+        <button type="button" onClick={() => setVisible(show => !show)}
+          className="absolute inset-y-0 right-0 flex min-w-12 items-center justify-center rounded-r-xl text-slate-600 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-emerald-600"
+          aria-label={(visible ? 'Masquer ' : 'Afficher ') + fieldName} aria-controls={id}>
+          {visible ? <EyeOff aria-hidden="true" size={20} /> : <Eye aria-hidden="true" size={20} />}
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export default function LoginPage() {
   const [mode, setMode] = useState<LoginMode>('email');
@@ -88,8 +111,8 @@ export default function LoginPage() {
           return;
         }
 
-        if (teacherSetup && (newPassword.length < 10 || newPassword !== confirmPassword)) {
-          setError('Utilisez au moins 10 caractères et confirmez votre nouveau mot de passe.');
+        if (teacherSetup && (newPassword.length < TEACHER_PASSWORD_MIN_LENGTH || newPassword !== confirmPassword)) {
+          setError(`Utilisez au moins ${TEACHER_PASSWORD_MIN_LENGTH} caractères et confirmez votre nouveau mot de passe.`);
           return;
         }
         let res = await signIn(email, password, teacherSetup ? newPassword : undefined);
@@ -400,10 +423,8 @@ export default function LoginPage() {
             {mode === 'email' && teacherSetup && (
               <div className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
                 <h2 className="font-semibold text-emerald-950">Choisissez votre mot de passe</h2>
-                <label className="block text-sm font-medium" htmlFor="teacher-new">Nouveau mot de passe (10 caractères minimum)</label>
-                <input id="teacher-new" type="password" autoComplete="new-password" required minLength={10} maxLength={72} value={newPassword} onChange={e => setNewPassword(e.target.value)} className="w-full rounded-xl border border-slate-300 bg-white p-3" />
-                <label className="block text-sm font-medium" htmlFor="teacher-confirm">Confirmer le mot de passe</label>
-                <input id="teacher-confirm" type="password" autoComplete="new-password" required value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} className="w-full rounded-xl border border-slate-300 bg-white p-3" />
+                <PasswordSetupField id="teacher-new" label={`Nouveau mot de passe (${TEACHER_PASSWORD_MIN_LENGTH} caractères minimum)`} value={newPassword} onChange={setNewPassword} />
+                <PasswordSetupField id="teacher-confirm" label="Confirmer le mot de passe" value={confirmPassword} onChange={setConfirmPassword} />
                 <button type="button" className="text-sm font-semibold text-emerald-900 underline" onClick={() => { setTeacherSetup(false); setPassword(''); setNewPassword(''); setConfirmPassword(''); setError(null); }}>Changer d’identifiant</button>
               </div>
             )}

@@ -11,6 +11,7 @@ test('teacher identifiers use a canonical value; invalid and placeholder address
   assert.equal(emailForTeacher(' PROF@EXEMPLE.COM '), 'prof@exemple.com');
   assert.equal(emailForTeacher('enseignant@albayan.local'), null);
   assert.equal(teacherPasswordValid('short'), false);
+  assert.equal(teacherPasswordValid('A9k4xZ'), true);
   assert.equal(teacherPasswordValid('é'.repeat(40)), false);
 });
 
@@ -74,7 +75,7 @@ test('phone and email require the admin-issued code then the same new password, 
   assert.deepEqual(setup, { success: false, needsPassword: true });
   assert.equal((await signIn({ phone, password: saved, newPassword: 'short' })).status, 400);
   assert.equal(updates, 0);
-  assert.deepEqual(await (await signIn({ phone, password: saved, newPassword: 'test-password1' })).json(), { success: true, activated: true });
+  assert.deepEqual(await (await signIn({ phone, password: saved, newPassword: 'A9k4xZ' })).json(), { success: true, activated: true });
   assert.equal(updates, 1);
   assert.equal((await signIn({ phone, password: 'temporary-code' })).status, 401);
   for (const ident of [{ phone }, { email }]) {
