@@ -614,9 +614,9 @@ export default function BulletinsModule() {
   return (
     <div className="space-y-5">
       {/* En-tête : classe, période, actions */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div className="flex-1">
+          <div className="min-w-0 flex-1">
             <h2 className="text-xl font-bold text-slate-900">
               Bulletins officiels — {BULLETIN_PERIODS[period].documentLabel.replace('Bulletin du ', '')}
             </h2>
@@ -627,8 +627,8 @@ export default function BulletinsModule() {
               appréciations par matière (automatiques, personnalisées ou vides pour écriture
               manuscrite), distinction, vie scolaire.
             </p>
-            <div className="mt-3 flex flex-wrap items-end gap-3">
-              <label className="block">
+            <div className="mt-3 flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+              <label className="block min-w-0">
                 <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
                   Classe
                 </span>
@@ -636,7 +636,7 @@ export default function BulletinsModule() {
                   value={selectedClassId}
                   onChange={(event) => setSelectedClassId(event.target.value)}
                   disabled={loadingClasses}
-                  className="min-w-[240px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200"
+                  className="min-h-11 w-full min-w-0 rounded-lg border border-slate-300 sm:w-auto sm:min-w-[240px] bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200"
                 >
                   {loadingClasses ? <option>Chargement…</option> : null}
                   {!loadingClasses && classes.length === 0 ? <option>Aucune classe</option> : null}
@@ -648,14 +648,14 @@ export default function BulletinsModule() {
                   ))}
                 </select>
               </label>
-              <label className="block">
+              <label className="block min-w-0">
                 <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
                   Période
                 </span>
                 <select
                   value={period}
                   onChange={(event) => setPeriod(event.target.value as BulletinPeriodKey)}
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200"
+                  className="min-h-11 w-full rounded-lg sm:w-auto border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200"
                 >
                   {(Object.keys(BULLETIN_PERIODS) as BulletinPeriodKey[]).map((key) => (
                     <option key={key} value={key}>
@@ -709,7 +709,7 @@ export default function BulletinsModule() {
             <button
               type="button"
               onClick={openConfig}
-              className="inline-flex items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100"
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100"
             >
               <Settings size={14} />
               Configuration du bulletin
@@ -717,7 +717,7 @@ export default function BulletinsModule() {
             <button
               type="button"
               onClick={openDemo}
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
             >
               <Eye size={14} />
               Élève fictif (test)
@@ -726,7 +726,7 @@ export default function BulletinsModule() {
               type="button"
               onClick={openSelectionPreview}
               disabled={selectedIds.length === 0}
-              className="inline-flex items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Printer size={14} />
               Imprimer la sélection ({selectedIds.length})
@@ -735,7 +735,7 @@ export default function BulletinsModule() {
               type="button"
               onClick={openClassPreview}
               disabled={!data?.students?.length}
-              className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Printer size={16} />
               Bulletins de la classe (PDF)
@@ -786,7 +786,7 @@ export default function BulletinsModule() {
 
       {/* Liste des élèves */}
       <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="overflow-x-auto">
+        <div className="max-w-full overflow-x-auto overscroll-x-contain" role="region" aria-label="Tableau des bulletins" tabIndex={0}>
           <table className="min-w-full divide-y divide-slate-100">
             <thead className="bg-slate-50">
               <tr>
@@ -880,7 +880,7 @@ export default function BulletinsModule() {
       {/* Modale de saisie des notes */}
       {editing && entryForm && data?.class && (
         <div
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/80 p-1.5 backdrop-blur-sm sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-label={`Notes du bulletin de ${editing.lastName} ${editing.firstName}`}
@@ -888,8 +888,8 @@ export default function BulletinsModule() {
             if (event.target === event.currentTarget) closeEditor();
           }}
         >
-          <div className="flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
-            <div className="flex items-start justify-between gap-3 border-b border-slate-100 p-5">
+          <div className="flex max-h-[calc(100dvh-0.75rem)] w-full sm:max-h-[94dvh] max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl sm:rounded-3xl">
+            <div className="flex shrink-0 items-start justify-between gap-2 border-b border-slate-100 p-3 sm:gap-3 sm:p-5">
               <div>
                 <h3 className="text-base font-bold text-slate-900">
                   Modifier le bulletin — {editing.lastName} {editing.firstName}
@@ -904,20 +904,21 @@ export default function BulletinsModule() {
                 onClick={closeEditor}
                 disabled={saving}
                 aria-label="Fermer"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 disabled:opacity-50"
+                className="flex h-11 w-11 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 disabled:opacity-50"
               >
                 <X size={18} />
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-5">
+            <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-5">
               {isSixthGradeBulletin(data.class.name) && (
                 <p className="mb-3 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">
                   PCT et EPS : si une seule interrogation a eu lieu, saisissez sa note une fois.
                   Le bulletin la reporte dans les trois cases. Les autres notes restent inchangées.
                 </p>
               )}
-              <div className="overflow-x-auto rounded-2xl border border-slate-200">
+              <p className="mb-2 text-xs text-slate-600 sm:hidden">Faites glisser le tableau pour voir toutes les notes.</p>
+              <div className="max-w-full overflow-x-auto overscroll-x-contain rounded-2xl border border-slate-200" role="region" aria-label="Notes par matière, défilement horizontal" tabIndex={0}>
                 <table className="min-w-full divide-y divide-slate-100">
                   <thead className="bg-slate-50">
                     <tr>
@@ -1155,7 +1156,7 @@ export default function BulletinsModule() {
               )}
             </div>
 
-            <div className="flex justify-end gap-3 border-t border-slate-100 p-4">
+            <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-slate-100 p-2.5 sm:gap-3 sm:p-4">
               <button
                 type="button"
                 onClick={closeEditor}
@@ -1168,7 +1169,7 @@ export default function BulletinsModule() {
                 type="button"
                 onClick={saveEntry}
                 disabled={saving}
-                className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
               >
                 {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
                 Enregistrer les notes
@@ -1182,7 +1183,7 @@ export default function BulletinsModule() {
       {/* Modale — Configuration globale du bulletin (tous les élèves) */}
       {configOpen && configForm && data?.class && (
         <div
-          className="fixed inset-0 z-[74] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[74] flex items-center justify-center bg-slate-950/80 p-1.5 backdrop-blur-sm sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Configuration du bulletin"
@@ -1190,8 +1191,8 @@ export default function BulletinsModule() {
             if (event.target === event.currentTarget) closeConfig();
           }}
         >
-          <div className="flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
-            <div className="flex items-start justify-between gap-3 border-b border-slate-100 p-5">
+          <div className="flex max-h-[calc(100dvh-0.75rem)] w-full sm:max-h-[94dvh] max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl sm:rounded-3xl">
+            <div className="flex shrink-0 items-start justify-between gap-2 border-b border-slate-100 p-3 sm:gap-3 sm:p-5">
               <div>
                 <h3 className="text-base font-bold text-slate-900">Configuration du bulletin</h3>
                 <p className="mt-1 text-xs text-slate-500">
@@ -1206,13 +1207,13 @@ export default function BulletinsModule() {
                 onClick={closeConfig}
                 disabled={savingConfig}
                 aria-label="Fermer"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 disabled:opacity-50"
+                className="flex h-11 w-11 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 disabled:opacity-50"
               >
                 <X size={18} />
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-5">
+            <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-5">
               <h4 className="text-sm font-bold text-slate-900">Appréciations des matières</h4>
               <div className="mt-2 grid gap-3 sm:grid-cols-2">
                 <label className="block">
@@ -1429,7 +1430,7 @@ export default function BulletinsModule() {
               )}
             </div>
 
-            <div className="flex justify-end gap-3 border-t border-slate-100 p-4">
+            <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-slate-100 p-2.5 sm:gap-3 sm:p-4">
               <button
                 type="button"
                 onClick={closeConfig}
@@ -1442,7 +1443,7 @@ export default function BulletinsModule() {
                 type="button"
                 onClick={saveConfig}
                 disabled={savingConfig}
-                className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
               >
                 {savingConfig ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
                 Enregistrer la configuration
@@ -1455,13 +1456,13 @@ export default function BulletinsModule() {
       {/* Aperçu / impression du bulletin officiel */}
       {preview && (
         <div
-          className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-950/85 p-3 backdrop-blur-sm"
+          className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-950/85 p-1.5 backdrop-blur-sm sm:p-3"
           role="dialog"
           aria-modal="true"
           aria-label={preview.title}
         >
-          <div className="flex h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4">
+          <div className="flex h-[calc(100dvh-0.75rem)] w-full sm:h-[94dvh] max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl sm:rounded-3xl">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-100 p-2.5 sm:gap-3 sm:p-4">
               <div className="min-w-0 flex-1">
                 <h3 className="truncate text-sm font-bold text-slate-900 sm:text-base">
                   {preview.title}
@@ -1471,7 +1472,7 @@ export default function BulletinsModule() {
                   « Arrière-plans graphiques » si le navigateur le demande).
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex w-full min-w-0 flex-wrap items-center gap-1.5 sm:w-auto sm:gap-2">
                 {previewBlobUrl && <a
                   href={previewBlobUrl}
                   target="_blank"
@@ -1485,7 +1486,7 @@ export default function BulletinsModule() {
                   type="button"
                   onClick={printPreview}
                   disabled={!previewBlobUrl}
-                  className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-800"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-800"
                 >
                   <Printer size={16} />
                   Imprimer / PDF
@@ -1494,7 +1495,7 @@ export default function BulletinsModule() {
                   type="button"
                   onClick={() => setPreview(null)}
                   aria-label="Fermer"
-                  className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
+                  className="flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
                 >
                   <X size={18} />
                 </button>

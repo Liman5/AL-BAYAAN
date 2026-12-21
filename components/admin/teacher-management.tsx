@@ -54,7 +54,33 @@ export const TeacherList: React.FC<TeacherListProps> = ({
   }
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-gray-200 shadow-sm -mx-4 sm:mx-0">
+    <>
+      <ul className="space-y-2 sm:hidden" aria-label="Enseignants">
+        {filteredTeachers.map((teacher) => {
+          const badge = getStatusBadge(teacher.status);
+          const subjects = uniqueSubjects(teacher.subjects.flatMap(splitTeacherSubjects));
+          const name = [teacher.firstName, teacher.lastName].filter(Boolean).join(' ');
+          return (
+            <li key={teacher.id} className="min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0 break-words">
+                  <p className="font-semibold text-slate-900">{name}</p>
+                  {subjects.length > 0 && <p className="mt-1 text-xs text-slate-600">{subjects.join(' · ')}</p>}
+                </div>
+                <span className={`shrink-0 rounded-full px-2 py-1 text-[11px] font-semibold ${badge.className}`}>{badge.label}</span>
+              </div>
+              <div className="mt-2 flex flex-wrap gap-1.5 border-t border-slate-100 pt-2">
+                {onView && <button type="button" onClick={() => onView(teacher)} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-blue-50 px-2.5 text-xs font-semibold text-blue-800"><Eye size={16} aria-hidden="true" /> Dossier</button>}
+                {onEdit && <button type="button" onClick={() => onEdit(teacher)} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-amber-50 px-2.5 text-xs font-semibold text-amber-900"><Edit2 size={16} aria-hidden="true" /> Modifier</button>}
+                {teacher.status === 'pending' && onApprove && <button type="button" onClick={() => onApprove(teacher)} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-green-50 px-2.5 text-xs font-semibold text-green-800"><UserCheck size={16} aria-hidden="true" /> Approuver</button>}
+                {teacher.status === 'active' && onSuspend && <button type="button" onClick={() => onSuspend(teacher)} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-red-50 px-2.5 text-xs font-semibold text-red-800"><UserX size={16} aria-hidden="true" /> Suspendre</button>}
+                {onDelete && <button type="button" onClick={() => onDelete(teacher.id)} aria-label={'Supprimer ' + name} className="ml-auto grid min-h-11 min-w-11 place-items-center rounded-lg bg-red-50 text-red-700"><Trash2 size={16} aria-hidden="true" /></button>}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="hidden max-w-full overflow-x-auto rounded-lg border border-gray-200 shadow-sm sm:block" role="region" aria-label="Tableau des enseignants" tabIndex={0}>
       <table className="w-full text-sm lg:text-base">
         <thead className="bg-gray-50 border-b border-gray-200">
           <tr>
@@ -152,7 +178,8 @@ export const TeacherList: React.FC<TeacherListProps> = ({
           })}
         </tbody>
       </table>
-    </div>
+      </div>
+    </>
   );
 };
 
@@ -234,7 +261,7 @@ export const TeacherForm: React.FC<TeacherFormProps> = ({ teacher, knownSubjects
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6 bg-white p-6 rounded-lg border border-gray-200">
+    <form onSubmit={handleSubmit} className="min-w-0 space-y-5 rounded-xl border border-gray-200 bg-white p-3 sm:space-y-6 sm:p-6">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">Prénom</label>
@@ -244,7 +271,7 @@ export const TeacherForm: React.FC<TeacherFormProps> = ({ teacher, knownSubjects
             value={formData.firstName || ''}
             onChange={handleChange}
             placeholder="Prénom de l'enseignant"
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="min-h-11 w-full min-w-0 px-3 py-2 border border-gray-300 sm:px-4 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
         <div>
@@ -255,7 +282,7 @@ export const TeacherForm: React.FC<TeacherFormProps> = ({ teacher, knownSubjects
             value={formData.lastName || ''}
             onChange={handleChange}
             placeholder="Nom de famille"
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="min-h-11 w-full min-w-0 px-3 py-2 border border-gray-300 sm:px-4 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
       </div>
@@ -269,7 +296,7 @@ export const TeacherForm: React.FC<TeacherFormProps> = ({ teacher, knownSubjects
             value={formData.email || ''}
             onChange={handleChange}
             placeholder="email@school.com"
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="min-h-11 w-full min-w-0 px-3 py-2 border border-gray-300 sm:px-4 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
         <div>
@@ -280,7 +307,7 @@ export const TeacherForm: React.FC<TeacherFormProps> = ({ teacher, knownSubjects
             value={formData.phone || ''}
             onChange={handleChange}
             placeholder="+228 90 00 00 00"
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="min-h-11 w-full min-w-0 px-3 py-2 border border-gray-300 sm:px-4 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
       </div>
@@ -301,7 +328,7 @@ export const TeacherForm: React.FC<TeacherFormProps> = ({ teacher, knownSubjects
 
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-2">Matières enseignées</label>
-        <div className="flex gap-2 mb-3">
+        <div className="mb-3 flex min-w-0 flex-wrap gap-2">
           <select
             aria-label="Choisir une matière existante"
             value=""
@@ -354,7 +381,7 @@ export const TeacherForm: React.FC<TeacherFormProps> = ({ teacher, knownSubjects
           name="status"
           value={formData.status || 'active'}
           onChange={handleChange}
-          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className="min-h-11 w-full min-w-0 px-3 py-2 border border-gray-300 sm:px-4 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
         >
           <option value="pending">En attente</option>
           <option value="active">Approuvé (Actif)</option>
@@ -364,12 +391,12 @@ export const TeacherForm: React.FC<TeacherFormProps> = ({ teacher, knownSubjects
         </select>
       </div>
 
-      <div className="flex justify-end gap-3 pt-4 border-t border-gray-200">
+      <div className="flex flex-wrap justify-end gap-2 border-t border-gray-200 pt-4 sm:gap-3">
         {onCancel && (
           <button
             type="button"
             onClick={onCancel}
-            className="px-6 py-2 border border-gray-300 text-gray-700 font-medium rounded-lg hover:bg-gray-50 transition-colors"
+            className="min-h-11 px-4 py-2 sm:px-6 border border-gray-300 text-gray-700 font-medium rounded-lg hover:bg-gray-50 transition-colors"
           >
             Annuler
           </button>

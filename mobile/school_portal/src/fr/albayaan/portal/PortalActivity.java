@@ -7,6 +7,9 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.print.PrintAttributes;
+import android.print.PrintJob;
+import android.print.PrintManager;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
@@ -29,7 +32,8 @@ import android.widget.Toast;
 public final class PortalActivity extends Activity {
     private static final String HOST = "al-bayaan.vercel.app";
     private static final String START = "https://" + HOST + "/";
-    private static final String AGENT = " ALBAYAAN-Android/1.0.0";
+    private static final String AGENT = " ALBAYAAN-Android/1.1.0 ALBAYAAN-NativePrint/1";
+    private static final String PRINT_PATH = "/__native/print-attendance";
     private static final int CHOOSER = 48;
     private static final int GREEN = Color.rgb(6, 78, 59);
     private WebView web;
@@ -38,11 +42,17 @@ public final class PortalActivity extends Activity {
     private ProgressBar progress;
     private String retryUrl = START;
     private ValueCallback<Uri[]> pendingFile;
+    private PrintJob attendancePrintJob;
 
     private static boolean isPortal(Uri uri) {
         return uri != null && "https".equalsIgnoreCase(uri.getScheme())
             && HOST.equalsIgnoreCase(uri.getHost()) && uri.getUserInfo() == null
             && (uri.getPort() == -1 || uri.getPort() == 443);
+    }
+
+    private static boolean isAttendancePrintRequest(Uri uri) {
+        return isPortal(uri) && PRINT_PATH.equals(uri.getEncodedPath())
+            && uri.getEncodedQuery() == null && uri.getEncodedFragment() == null;
     }
 
     private int dp(int value) {
@@ -108,6 +118,15 @@ public final class PortalActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 if (!request.isForMainFrame()) return false;
                 Uri url = request.getUrl();
+                // This is a navigation command, not a backend endpoint or a JavaScript bridge.
+                if (isAttendancePrintRequest(url)) {
+                    String source = view.getUrl();
+                    if (request.hasGesture() && !request.isRedirect() && "GET".equals(request.getMethod())
+                            && source != null && isPortal(Uri.parse(source))) {
+                        view.post(() -> printAttendance(view, source));
+                    }
+                    return true;
+                }
                 if (isPortal(url)) return false;
                 if (request.hasGesture()) openExternal(url);
                 return true;
@@ -157,6 +176,30 @@ public final class PortalActivity extends Activity {
         });
 
         if (state == null || web.restoreState(state) == null) load(START);
+    }
+
+    private void printAttendance(WebView view, String source) {
+        // Do not print a page that changed between the tap and execution.
+        if (isFinishing() || isDestroyed() || view != web || !view.isShown()
+                || !source.equals(view.getUrl())) return;
+        try {
+            PrintManager manager = (PrintManager) getSystemService(PRINT_SERVICE);
+            if (manager != null) {
+                if (attendancePrintJob != null && !attendancePrintJob.isCancelled()
+                        && !attendancePrintJob.isFailed() && !attendancePrintJob.isCompleted()) {
+                    Toast.makeText(this, "Une impression est déjà en cours.", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                String jobName = "AL-BAYAAN - Relevé de présence";
+                PrintAttributes attributes = new PrintAttributes.Builder()
+                    .setMediaSize(PrintAttributes.MediaSize.ISO_A4).build();
+                attendancePrintJob = manager.print(jobName, view.createPrintDocumentAdapter(jobName), attributes);
+                if (attendancePrintJob != null) return;
+            }
+        } catch (RuntimeException unavailable) {
+            // Keep the report preview open if Android cannot start the print activity.
+        }
+        Toast.makeText(this, "L’impression est indisponible sur cet appareil.", Toast.LENGTH_LONG).show();
     }
 
     private void load(String url) {

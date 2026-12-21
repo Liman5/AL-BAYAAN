@@ -1,6 +1,8 @@
 'use client';
 
 import Image from 'next/image';
+import Link from 'next/link';
+import { useEffect, useRef } from 'react';
 import {
   ArrowUpRight,
   BadgeCheck,
@@ -18,11 +20,13 @@ import {
   QrCode,
   Smartphone,
   Users,
+  UserRound,
   X,
   type LucideIcon,
 } from 'lucide-react';
 import { useSiteImages } from '@/components/providers/site-images-provider';
 import { clearAuthCookies } from '@/lib/authClient';
+import { TEACHER_RETURN_PATH } from '@/lib/workspaceLogin';
 
 export type AdminPage =
   | 'dashboard'
@@ -107,6 +111,41 @@ export default function AdminSidebar({
   badges = {},
 }: AdminSidebarProps) {
   const { images } = useSiteImages();
+  const drawerRef = useRef<HTMLElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    if (desktop.matches) { onClose?.(); return; }
+    const trigger = document.querySelector<HTMLButtonElement>('[aria-controls="admin-navigation"]');
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const moveFocus = window.requestAnimationFrame(() => closeRef.current?.focus());
+    const onResize = (event: MediaQueryListEvent) => { if (event.matches) onClose?.(); };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { event.preventDefault(); onClose?.(); }
+      if (event.key !== 'Tab') return;
+      const items = drawerRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]), a[href]');
+      if (!items?.length) return;
+      const first = items[0], last = items[items.length - 1];
+      const focus = document.activeElement;
+      if (event.shiftKey && (focus === first || !drawerRef.current?.contains(focus))) {
+        event.preventDefault(); last.focus();
+      } else if (!event.shiftKey && (focus === last || !drawerRef.current?.contains(focus))) {
+        event.preventDefault(); first.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    desktop.addEventListener('change', onResize);
+    return () => {
+      window.cancelAnimationFrame(moveFocus);
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', onKey);
+      desktop.removeEventListener('change', onResize);
+      if (!desktop.matches) window.requestAnimationFrame(() => trigger?.focus({ preventScroll: true }));
+    };
+  }, [isOpen, onClose]);
 
   const handleNavigate = (page: AdminPage) => {
     onNavigate(page);
@@ -129,8 +168,13 @@ export default function AdminSidebar({
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-72 shrink-0 flex-col overflow-hidden bg-gradient-to-b from-emerald-950 via-emerald-900 to-slate-950 text-white shadow-2xl transition-transform duration-300 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
-          isOpen ? 'translate-x-0' : '-translate-x-full'
+        id="admin-navigation"
+        ref={drawerRef}
+        role={isOpen ? 'dialog' : undefined}
+        aria-label="Navigation de l’administration"
+        aria-modal={isOpen ? true : undefined}
+        className={`fixed inset-y-0 left-0 z-50 flex w-[min(20rem,calc(100%-2.75rem))] shrink-0 flex-col lg:w-72 overflow-hidden bg-gradient-to-b from-emerald-950 via-emerald-900 to-slate-950 text-white shadow-2xl transition-transform duration-200 motion-reduce:transition-none lg:visible lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0 ${
+          isOpen ? 'visible translate-x-0' : 'invisible -translate-x-full'
         }`}
       >
         <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-amber-400/10 blur-3xl" />
@@ -157,15 +201,17 @@ export default function AdminSidebar({
             </div>
           </div>
           <button
+            ref={closeRef}
+            type="button"
             onClick={onClose}
-            className="rounded-lg p-2 text-emerald-100 transition-colors hover:bg-white/10 lg:hidden"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-emerald-100 transition-colors hover:bg-white/10 lg:hidden"
             aria-label="Fermer le menu"
           >
             <X size={20} />
           </button>
         </div>
 
-        <nav className="relative min-h-0 flex-1 overflow-y-auto px-4 py-5">
+        <nav className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-4 sm:py-5">
           {NAV_GROUPS.map((group) => (
             <div key={group.label} className="mb-5 last:mb-0">
               <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-200/50">
@@ -183,7 +229,7 @@ export default function AdminSidebar({
                       type="button"
                       onClick={() => handleNavigate(item.id)}
                       aria-current={active ? 'page' : undefined}
-                      className={`group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-all duration-200 ${
+                      className={`group flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-all duration-200 ${
                         active
                           ? 'bg-gradient-to-r from-amber-300 to-amber-400 text-emerald-950 shadow-lg shadow-amber-500/20'
                           : 'text-emerald-100/85 hover:bg-white/10 hover:text-white'
@@ -215,11 +261,19 @@ export default function AdminSidebar({
           ))}
         </nav>
 
-        <div className="relative shrink-0 border-t border-white/10 px-4 py-2.5">
+        <div className="relative shrink-0 space-y-1.5 border-t border-white/10 px-4 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
+          <Link
+            href={TEACHER_RETURN_PATH}
+            title="Se connecter avec un compte enseignant"
+            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-100/10 px-2 py-2.5 text-center text-sm font-semibold text-emerald-50 transition-colors hover:bg-emerald-100/20"
+          >
+            <UserRound size={16} className="shrink-0" aria-hidden="true" />
+            Revenir à l’espace enseignant
+          </Link>
           <button
             type="button"
             onClick={handleLogout}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-white/5 px-4 py-2.5 text-sm font-medium text-emerald-100/80 transition-colors hover:bg-red-500/20 hover:text-red-200"
+            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-white/5 px-4 py-2.5 text-sm font-medium text-emerald-100/80 transition-colors hover:bg-red-500/20 hover:text-red-200"
           >
             <LogOut size={16} />
             Déconnexion

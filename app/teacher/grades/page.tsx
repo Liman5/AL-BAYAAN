@@ -124,6 +124,7 @@ export default function GradesPage() {
     <TeacherShell
       userName={teacherName}
       userRole={teacherRoleLabel}
+      staffRole={dbData?.teacher?.staff_role}
       userPhoto={dbData?.teacher?.photo_url}
       notifications={dbData?.notifications || []}
     >

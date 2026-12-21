@@ -3,6 +3,7 @@ import { getAdminClient, hasSupabaseAdminConfig } from '@/lib/terminalAuth';
 import { phoneForTeacher, teacherPasswordValid, TEACHER_PASSWORD_MIN_LENGTH } from '@/lib/teacherLogin';
 import { isAdministrativeAuthAccount, teacherIdentity } from '@/lib/verifiedTeacher';
 import { loginTeachingRoles } from '@/lib/teacher';
+import { isDirectionRole } from '@/lib/workspaceLogin';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -17,6 +18,9 @@ export async function POST(request: Request) {
       return reply({ success: false, message: 'Connexion indisponible.' }, 503);
     }
     const body = await request.json().catch(() => ({}));
+    const workspace = body.workspace;
+    if (workspace !== undefined && workspace !== 'direction' && workspace !== 'teaching') return invalid();
+    if (workspace === 'direction' && (body.phone || body.newPassword !== undefined)) return invalid();
     const phone = phoneForTeacher(body.phone);
     let email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
     const password = typeof body.password === 'string' ? body.password : '';
@@ -47,6 +51,21 @@ export async function POST(request: Request) {
       .eq('auth_user_id', authId).maybeSingle();
     if (error && !['42P01', 'PGRST205'].includes(error.code)) throw error;
     if (phoneAuthId && !link) return invalid();
+    if (workspace === 'direction') {
+      // This flow requires the independently authenticated admin account.
+      if (link) return invalid();
+      const { data: direction, error: directionError } = await admin.from('admins')
+        .select('admin_level,users!inner(status)').eq('user_id', authId).eq('users.status', 'active').maybeSingle();
+      if (directionError) throw directionError;
+      if (!isDirectionRole(direction?.admin_level)) return invalid();
+      return reply({ success: true, user: payload.user, directionRole: direction.admin_level, session: {
+        access_token: payload.access_token, refresh_token: payload.refresh_token,
+        expires_in: payload.expires_in, token_type: payload.token_type,
+      } });
+    }
+    if (workspace === 'teaching' && !link && (
+      await isAdministrativeAuthAccount(admin, authId) || !await teacherIdentity(admin, authId)
+    )) return invalid();
     if (link) {
       if (await isAdministrativeAuthAccount(admin, authId)) return invalid();
       if (phone ? link.phone !== phone : link.email !== email) return invalid();

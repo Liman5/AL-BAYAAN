@@ -1,4 +1,5 @@
 import { HAS_SUPABASE } from '@/lib/env';
+import { isDirectionRole, type LoginWorkspace } from '@/lib/workspaceLogin';
 
 async function getSupabase() {
   if (!HAS_SUPABASE) {
@@ -39,19 +40,22 @@ export async function getUserRoleByUserId(userId: string): Promise<string | null
   }
 }
 
-export async function signIn(identifier: string, password: string, newPassword?: string) {
+export async function signIn(identifier: string, password: string, newPassword?: string, workspace?: LoginWorkspace) {
   try {
     // 1. Authentification côté serveur : plus fiable que le fetch direct
     //    du navigateur vers Supabase (extensions, cache, réseau...).
     const response = await fetch('/api/auth/login-email', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...(identifier.includes('@') ? { email: identifier.trim() } : { phone: identifier.trim() }), password, newPassword }),
+      body: JSON.stringify({ ...(identifier.includes('@') ? { email: identifier.trim() } : { phone: identifier.trim() }), password, newPassword, workspace }),
       cache: 'no-store',
     });
 
     const result = await response.json().catch(() => ({} as any));
 
+    if (workspace === 'direction' && response.ok && result.success && !isDirectionRole(result.directionRole)) {
+      return { data: { user: null, session: null }, error: { message: 'Compte administrateur requis.' } };
+    }
     if (result.needsPassword) return { data: { user: null, session: null }, error: null, needsPassword: true };
     if (result.activated) return { data: { user: null, session: null }, error: null, activated: true };
     if (!response.ok || !result.success) {
@@ -66,13 +70,18 @@ export async function signIn(identifier: string, password: string, newPassword?:
     // 2. Reconstruire la session Supabase côté navigateur sans refaire
     //    d'appel réseau d'authentification (les tokens viennent du serveur).
     const supabase = await getSupabase();
+    if (workspace && (!supabase || !result.session?.access_token || !result.session?.refresh_token)) {
+      return { data: { user: null, session: null }, error: { message: 'Impossible d’ouvrir la session.' } };
+    }
     if (supabase && result.session?.access_token && result.session?.refresh_token) {
       try {
-        await supabase.auth.setSession({
+        const restored = await supabase.auth.setSession({
           access_token: result.session.access_token,
           refresh_token: result.session.refresh_token,
         });
+        if (workspace && restored.error) throw restored.error;
       } catch (sessionError) {
+        if (workspace) return { data: { user: null, session: null }, error: { message: 'Impossible d’ouvrir la session.' } };
         // La session locale n'est pas indispensable : les pages utilisent
         // les cookies de rôle et les API serveur.
         console.warn('Session Supabase locale non restaurée:', sessionError);
@@ -80,7 +89,7 @@ export async function signIn(identifier: string, password: string, newPassword?:
     }
 
     return {
-      data: { user: result.user, session: result.session },
+      data: { user: result.user, session: result.session, directionRole: result.directionRole as unknown },
       error: null,
     };
   } catch {

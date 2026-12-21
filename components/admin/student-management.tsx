@@ -50,7 +50,28 @@ export const StudentList: React.FC<StudentListProps> = ({
   }
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-gray-200 shadow-sm -mx-4 sm:mx-0">
+    <>
+      <ul className="space-y-2 sm:hidden" aria-label="Élèves">
+        {filteredStudents.map((student) => (
+          <li key={student.id} className="min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 break-words">
+                <p className="font-semibold text-slate-900">{student.firstName} {student.lastName}</p>
+                {(student.firstNameAr || student.lastNameAr) && <p lang="ar" dir="rtl" className="text-arabic text-sm text-emerald-800">{student.firstNameAr} {student.lastNameAr}</p>}
+                <p className="mt-1 text-xs text-slate-600">{[student.className, student.matricule].filter(Boolean).join(' · ')}</p>
+                {student.notes && <p className="mt-1 text-xs text-amber-800">{student.notes}</p>}
+              </div>
+              <span className={student.status === 'active' ? 'rounded-full bg-emerald-100 px-2 py-1 text-[11px] font-semibold text-emerald-800' : 'rounded-full bg-slate-100 px-2 py-1 text-[11px] text-slate-700'}>{student.status === 'active' ? 'Actif' : 'Inactif'}</span>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-1.5 border-t border-slate-100 pt-2">
+              {onView && <button type="button" onClick={() => onView(student)} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-blue-50 px-2.5 text-xs font-semibold text-blue-800"><Eye size={16} aria-hidden="true" /> Dossier</button>}
+              {onEdit && <button type="button" onClick={() => onEdit(student)} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-amber-50 px-2.5 text-xs font-semibold text-amber-900"><Edit2 size={16} aria-hidden="true" /> Modifier</button>}
+              {onDelete && <button type="button" onClick={() => onDelete(student.id)} aria-label={'Supprimer ' + student.firstName + ' ' + student.lastName} className="ml-auto grid min-h-11 min-w-11 place-items-center rounded-lg bg-red-50 text-red-700"><Trash2 size={16} aria-hidden="true" /></button>}
+            </div>
+          </li>
+        ))}
+      </ul>
+      <div className="hidden max-w-full overflow-x-auto rounded-lg border border-gray-200 shadow-sm sm:block" role="region" aria-label="Tableau des élèves" tabIndex={0}>
       <table className="w-full text-sm lg:text-base">
         <thead className="bg-gray-50 border-b border-gray-200">
           <tr>
@@ -135,7 +156,8 @@ export const StudentList: React.FC<StudentListProps> = ({
           ))}
         </tbody>
       </table>
-    </div>
+      </div>
+    </>
   );
 };
 
@@ -198,7 +220,7 @@ export const StudentForm: React.FC<StudentFormProps> = ({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6 bg-white p-6 rounded-lg border border-gray-200">
+    <form onSubmit={handleSubmit} className="min-w-0 space-y-5 rounded-xl border border-gray-200 bg-white p-3 sm:space-y-6 sm:p-6">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">Prénom</label>
@@ -208,7 +230,7 @@ export const StudentForm: React.FC<StudentFormProps> = ({
             value={formData.firstName || ''}
             onChange={handleChange}
             placeholder="Prénom de l'élève"
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="min-h-11 w-full min-w-0 px-3 py-2 border border-gray-300 sm:px-4 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
         <div>
@@ -219,7 +241,7 @@ export const StudentForm: React.FC<StudentFormProps> = ({
             value={formData.lastName || ''}
             onChange={handleChange}
             placeholder="Nom de famille"
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="min-h-11 w-full min-w-0 px-3 py-2 border border-gray-300 sm:px-4 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
       </div>
@@ -238,7 +260,7 @@ export const StudentForm: React.FC<StudentFormProps> = ({
             value={formData.firstNameAr || ''}
             onChange={handleChange}
             placeholder="الاسم الشخصي"
-            className="text-arabic w-full px-4 py-2 border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            className="text-arabic min-h-11 w-full min-w-0 px-3 py-2 border border-gray-300 sm:px-4 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
           />
         </div>
         <div>
@@ -251,7 +273,7 @@ export const StudentForm: React.FC<StudentFormProps> = ({
             value={formData.lastNameAr || ''}
             onChange={handleChange}
             placeholder="اسم العائلة"
-            className="text-arabic w-full px-4 py-2 border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            className="text-arabic min-h-11 w-full min-w-0 px-3 py-2 border border-gray-300 sm:px-4 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
           />
         </div>
         <p className="md:col-span-2 text-xs text-emerald-800">
@@ -269,7 +291,7 @@ export const StudentForm: React.FC<StudentFormProps> = ({
             value={formData.email || ''}
             onChange={handleChange}
             placeholder="email@example.com"
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="min-h-11 w-full min-w-0 px-3 py-2 border border-gray-300 sm:px-4 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
         <div>
@@ -280,7 +302,7 @@ export const StudentForm: React.FC<StudentFormProps> = ({
             value={formData.phone || ''}
             onChange={handleChange}
             placeholder="+213 555 123 456"
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="min-h-11 w-full min-w-0 px-3 py-2 border border-gray-300 sm:px-4 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
       </div>
@@ -292,7 +314,7 @@ export const StudentForm: React.FC<StudentFormProps> = ({
             name="classId"
             value={formData.classId || ''}
             onChange={handleChange}
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="min-h-11 w-full min-w-0 px-3 py-2 border border-gray-300 sm:px-4 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
             <option value="">Sélectionner une classe</option>
             {availableClasses.map((cls) => (
@@ -310,7 +332,7 @@ export const StudentForm: React.FC<StudentFormProps> = ({
             value={formData.matricule || ''}
             onChange={handleChange}
             placeholder="ALB-2024-001"
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="min-h-11 w-full min-w-0 px-3 py-2 border border-gray-300 sm:px-4 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
       </div>
@@ -324,7 +346,7 @@ export const StudentForm: React.FC<StudentFormProps> = ({
             value={formData.parentName || ''}
             onChange={handleChange}
             placeholder="Nom du parent/tuteur"
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="min-h-11 w-full min-w-0 px-3 py-2 border border-gray-300 sm:px-4 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
         <div>
@@ -335,7 +357,7 @@ export const StudentForm: React.FC<StudentFormProps> = ({
             value={formData.parentPhone || ''}
             onChange={handleChange}
             placeholder="+213 555 111 111"
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="min-h-11 w-full min-w-0 px-3 py-2 border border-gray-300 sm:px-4 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
         <div>
@@ -346,7 +368,7 @@ export const StudentForm: React.FC<StudentFormProps> = ({
             value={formData.parentEmail || ''}
             onChange={handleChange}
             placeholder="parent@example.com"
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="min-h-11 w-full min-w-0 px-3 py-2 border border-gray-300 sm:px-4 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
       </div>
@@ -364,16 +386,16 @@ export const StudentForm: React.FC<StudentFormProps> = ({
             setFormData((prev) => ({ ...prev, notes: event.target.value }))
           }
           placeholder="Ex. : à vérifier — présent uniquement sur la liste de septembre"
-          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className="min-h-11 w-full min-w-0 px-3 py-2 border border-gray-300 sm:px-4 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
         />
       </div>
 
-      <div className="flex justify-end gap-3 pt-4 border-t border-gray-200">
+      <div className="flex flex-wrap justify-end gap-2 border-t border-gray-200 pt-4 sm:gap-3">
         {onCancel && (
           <button
             type="button"
             onClick={onCancel}
-            className="px-6 py-2 border border-gray-300 text-gray-700 font-medium rounded-lg hover:bg-gray-50 transition-colors"
+            className="min-h-11 px-4 py-2 sm:px-6 border border-gray-300 text-gray-700 font-medium rounded-lg hover:bg-gray-50 transition-colors"
           >
             Annuler
           </button>

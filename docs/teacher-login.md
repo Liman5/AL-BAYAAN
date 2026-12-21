@@ -6,3 +6,7 @@
 4. Après déploiement, utiliser un compte de test pour vérifier les deux identifiants, ainsi que la photo de la carte, les classes, les notes autorisées et les relevés de présence. Un compte suspendu ne doit pas accéder à la zone enseignant.
 
 L'adresse utilisée par l'authentification pour un compte sans adresse publique est interne. Le numéro donné par l'enseignant est un identifiant de connexion, pas une preuve de possession ou de vérification SMS.
+
+## Passer entre enseignant et direction
+
+Le profil directeur enseignant peut ouvrir « Accéder à la direction ». Cette page demande une nouvelle connexion avec un compte administrateur actif et indépendant. Aucun mot de passe n’est enregistré par le portail ; le navigateur ou le gestionnaire du téléphone peut le remplir. Le bouton de retour de l’administration ouvre une connexion enseignant distincte, sans transférer le rôle administrateur. Le mode clair/nuit/système est une préférence locale de l’interface.

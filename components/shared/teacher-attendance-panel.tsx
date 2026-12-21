@@ -5,13 +5,14 @@ import { CalendarCheck, Printer } from 'lucide-react';
 import { getSessionHeaders } from '@/services/auth.service';
 import { isMonth, schoolToday, type Day, type PersonReport, type Report, type Rule } from '@/lib/teacherAttendanceReport';
 
+import TeacherAttendancePrint from './teacher-attendance-print';
+
 const statusText={present:'Présent',late:'Retard',absent:'Absence confirmée',excused:'Absence excusée'};
 const sessions:Record<string,string>={morning:'Matin',afternoon:'Après-midi',evening:'Soir'};
 const field='rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm';
 const button='inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-800 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-900 disabled:opacity-50';
 const money=(value:number)=>new Intl.NumberFormat('fr-FR').format(value)+' FCFA';
 const dateLabel=(date:string)=>new Intl.DateTimeFormat('fr-FR',{dateStyle:'short',timeZone:'Africa/Lome'}).format(new Date(date+'T00:00:00Z'));
-const monthLabel=(month:string)=>new Intl.DateTimeFormat('fr-FR',{month:'long',year:'numeric',timeZone:'Africa/Lome'}).format(new Date(month+'-01T00:00:00Z'));
 const timeLabel=(time:string)=>Number.isNaN(Date.parse(time))?'':new Intl.DateTimeFormat('fr-FR',{hour:'2-digit',minute:'2-digit',timeZone:'Africa/Lome'}).format(new Date(time));
 const scanText=(day:Day)=>day.scans.map(scan=>(sessions[scan.session]||scan.session)+' '+timeLabel(scan.scannedAt)+(scan.status==='late'?' (retard)':'')).join(' · ');
 const explanation='Une ligne par journée renseignée. Les jours sans pointage ni confirmation ne sont pas comptés. Les retards comptent comme présence. Une saisie administrative prime sur le scanner.';
@@ -23,47 +24,8 @@ function stats(person:PersonReport){
 function row(day:Day){
   return [dateLabel(day.date),statusText[day.status],day.source==='manual'?'Administration':'Scanner QR',scanText(day)||'—'];
 }
-function printReports(people:PersonReport[],month:string){
-  const tab=window.open('','_blank');
-  if(!tab) return false;
-  tab.opener=null;
-  const doc=tab.document;
-  doc.title='AL-BAYAAN · Relevés enseignants · '+monthLabel(month);
-  doc.documentElement.lang='fr';
-  const make=(parent:HTMLElement,tag:string,value?:string)=>{
-    const el=doc.createElement(tag);
-    if(value!==undefined) el.textContent=value;
-    parent.append(el);
-    return el;
-  };
-  make(doc.head,'style','@page{size:A4;margin:12mm}body{font:12px system-ui,sans-serif;color:#0f172a;margin:18px auto;max-width:880px}h1{font-size:20px;margin-bottom:4px}h2{font-size:16px}p{margin:5px 0 10px}table{width:100%;border-collapse:collapse;margin:8px 0 14px}th,td{text-align:left;border-bottom:1px solid #cbd5e1;padding:5px;vertical-align:top}th{background:#f1f5f9}button{padding:8px 14px;margin:10px 0}section+section{margin-top:26px}@media print{body{margin:0}button{display:none}section+section{break-before:page;margin-top:0}thead{display:table-header-group}tr{break-inside:avoid}}');
-  make(doc.body,'button','Imprimer ou enregistrer en PDF').onclick=()=>tab.print();
-  function table(parent:HTMLElement,headers:string[],rows:(string|number)[][]){
-    const el=make(parent,'table');
-    const header=make(make(el,'thead'),'tr');
-    for(const value of headers) make(header,'th',value).setAttribute('scope','col');
-    const body=make(el,'tbody');
-    for(const fields of rows){
-      const tr=make(body,'tr'); for(const value of fields) make(tr,'td',String(value));
-    }
-  }
-  for(const person of people){
-    const section=make(doc.body,'section');
-    make(section,'h1','AL-BAYAAN · Relevé mensuel de présence');
-    make(section,'h2',person.name+(person.matricule?' · '+person.matricule:''));
-    make(section,'p',monthLabel(month));
-    make(section,'p',stats(person).map(([label,value])=>label+' : '+value).join(' · '));
-    if(person.days.length) table(section,['Date','État','Source','Points de passage'],person.days.map(row));
-    else make(section,'p','Aucune journée renseignée pour ce mois.');
-    make(section,'p',explanation);
-    if(person.penalties.length) make(section,'p','Pénalités proposées (non déduites dans ce relevé) : '+person.penalties.map(p=>dateLabel(p.periodStart)+' au '+dateLabel(p.periodEnd)+' : '+money(p.amount)).join(' · '));
-  }
-  tab.focus();
-  tab.print();
-  return true;
-}
-
 export default function TeacherAttendancePanel({mode,profileId}:{mode:'center'|'admin'|'teacher';profileId?:string}){
+  const [preview,setPreview]=useState<PersonReport[]|null>(null);
   const [month,setMonth]=useState(schoolToday().slice(0,7));
   const [data,setData]=useState<Report|null>(null);
   const [choice,setChoice]=useState('');
@@ -125,7 +87,7 @@ export default function TeacherAttendancePanel({mode,profileId}:{mode:'center'|'
   }
   function print(people:PersonReport[]){
     setError('');
-    if(people.length&&!printReports(people,month)) setError("Autorisez l'ouverture de la fenêtre pour imprimer.");
+    if(people.length) setPreview(people);
   }
   return <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
     <header>
@@ -140,6 +102,7 @@ export default function TeacherAttendancePanel({mode,profileId}:{mode:'center'|'
       <button type="button" className={button} disabled={!person||!sameMonth||loading} onClick={()=>person&&print([person])}><Printer size={16}/> Imprimer le relevé</button>
       {mode==='center'&&<button type="button" className={button} disabled={!data?.teachers.length||!sameMonth||loading} onClick={()=>data&&print(data.teachers)}><Printer size={16}/> Imprimer tous les enseignants</button>}
     </div>
+    {preview&&<TeacherAttendancePrint people={preview} month={month} onClose={()=>setPreview(null)}/>}
     {loading&&<p role="status" className="text-sm text-slate-600">Chargement du relevé…</p>}
     {error&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
     {notice&&<p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}

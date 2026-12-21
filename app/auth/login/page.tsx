@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import InstallAndroidApp from '@/components/public/install-android-app';
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { signIn, signInWithMatricule, resetPasswordWithParentVerification } from '@/services/auth.service';
 import { getProfileByUserId } from '@/services/auth.service';
@@ -50,6 +50,8 @@ function PasswordSetupField({ id, label, value, onChange }: {
 }
 
 export default function LoginPage() {
+  const [teacherSwitch, setTeacherSwitch] = useState(false);
+  useEffect(() => { setTeacherSwitch(new URLSearchParams(window.location.search).get('espace') === 'enseignant'); }, []);
   const [mode, setMode] = useState<LoginMode>('email');
   const [email, setEmail] = useState('');
   const [teacherSetup, setTeacherSetup] = useState(false);
@@ -116,14 +118,14 @@ export default function LoginPage() {
           setError(`Utilisez au moins ${TEACHER_PASSWORD_MIN_LENGTH} caractères et confirmez votre nouveau mot de passe.`);
           return;
         }
-        let res = await signIn(email, password, teacherSetup ? newPassword : undefined);
+        let res = await signIn(email, password, teacherSetup ? newPassword : undefined, teacherSwitch ? 'teaching' : undefined);
         if (res.needsPassword) {
           setTeacherSetup(true);
           return;
         }
         if (res.activated) {
           setTeacherSetup(false);
-          res = await signIn(email, newPassword);
+          res = await signIn(email, newPassword, undefined, teacherSwitch ? 'teaching' : undefined);
           setPassword('');
           setNewPassword('');
           setConfirmPassword('');
@@ -326,7 +328,7 @@ export default function LoginPage() {
           ) : null}
 
           <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">
-            {mode === 'reset' ? 'Réinitialiser le mot de passe' : 'Connexion'}
+            {mode === 'reset' ? 'Réinitialiser le mot de passe' : teacherSwitch ? 'Connexion enseignant' : 'Connexion'}
           </h1>
           <p className="mt-2 text-sm text-slate-500">
             {mode === 'email' && 'E-mail ou téléphone renseigné par l’administration pour les enseignants.'}
@@ -349,7 +351,7 @@ export default function LoginPage() {
           )}
 
           {/* Choix du mode */}
-          {mode !== 'reset' && (
+          {mode !== 'reset' && !teacherSwitch && (
             <div className="mt-6 grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -402,6 +404,7 @@ export default function LoginPage() {
                     <input
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
+                      autoComplete="current-password"
                       type={showPassword ? 'text' : 'password'}
                       placeholder="••••••••"
                       className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-3.5 pl-12 pr-12 text-sm text-slate-900 outline-none transition-all focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-100"

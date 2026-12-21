@@ -124,6 +124,7 @@ export default function PlanningPage() {
     <TeacherShell
       userName={teacherName || 'Enseignant'}
       userRole={teacherRoleLabel}
+      staffRole={dbTeacher?.staff_role}
       userPhoto={dbTeacher?.photo_url}
       notifications={notifications}
     >

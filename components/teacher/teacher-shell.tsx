@@ -4,10 +4,12 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { BarChart3, Bell, Calendar, FileText, Home, LogOut, Users, X } from 'lucide-react';
+import { BarChart3, Bell, Calendar, FileText, Home, LogOut, School, Users, X } from 'lucide-react';
 import { useSiteImages } from '@/components/providers/site-images-provider';
 import { clearAuthCookies } from '@/lib/authClient';
+import { DIRECTION_LOGIN_PATH, canShowDirectionShortcut } from '@/lib/workspaceLogin';
 import { signOut } from '@/services/auth.service';
+import WorkspaceThemePicker from '@/components/ui/workspace-theme-picker';
 
 const links = [
   ['Accueil', '/teacher/dashboard', Home], ['Élèves', '/teacher/students', Users],
@@ -16,9 +18,9 @@ const links = [
 ] as const;
 
 type Notice = { id: number; message: string; time: string };
-type Props = { children: ReactNode; userName?: string; userPhoto?: string; userRole?: string; notifications?: Notice[] };
+type Props = { children: ReactNode; userName?: string; userPhoto?: string; userRole?: string; staffRole?: string; notifications?: Notice[] };
 
-export default function TeacherShell({ children, userName, userPhoto, userRole, notifications = [] }: Props) {
+export default function TeacherShell({ children, userName, userPhoto, userRole, staffRole, notifications = [] }: Props) {
   const pathname = usePathname();
   const { images } = useSiteImages();
   const [open, setOpen] = useState<'notices' | 'profile' | null>(null);
@@ -60,7 +62,7 @@ export default function TeacherShell({ children, userName, userPhoto, userRole, 
     });
   }
 
-  return <div className="min-h-screen min-w-0 bg-slate-50 text-slate-900">
+  return <div data-workspace-theme-root className="min-h-screen min-w-0 bg-slate-50 text-slate-900">
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white">
       <div className="relative mx-auto flex h-16 max-w-screen-2xl items-center justify-between gap-2 px-3 sm:px-6">
         <Link href="/teacher/dashboard" onClick={() => setOpen(null)} className="flex min-w-0 items-center gap-2.5">
@@ -69,6 +71,7 @@ export default function TeacherShell({ children, userName, userPhoto, userRole, 
         </Link>
         <nav aria-label="Espace enseignant" className="hidden gap-1 lg:flex">{navigation(false)}</nav>
         <div ref={controls} className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+          <WorkspaceThemePicker onOpen={() => setOpen(null)} />
           <button type="button" aria-label={notifications.length ? 'Notifications : ' + notifications.length : 'Notifications'}
             aria-expanded={open === 'notices'} aria-controls={open === 'notices' ? 'teacher-notices' : undefined}
             onClick={event => toggle('notices', event.currentTarget)}
@@ -97,6 +100,11 @@ export default function TeacherShell({ children, userName, userPhoto, userRole, 
               </ul> : <p className="px-4 py-6 text-sm text-slate-600">Aucune notification pour le moment.</p>}
             </div> : <div className="space-y-2 px-4 py-3">
               <p className="break-words font-semibold">{name}</p><p className="text-sm text-slate-600">{userRole}</p>
+              {canShowDirectionShortcut(staffRole) && <Link href={DIRECTION_LOGIN_PATH} prefetch={false} onClick={() => setOpen(null)}
+                className="flex min-h-12 items-center gap-2.5 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-950 hover:bg-emerald-100">
+                <School size={18} className="shrink-0" aria-hidden="true" />
+                <span>Accéder à la direction <span className="block text-xs font-normal text-emerald-800">Connexion administrateur requise</span></span>
+              </Link>}
               <button type="button" onClick={async () => { try { await signOut(); } finally { clearAuthCookies(); window.location.assign('/auth/login'); } }}
                 className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-red-700 hover:bg-red-50"><LogOut size={16} aria-hidden="true" /> Déconnexion</button>
             </div>}

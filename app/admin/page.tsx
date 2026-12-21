@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Users,
@@ -33,6 +33,7 @@ import DailyPresencePanel from '@/components/admin/daily-presence';
 import TerminalsModule from '@/components/admin/terminals-module';
 import ScannerSettingsPanel from '@/components/admin/scanner-settings-panel';
 import AcademicYearSelector from '@/components/ui/academic-year-selector';
+import WorkspaceThemePicker from '@/components/ui/workspace-theme-picker';
 import { getCurrentAcademicYear } from '@/lib/schoolData';
 import { fetchAdminStudents, fetchAdminTeachers, fetchAdminClasses } from '@/services/db.service';
 import { Student, Teacher, Class, StudentGradeReport } from '@/types/admin';
@@ -143,12 +144,14 @@ export default function AdminDashboard() {
   const router = useRouter();
   const [currentPage, setCurrentPage] = useState<AdminPage>('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const closeSidebar = useCallback(() => setSidebarOpen(false), []);
 
   const navigateToPage = (page: AdminPage) => {
     setCurrentPage(page);
     setSidebarOpen(false);
     const target = page === 'dashboard' ? '/admin' : `/admin?page=${page}`;
     router.replace(target, { scroll: false });
+    if (window.matchMedia('(max-width: 1023px)').matches) window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
   // Lire l'URL sans useSearchParams : la page reste prérendue avec son contenu.
@@ -687,7 +690,7 @@ export default function AdminDashboard() {
         currentPage={currentPage}
         onNavigate={navigateToPage}
         isOpen={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
+        onClose={closeSidebar}
         badges={{
           students: stats.activeStudents,
           teachers: stats.activeTeachers,
@@ -695,17 +698,19 @@ export default function AdminDashboard() {
         }}
       />
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <main className="flex-1">
-          <div className="mx-auto w-full max-w-[1500px] px-4 py-5 sm:px-6 lg:px-8 lg:py-8">
+      <div className="flex min-w-0 flex-1 flex-col" inert={sidebarOpen}>
+        <main className="min-w-0 flex-1">
+          <div className="mx-auto w-full min-w-0 max-w-[1500px] px-3 py-4 sm:px-6 lg:px-8 lg:py-8">
             {/* Header */}
-            <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-3">
+            <div className="sticky top-0 z-30 -mx-3 mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-100 px-3 py-2 sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:mb-6 lg:gap-3 lg:border-0 lg:bg-transparent lg:p-0">
+              <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
                 <button
                   type="button"
                   onClick={() => setSidebarOpen(true)}
-                  className="rounded-xl border border-slate-200 bg-white p-2.5 text-slate-600 shadow-sm transition-colors hover:bg-slate-50 lg:hidden"
+                  className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-emerald-950 shadow-sm transition-colors hover:bg-slate-50 lg:hidden"
                   aria-label="Ouvrir le menu"
+                  aria-controls="admin-navigation"
+                  aria-expanded={sidebarOpen}
                 >
                   <Menu size={20} />
                 </button>
@@ -713,12 +718,15 @@ export default function AdminDashboard() {
                   <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-700/70">
                     Espace administration
                   </p>
-                  <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">
+                  <h1 className="break-words text-base font-bold leading-tight text-slate-900 sm:text-2xl">
                     {pageTitles[currentPage]}
                   </h1>
                 </div>
               </div>
-              <AcademicYearSelector canActivate />
+              <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+                <AcademicYearSelector compact canActivate />
+                <WorkspaceThemePicker />
+              </div>
             </div>
 
             {/* Page Dashboard */}
@@ -750,17 +758,18 @@ export default function AdminDashboard() {
                 </div>
                 <button
                   onClick={handleAddStudent}
-                  className="flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition-colors text-sm whitespace-nowrap"
+                  className="flex min-h-11 items-center justify-center gap-2 px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition-colors text-sm whitespace-nowrap"
                 >
                   <Plus size={20} />
-                  <span className="hidden sm:inline">Ajouter Élève</span>
+                  <span className="inline">Ajouter un élève</span>
                 </button>
               </div>
 
               <select
                 value={classFilter}
+                aria-label="Filtrer par classe"
                 onChange={(e) => setClassFilter(e.target.value)}
-                className="w-full sm:w-auto px-4 py-2 border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                className="min-h-11 w-full sm:w-auto px-4 py-2 border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
               >
                 <option value="">Toutes les classes</option>
                 {classes.map((cls) => (
@@ -825,10 +834,10 @@ export default function AdminDashboard() {
                 </div>
                 <button
                   onClick={handleAddTeacher}
-                  className="flex items-center justify-center gap-2 px-4 py-2 bg-green-600 text-white font-medium rounded-lg hover:bg-green-700 transition-colors text-sm whitespace-nowrap"
+                  className="flex min-h-11 items-center justify-center gap-2 px-4 py-2 bg-green-600 text-white font-medium rounded-lg hover:bg-green-700 transition-colors text-sm whitespace-nowrap"
                 >
                   <Plus size={20} />
-                  <span className="hidden sm:inline">Ajouter Enseignant</span>
+                  <span className="inline">Ajouter un enseignant</span>
                 </button>
               </div>
 
@@ -900,10 +909,10 @@ export default function AdminDashboard() {
                         setShowClassForm((previous) => !previous);
                         setClassMessage(null);
                       }}
-                      className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition-colors text-sm whitespace-nowrap"
+                      className="flex min-h-11 items-center gap-2 px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition-colors text-sm whitespace-nowrap"
                     >
                       <Plus size={20} />
-                      <span className="hidden sm:inline">
+                      <span className="inline">
                         {showClassForm ? 'Fermer' : 'Ajouter Classe'}
                       </span>
                     </button>

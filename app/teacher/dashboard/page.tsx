@@ -149,6 +149,7 @@ export default function TeacherDashboardPage() {
     <TeacherShell
       userName={displayName || 'Enseignant'}
       userRole={teacherRoleLabel}
+      staffRole={dbData?.teacher?.staff_role}
       userPhoto={photo}
       notifications={dbData?.notifications || []}
     >
