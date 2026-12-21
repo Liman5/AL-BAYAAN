@@ -377,3 +377,28 @@ textarea {
   [data-workspace-theme-root][data-workspace-theme="night"] :where(input[type="checkbox"], input[type="radio"]) { accent-color: #49c69e; }
   [data-workspace-theme-root][data-workspace-theme="night"] :where(iframe) { color-scheme: light; }
 }
+
+/* Manual touch refresh. Opt out of browser-native overscroll only after JS is ready. */
+html[data-albayaan-pull-refresh='true'],
+html[data-albayaan-pull-refresh='true'] body {
+  overscroll-behavior-y: none;
+}
+
+.albayaan-pull-refresh {
+  position: fixed;
+  inset-block-start: calc(env(safe-area-inset-top, 0px) + 0.5rem);
+  inset-inline-start: 50%;
+  z-index: 200;
+  max-width: calc(100vw - 1.5rem);
+  transform: translateX(-50%);
+  border-radius: 999px;
+  padding: 0.4rem 0.85rem;
+  pointer-events: none;
+  background: #064e3b;
+  color: #fff;
+  box-shadow: 0 2px 12px #052e2b38;
+  font-size: 0.8rem;
+  font-weight: 650;
+  text-align: center;
+}
+.albayaan-pull-refresh[data-phase='idle'] { visibility: hidden; }

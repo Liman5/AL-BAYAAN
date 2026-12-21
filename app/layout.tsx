@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import PullToRefresh from '@/components/providers/pull-to-refresh';
 import { AndroidReleaseGuard } from '@/components/providers/android-release-guard';
 import { AndroidSessionGuard } from '@/components/providers/android-session-guard';
 import { SiteImagesProvider } from '@/components/providers/site-images-provider';
@@ -15,6 +16,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="fr" suppressHydrationWarning>
       <body className="min-h-screen bg-[#eff4ef] text-slate-900">
         <AndroidReleaseGuard />
+        <PullToRefresh />
         <AndroidSessionGuard />
         <SiteImagesProvider>{children}</SiteImagesProvider>
       </body>
