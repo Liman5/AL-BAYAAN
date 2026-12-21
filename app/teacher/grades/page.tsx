@@ -9,6 +9,7 @@ import { getAuthUserIdFromCookie } from '@/lib/authClient';
 import { fetchTeacherClasses, fetchTeacherGrades, fetchTeacherHomeworks } from '@/services/db.service';
 import { getTeacherRoleLabel } from '@/lib/teacher';
 import BulletinReadonly from '@/components/teacher/bulletin-readonly';
+import TeacherBulletinGrades from '@/components/teacher/teacher-bulletin-grades';
 
 const navItems = [
   { label: 'Accueil', href: '/teacher/dashboard', icon: <Home size={20} /> },
@@ -189,6 +190,7 @@ export default function GradesPage() {
         </div>
 
         {/* Bulletin officiel du 1er semestre (lecture seule) */}
+        <TeacherBulletinGrades />
         <BulletinReadonly classes={dbClasses} students={allDbStudents} />
 
         {/* Tableau des notes par élève */}

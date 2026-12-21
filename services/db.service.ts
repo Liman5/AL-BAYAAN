@@ -1,5 +1,6 @@
 import { HAS_SUPABASE } from '@/lib/env';
 import { getAuthUserIdFromCookie } from '@/lib/authClient';
+import { getSessionHeaders } from '@/services/auth.service';
 
 async function getSupabase() {
   if (!HAS_SUPABASE) return null;
@@ -221,7 +222,7 @@ export async function assignTeacherToClass(data: {
   try {
     const res = await fetch('/api/admin/class-assignments', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...await getSessionHeaders() },
       body: JSON.stringify(data),
       cache: 'no-store',
     });
@@ -237,6 +238,7 @@ export async function removeTeacherFromClass(assignmentId: string) {
   try {
     const res = await fetch(`/api/admin/class-assignments?id=${encodeURIComponent(assignmentId)}`, {
       method: 'DELETE',
+      headers: await getSessionHeaders(),
       cache: 'no-store',
     });
     const result = await res.json();
@@ -256,7 +258,7 @@ export async function assignStudentToClass(data: {
   try {
     const res = await fetch('/api/admin/enrollments', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...await getSessionHeaders() },
       body: JSON.stringify(data),
       cache: 'no-store',
     });
@@ -272,6 +274,7 @@ export async function removeStudentFromClass(enrollmentId: string) {
   try {
     const res = await fetch(`/api/admin/enrollments?id=${encodeURIComponent(enrollmentId)}`, {
       method: 'DELETE',
+      headers: await getSessionHeaders(),
       cache: 'no-store',
     });
     const result = await res.json();

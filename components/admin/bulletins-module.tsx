@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { fetchAdminClasses } from '@/services/db.service';
+import { getSessionHeaders } from '@/services/auth.service';
 import {
   BULLETIN_PERIODS,
   BULLETIN_SUBJECTS,
@@ -541,7 +542,7 @@ export default function BulletinsModule() {
     try {
       const response = await fetch('/api/admin/bulletins', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...await getSessionHeaders() },
         body: JSON.stringify({
           classId: data.class.id,
           academicYearId: data.academicYear?.id,

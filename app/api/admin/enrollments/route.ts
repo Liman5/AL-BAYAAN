@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+import { requireVerifiedAdmin } from '@/lib/verifiedAdmin';
 import { NextResponse } from 'next/server';
 
 // ============================================================
@@ -7,19 +7,13 @@ import { NextResponse } from 'next/server';
 // DELETE /api/admin/enrollments?id=...
 // ============================================================
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL as string;
-const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY as string;
-
 export const runtime = 'nodejs';
 
 export async function POST(request: Request) {
   try {
-    if (!supabaseUrl || !serviceRoleKey) {
-      return NextResponse.json(
-        { success: false, message: 'Configuration Supabase manquante.' },
-        { status: 500 }
-      );
-    }
+    const guard = await requireVerifiedAdmin(request);
+    if (!guard.ok) return guard.response;
+    const supabaseAdmin = guard.supabase;
 
     const body = await request.json();
     const { studentId, classId, academicYearId, status = 'active' } = body;
@@ -30,10 +24,6 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
-
-    const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey, {
-      auth: { autoRefreshToken: false, persistSession: false },
-    });
 
     // Si pas d'année scolaire fournie, prendre la plus récente
     let yearId = academicYearId;
@@ -101,12 +91,9 @@ export async function POST(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
-    if (!supabaseUrl || !serviceRoleKey) {
-      return NextResponse.json(
-        { success: false, message: 'Configuration Supabase manquante.' },
-        { status: 500 }
-      );
-    }
+    const guard = await requireVerifiedAdmin(request);
+    if (!guard.ok) return guard.response;
+    const supabaseAdmin = guard.supabase;
 
     const url = new URL(request.url);
     const id = url.searchParams.get('id');
@@ -117,10 +104,6 @@ export async function DELETE(request: Request) {
         { status: 400 }
       );
     }
-
-    const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey, {
-      auth: { autoRefreshToken: false, persistSession: false },
-    });
 
     const { error } = await supabaseAdmin
       .from('student_enrollments')

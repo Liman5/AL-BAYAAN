@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/adminGuard';
+import { requireVerifiedAdmin } from '@/lib/verifiedAdmin';
 import { getAdminClient, hasSupabaseAdminConfig } from '@/lib/terminalAuth';
 import {
   BULLETIN_PERIODS,
@@ -105,15 +106,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
-  const guard = await requireAdmin();
+  const guard = await requireVerifiedAdmin(request);
   if (!guard.ok) return guard.response;
-
-  if (!hasSupabaseAdminConfig()) {
-    return NextResponse.json(
-      { success: false, message: 'Configuration Supabase manquante.' },
-      { status: 500 },
-    );
-  }
 
   let body: any;
   try {
@@ -133,7 +127,7 @@ export async function PUT(request: NextRequest) {
     );
   }
 
-  const supabase = getAdminClient();
+  const supabase = guard.supabase;
 
   const { data: classRow, error: classError } = await supabase
     .from('classes')
