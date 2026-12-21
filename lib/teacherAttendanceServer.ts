@@ -1,3 +1,4 @@
+import { loginTeachingRoles } from '@/lib/teacher';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { buildDays, monthBounds, proposePenalties, schoolToday, shiftDate, totals, type Mark, type Report, type Rule, type Scan } from '@/lib/teacherAttendanceReport';
 
@@ -21,14 +22,15 @@ export async function attendanceAllowsUnassigned(supabase: SupabaseClient, schoo
   if(error) throw new Error('Impossible de vérifier le périmètre des dossiers.');
   return data?.length===1 && data[0].id===schoolId;
 }
-export async function loadTeacherAttendance(supabase: SupabaseClient, schoolId: string, month: string, profileId?: string): Promise<Report> {
+export async function loadTeacherAttendance(supabase: SupabaseClient, schoolId: string, month: string, profileId?: string, includeTeachingDirector = false): Promise<Report> {
   const {start,end}=monthBounds(month);
   const earliest=shiftDate(start,-6);
   const today=schoolToday();
   const legacy=await attendanceAllowsUnassigned(supabase,schoolId);
   const [profiles, ruleRows]=await Promise.all([
     pages<any>((from,to)=>{
-      let q=supabase.from('teacher_profiles').select('id,user_id,matricule,users(first_name,last_name)').eq('staff_role','teacher');
+      let q=supabase.from('teacher_profiles').select('id,user_id,matricule,users(first_name,last_name)');
+      q = profileId && includeTeachingDirector ? q.in('staff_role', loginTeachingRoles) : q.eq('staff_role', 'teacher');
       q=legacy ? q.or('school_id.is.null,school_id.eq.'+JSON.stringify(schoolId)) : q.eq('school_id',schoolId);
       if (profileId) q=q.eq('id',profileId);
       return q.order('id').range(from,to);

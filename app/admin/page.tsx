@@ -836,7 +836,7 @@ export default function AdminDashboard() {
                 <section className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4" aria-label="Code temporaire enseignant">
                   <p className="font-semibold text-amber-950">Code temporaire enseignant</p>
                   <p className="text-sm text-slate-700">Remettez-le en privé à l’enseignant. Il est valable 48 heures et n’est affiché qu’ici.</p>
-                  <output className="my-3 block select-all break-all font-mono font-bold text-slate-900">{teacherCode}</output>
+                  <output className="my-3 block select-all break-all font-mono text-2xl font-bold tracking-widest text-slate-900 sm:text-3xl">{teacherCode}</output>
                   <button type="button" className="mr-4 text-sm font-semibold underline" onClick={() => navigator.clipboard.writeText(teacherCode).catch(() => undefined)}>Copier</button>
                   <button type="button" className="text-sm font-semibold underline" onClick={() => setTeacherCode(null)}>Masquer</button>
                 </section>

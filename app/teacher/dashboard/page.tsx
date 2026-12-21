@@ -79,7 +79,7 @@ export default function TeacherDashboardPage() {
   const displayName = loadedFromDb && dbData?.teacher
     ? `${dbData.teacher.users?.first_name || ''} ${dbData.teacher.users?.last_name || ''}`.trim()
     : '';
-  const teacherRoleLabel = getTeacherRoleLabel(dbData?.teacher?.gender);
+  const teacherRoleLabel = getTeacherRoleLabel(dbData?.teacher?.gender, dbData?.teacher?.staff_role);
   const candidatePhoto: string = dbData?.teacher?.photo_url || '';
   const photo = /^(https?:\/\/|\/(?!\/))/.test(candidatePhoto) && candidatePhoto !== failedPhoto ? candidatePhoto : '';
   const initials = displayName.split(/\s+/).filter(Boolean).slice(0, 2).map((part: string) => part[0]?.toUpperCase()).join('');

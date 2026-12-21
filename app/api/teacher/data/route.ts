@@ -13,7 +13,7 @@ export async function POST(request: Request) {
     if (!guard.ok) return guard.response;
     const { supabase: db, teacherId, userId } = guard;
     const [teacherResult, staffAttendance, assignments] = await Promise.all([
-      db.from('teacher_profiles').select('id,gender,matricule,photo_url,users(first_name,last_name)')
+      db.from('teacher_profiles').select('id,gender,matricule,photo_url,staff_role,users(first_name,last_name)')
         .eq('id', teacherId).single(),
       loadStaffAttendance(db, userId),
       loadTeacherClassScope(db, teacherId),

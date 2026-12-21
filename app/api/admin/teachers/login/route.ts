@@ -1,4 +1,6 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
+import { generateTeacherActivationCode } from '@/lib/teacherActivationCode';
+import { loginTeachingRoles } from '@/lib/teacher';
 import { NextResponse } from 'next/server';
 import { requireVerifiedAdmin } from '@/lib/verifiedAdmin';
 import { resolveAttendanceSchool } from '@/lib/teacherAttendanceServer';
@@ -26,11 +28,11 @@ export async function PATCH(request: Request) {
     const schoolId = await resolveAttendanceSchool(supabase, guard.schoolId);
     if (!schoolId) return response({ success: false, message: 'École de l’administrateur non vérifiée.' }, 403);
     const { data: profile, error: profileError } = await supabase.from('teacher_profiles')
-      .select('id,user_id,school_id,users!inner(status)').eq('staff_role', 'teacher').eq('status', 'active')
+      .select('id,user_id,school_id,users!inner(status)').in('staff_role', loginTeachingRoles).eq('status', 'active')
       .eq('users.status', 'active').eq('id', id).maybeSingle();
     if (profileError) throw profileError;
     if (!profile || await resolveAttendanceSchool(supabase, profile.school_id) !== schoolId) {
-      return response({ success: false, message: 'Enseignant actif introuvable dans votre école.' }, 404);
+      return response({ success: false, message: 'Aucune fiche active d’enseignant ou de directeur dans votre école.' }, 404);
     }
     const { data: row, error: readError } = await supabase.from('teacher_login_accounts').select('*').eq('teacher_id', id).maybeSingle();
     if (readError && ['42P01', 'PGRST205'].includes(readError.code)) {
@@ -52,6 +54,11 @@ export async function PATCH(request: Request) {
     // Link the existing UUID-backed account; never take over an account by matching an address.
     const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     const priorId = row?.auth_user_id ?? (uuid.test(profile.user_id) ? profile.user_id : null);
+    if (priorId) {
+      const collision = await supabase.from('admins').select('user_id').eq('user_id', priorId).maybeSingle();
+      if (collision.error) throw collision.error;
+      if (collision.data) return response({ success: false, message: 'Utilisez une fiche et un identifiant distincts du compte administrateur.' }, 409);
+    }
     const auth = priorId ? await supabase.auth.admin.getUserById(priorId) : null;
     if (auth?.error && auth.error.status !== 404) throw auth.error;
     const existing = auth?.data.user ?? null;
@@ -60,7 +67,7 @@ export async function PATCH(request: Request) {
       return response({ success: true });
     }
     const issueCode = !existing || body?.issueCode === true || Boolean(row?.setup_expires_at && (row.email !== email || row.phone !== phone));
-    const temporaryCode = issueCode ? randomBytes(12).toString('base64url') : undefined;
+    const temporaryCode = issueCode ? generateTeacherActivationCode() : undefined;
     const expiry = issueCode ? new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString() : row?.setup_expires_at ?? null;
     const authEmail = email ?? (existing?.email?.endsWith('@connexion.albayan.local')
       ? existing.email : `enseignant-${randomUUID()}@connexion.albayan.local`);

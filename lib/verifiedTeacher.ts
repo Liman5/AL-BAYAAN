@@ -1,15 +1,23 @@
 import { NextResponse } from 'next/server';
 import { getAdminClient, hasSupabaseAdminConfig } from '@/lib/terminalAuth';
 
+import { loginTeachingRoles } from '@/lib/teacher';
+
+export async function isAdministrativeAuthAccount(supabase: ReturnType<typeof getAdminClient>, authUserId: string) {
+  const { data, error } = await supabase.from('admins').select('user_id').eq('user_id', authUserId).maybeSingle();
+  if (error) throw error;
+  return Boolean(data);
+}
+
 export async function teacherIdentity(supabase: ReturnType<typeof getAdminClient>, authUserId: string) {
   const { data: link, error: linkError } = await supabase.from('teacher_login_accounts')
     .select('teacher_id,setup_expires_at').eq('auth_user_id', authUserId).maybeSingle();
   // Existing UUID-bound teachers can still use their account before migration 44.
   if (linkError && !['42P01', 'PGRST205'].includes(linkError.code)) throw linkError;
-  if (link?.setup_expires_at) return null;
+  if (link && (link.setup_expires_at || await isAdministrativeAuthAccount(supabase, authUserId))) return null;
   let query = supabase.from('teacher_profiles').select('id,user_id,school_id,users!inner(status)')
-    .eq('staff_role', 'teacher').eq('status', 'active').eq('users.status', 'active');
-  query = link ? query.eq('id', link.teacher_id) : query.eq('user_id', authUserId);
+    .eq('status', 'active').eq('users.status', 'active');
+  query = link ? query.in('staff_role', loginTeachingRoles).eq('id', link.teacher_id) : query.eq('staff_role', 'teacher').eq('user_id', authUserId);
   const { data, error } = await query.maybeSingle();
   if (error) throw error;
   return data ? { teacherId: data.id as string, userId: data.user_id as string, schoolId: data.school_id as string | null } : null;

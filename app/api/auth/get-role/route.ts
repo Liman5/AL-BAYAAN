@@ -1,5 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
+import { loginTeachingRoles } from '@/lib/teacher';
+import { isAdministrativeAuthAccount } from '@/lib/verifiedTeacher';
 
 // API PRIVILÉGIÉE : retourne user + rôle en UN SEUL appel
 // Clé service_role → bypass RLS → fiable 100%
@@ -33,9 +35,10 @@ export async function POST(request: Request) {
         if (verified?.error || verified?.data.user?.id !== userId || link.data.setup_expires_at) {
           return NextResponse.json({ success: false, message: 'Session enseignant invalide.' }, { status: 401 });
         }
+        if (await isAdministrativeAuthAccount(sb, userId)) return NextResponse.json({ success: false, message: 'Compte distinct requis.' }, { status: 403 });
         const { data: teacher } = await sb.from('teacher_profiles')
           .select('users!inner(id,first_name,last_name,status,avatar_url)').eq('id', link.data.teacher_id)
-          .eq('status', 'active').eq('staff_role', 'teacher').eq('users.status', 'active').maybeSingle();
+          .eq('status', 'active').in('staff_role', loginTeachingRoles).eq('users.status', 'active').maybeSingle();
         const user = Array.isArray(teacher?.users) ? teacher.users[0] : teacher?.users;
         if (!user) return NextResponse.json({ success: false, message: 'Compte enseignant inactif.' }, { status: 403 });
         return NextResponse.json({ success: true, role: 'teacher', user, userId: user.id }, { headers: { 'Cache-Control': 'private, no-store' } });

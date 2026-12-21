@@ -16,7 +16,7 @@ export async function GET(request:Request){
     if(!isMonth(month)) return fail('Mois invalide.',400);
     const schoolId=await resolveAttendanceSchool(supabase,teacher.schoolId);
     if(!schoolId) return fail('Aucun dossier enseignant actif rattaché à une école.',403);
-    const report=await loadTeacherAttendance(supabase,schoolId,month,teacher.teacherId);
+    const report=await loadTeacherAttendance(supabase,schoolId,month,teacher.teacherId,true);
     if(!report.teachers.length) return fail('Dossier introuvable.',404);
     return NextResponse.json({success:true,data:report},{headers:{'Cache-Control':'private, no-store'}});
   }catch{

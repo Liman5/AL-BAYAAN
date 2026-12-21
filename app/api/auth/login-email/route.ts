@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getAdminClient, hasSupabaseAdminConfig } from '@/lib/terminalAuth';
 import { phoneForTeacher, teacherPasswordValid } from '@/lib/teacherLogin';
-import { teacherIdentity } from '@/lib/verifiedTeacher';
+import { isAdministrativeAuthAccount, teacherIdentity } from '@/lib/verifiedTeacher';
+import { loginTeachingRoles } from '@/lib/teacher';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -47,9 +48,10 @@ export async function POST(request: Request) {
     if (error && !['42P01', 'PGRST205'].includes(error.code)) throw error;
     if (phoneAuthId && !link) return invalid();
     if (link) {
+      if (await isAdministrativeAuthAccount(admin, authId)) return invalid();
       if (phone ? link.phone !== phone : link.email !== email) return invalid();
       const allowed = await admin.from('teacher_profiles').select('id,users!inner(status)')
-        .eq('id', link.teacher_id).eq('staff_role', 'teacher').eq('status', 'active').eq('users.status', 'active').maybeSingle();
+        .eq('id', link.teacher_id).in('staff_role', loginTeachingRoles).eq('status', 'active').eq('users.status', 'active').maybeSingle();
       if (!allowed.data) return invalid();
       if (link.setup_expires_at) {
         if (!(Date.parse(link.setup_expires_at) > Date.now())) {
