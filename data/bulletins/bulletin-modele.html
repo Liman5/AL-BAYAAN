@@ -221,7 +221,10 @@ function appr(v){ if(v===null) return ""; const shown=+v.toFixed(2); for(const [
 
 function rowFor(s, data){
   const g = data.grades[s.id] || {};
-  const {mcl, note} = computeNote(g, data.fourEqualScores === true);
+  const {mcl, note: calculated} = computeNote(g, data.fourEqualScores === true);
+    const isIncomplete = data.fourEqualScores === true && s.group !== 'opt' &&
+      (num(g.compo)===null || num(g.dev)===null || ![g.inter1,g.inter2,g.inter3].some(v=>num(v)!==null));
+    const note = isIncomplete ? null : calculated;
   const opt = s.group==="opt";
   const nc = (note!==null && !opt) ? note*s.coef : null;
   const low = note!==null && note<10 ? " low":"";
@@ -255,7 +258,7 @@ function renderOne(data){
       else if(r.note!==null){ totalPts += r.nc; totalCoef += s.coef; }
     }
   }
-  const moy = totalCoef>0 ? totalPts/totalCoef : (num(sm.moyenne)!==null?num(sm.moyenne):null);
+  const moy = sm.incomplete ? null : totalCoef>0 ? totalPts/totalCoef : (num(sm.moyenne)!==null?num(sm.moyenne):null);
   const optAvg = avg(optNotes);
   body += `<tr class="total"><td class="l" colspan="8" style="text-align:right;padding-right:3mm">TOTAL</td>
            <td>${totalCoef||""}</td><td>${totalCoef?f2(totalPts):""}</td><td colspan="${cols-10}"></td></tr>`;
@@ -265,7 +268,7 @@ function renderOne(data){
   const chk = (on,l)=>`<span><i class="${on?"on":""}"></i>${l}</span>`;
   const sc = CONFIG.school;
   const contact = [sc.bp, sc.address, sc.phone, sc.email].filter(Boolean).join(" · ");
-  const rank = sm.rang ? `${esc(sm.rang)}<i> / ${esc(st.effectif||sm.effectif||"")}</i>` : `<i>&nbsp;</i>`;
+  const rank = sm.rang ? `${esc(sm.rang)}<i> / ${esc(sm.rankedCount??(st.effectif||sm.effectif||""))}</i>` : `<i>&nbsp;</i>`;
 
   return `
   <section class="page">
@@ -318,7 +321,7 @@ function renderOne(data){
       <div class="avg">
         <div class="big"><b>${f2(moy)||"–"}</b><span>MOYENNE /20</span></div>
         <div class="rk">
-          <small>Rang</small><div class="v">${rank}</div>
+          <small>${sm.incomplete?"Bulletin incomplet":"Rang"}</small><div class="v">${sm.incomplete?"Non classé":rank}</div>
           ${moy!==null?`<div class="m">${esc(appr(moy))}</div>`:""}
         </div>
       </div>

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import {
   buildBulletinData, computeBulletinSubject, DEFAULT_BULLETIN_PERIOD, EMPTY_GRADE_VALUES, injectBulletinData,
-  isSixthGradeBulletin, type BulletinGradeInput, type BulletinGradeValues, type BulletinPayload,
+  isSixthGradeBulletin, BULLETIN_SUBJECTS, type BulletinGradeInput, type BulletinGradeValues, type BulletinPayload,
 } from '../lib/bulletins';
 
 function fixture(className = '6ème A') {
@@ -47,10 +47,10 @@ test('6e : la note unique de PCT/EPS remplit trois cases sans modifier la saisie
 
 test('bulletin imprimé : même moyenne et même rang que les données, avec en-tête complet', () => {
   const { rows, bulletins } = fixture();
-  // Français 12×2 + PCT 10×1 + EPS 5×1 + maths 6×1 = 45 / 5.
-  assert.equal(rows[0].moyenne, 7.8);
+  assert.equal(rows[0].moyenne, null);
   assert.equal(fixture('5e A').rows[0].moyenne, 9);
-  assert.equal(rows[0].rang, '1er');
+  assert.equal(rows[0].rang, '');
+  assert.ok(rows[0].missingSubjects.includes('math'));
 
   const template = readFileSync('data/bulletins/bulletin-modele.html', 'utf8');
   const html = injectBulletinData(template, bulletins);
@@ -61,7 +61,7 @@ test('bulletin imprimé : même moyenne et même rang que les données, avec en-
   const output = root.innerHTML.replace(/<img\b[^>]*>/g, '');
   assert.equal((output.match(/<section class="page">/g) || []).length, 2);
   assert.match(output, /PCT\)<\/span>.*?<\/td>\s*<td>2,00<\/td><td>2,00<\/td><td>2,00<\/td><td>10,00<\/td><td>4,00<\/td><td>14,00<\/td>/);
-  assert.match(output, /<b>7,80<\/b><span>MOYENNE \/20/);
+  assert.match(output, /Bulletin incomplet<\/small><div class="v">Non classé/);
   assert.match(output, /MINISTÈRE DE L’ÉDUCATION NATIONALE/);
   assert.match(output, /Grand Lomé/);
   assert.match(output, /Adresse : Aflao Gakli/);
@@ -91,7 +91,7 @@ test('le bulletin imprime les appreciations aux bornes de la moyenne affichee', 
   ] as const;
   const template = readFileSync('data/bulletins/bulletin-modele.html', 'utf8');
   const root = { innerHTML: '' };
-  const example = fixture().bulletins[0];
+  const example = fixture('5e A').bulletins[0];
   const pages: BulletinPayload[] = cases.map(([note]) => ({ ...example, grades: { fr: { compo: note } } }));
   pages.push({ ...example, grades: { fr: { compo: 16, appreciation: 'Observation manuelle' } } });
   const script = injectBulletinData(template, pages).match(/<script>([\s\S]*?)<\/script>/)?.[1];
@@ -103,4 +103,18 @@ test('le bulletin imprime les appreciations aux bornes de la moyenne affichee', 
     assert.ok(printed[index].includes('<td class="ap">' + label + '</td>'), 'appreciation matiere ' + note);
   });
   assert.ok(printed.at(-1)?.includes('<td class="ap">Observation manuelle</td>'));
+});
+
+test('6e : seuls les dossiers complets entrent dans le classement', () => {
+  const students = ['A', 'B', 'C'].map(id => ({ id, firstName: 'Fictif', lastName: id, matricule: null, gender: null, dateOfBirth: null, status: null }));
+  const result = buildBulletinData({ className: '6e A', academicYearName: '2026-2027', period: DEFAULT_BULLETIN_PERIOD, students, summaries: [], grades: students.flatMap(student =>
+    BULLETIN_SUBJECTS.filter(s => s.group !== 'opt').map(subject => ({ studentId: student.id, subjectId: subject.id, ...EMPTY_GRADE_VALUES,
+      inter1: student.id === 'C' ? 0 : 16, inter2: 16, inter3: 16, dev: 16,
+      compo: student.id === 'A' ? (subject.id === 'ang' ? null : 20) : (student.id === 'B' ? 14 : 0),
+    }))) });
+  assert.deepEqual(result.rows.map(r => r.rang), ['', '1er', '2e']);
+  assert.equal(result.rows[0].moyenne, null);
+  assert.deepEqual(result.rows[0].missingSubjects, ['ang']);
+  assert.equal(result.bulletins[1].summary.rankedCount, 2);
+  assert.equal(result.classStats.effectif, 3);
 });

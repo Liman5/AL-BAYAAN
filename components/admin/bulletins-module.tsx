@@ -80,6 +80,7 @@ interface StudentRow {
   status: string;
   moyenne: number | null;
   rang: string;
+  missingSubjects?: string[];
   grades: Record<string, BulletinGradeValues>;
   summary: SummaryRow | null;
 }
@@ -887,10 +888,10 @@ export default function BulletinsModule() {
                       {student.matricule || '—'}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-center text-sm font-bold text-emerald-800">
-                      {formatAverage(student.moyenne)}
+                      {student.missingSubjects?.length ? <span className="text-amber-800">Incomplet</span> : formatAverage(student.moyenne)}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-center text-sm text-slate-700">
-                      {student.rang || '—'}
+                      {student.missingSubjects?.length ? 'Non classé' : student.rang || '—'}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-right">
                       <div className="inline-flex items-center gap-2">
@@ -942,6 +943,10 @@ export default function BulletinsModule() {
                   {data.documentLabel} · {data.class.name}
                   {data.academicYear ? ` · ${data.academicYear.name}` : ''} · notes sur 20.
                 </p>
+                  {!!editing.missingSubjects?.length && <p className="mt-2 text-xs text-amber-800">
+                    Notes manquantes : {BULLETIN_SUBJECTS.filter(s => editing.missingSubjects?.includes(s.id)).map(s => s.abbr || s.name).join(', ')}.
+                    La moyenne générale et le rang restent en attente.
+                  </p>}
               </div>
               <button
                 type="button"

@@ -283,6 +283,11 @@ export function computeBulletinSubject(
   return { inter, mcl, note };
 }
 
+export function hasCompleteSixthSubject(values: Partial<BulletinGradeValues> | undefined) {
+  const hasScore = (value: number | null | undefined) => typeof value === 'number' && Number.isFinite(value);
+  return hasScore(values?.compo) && hasScore(values?.dev) && [values?.inter1, values?.inter2, values?.inter3].some(hasScore);
+}
+
 /** Moyenne générale pondérée (matières facultatives exclues). */
 export function computeBulletinAverage(
   gradesBySubject: Record<string, Partial<BulletinGradeValues> | undefined>,
@@ -292,6 +297,7 @@ export function computeBulletinAverage(
   let totalCoef = 0;
   for (const subject of BULLETIN_SUBJECTS) {
     if (subject.group === 'opt') continue;
+    if (fourEqualScores && !hasCompleteSixthSubject(gradesBySubject[subject.id])) return null;
     const { note } = computeBulletinSubject(gradesBySubject[subject.id], fourEqualScores);
     if (note === null) continue;
     totalPoints += note * subject.coef;
@@ -447,6 +453,8 @@ export interface BulletinPayload {
   grades: Record<string, BulletinGradePayload>;
   summary: {
     rang: string;
+    rankedCount?: number;
+    incomplete?: boolean;
     moyenneClasse: number | null;
     plusForte: number | null;
     plusFaible: number | null;
@@ -473,6 +481,7 @@ export interface BulletinRow {
   summary: BulletinSummaryInput | null;
   moyenne: number | null;
   rang: string;
+  missingSubjects: string[];
 }
 
 export interface BuildBulletinsOptions {
@@ -548,7 +557,9 @@ export function buildBulletinData(options: BuildBulletinsOptions): BuildBulletin
     const perStudent = printGradeMap.get(student.id)!;
     const notes: Record<string, number | null> = {};
     for (const subject of BULLETIN_SUBJECTS) {
-      notes[subject.id] = computeBulletinSubject(perStudent[subject.id], fourEqualScores).note;
+      const values = perStudent[subject.id];
+      notes[subject.id] = fourEqualScores && subject.group !== 'opt' && !hasCompleteSixthSubject(values)
+        ? null : computeBulletinSubject(values, fourEqualScores).note;
     }
     subjectNotes.set(student.id, notes);
   }
@@ -590,6 +601,9 @@ export function buildBulletinData(options: BuildBulletinsOptions): BuildBulletin
     const summary = summaryByStudent.get(student.id) ?? null;
     const rankValue = generalRanks[index];
     const rang = rankValue !== null ? ordinalRank(rankValue) : '';
+    const missingSubjects = fourEqualScores ? BULLETIN_SUBJECTS
+      .filter(subject => subject.group !== 'opt' && !hasCompleteSixthSubject(perStudent[subject.id]))
+      .map(subject => subject.id) : [];
 
     const gradesPayload: Record<string, BulletinGradePayload> = {};
     for (const subject of BULLETIN_SUBJECTS) {
@@ -675,6 +689,7 @@ export function buildBulletinData(options: BuildBulletinsOptions): BuildBulletin
       grades: gradesPayload,
       summary: {
         rang,
+        ...(fourEqualScores ? { rankedCount: numericAverages.length, incomplete: missingSubjects.length > 0 } : {}),
         moyenneClasse: classStats.moyenneClasse,
         plusForte: classStats.plusForte,
         plusFaible: classStats.plusFaible,
@@ -707,6 +722,7 @@ export function buildBulletinData(options: BuildBulletinsOptions): BuildBulletin
       summary,
       moyenne: averages[index],
       rang,
+      missingSubjects,
     });
   });
 
