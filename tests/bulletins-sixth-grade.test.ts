@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import {
-  buildBulletinData, DEFAULT_BULLETIN_PERIOD, EMPTY_GRADE_VALUES, injectBulletinData,
+  buildBulletinData, computeBulletinSubject, DEFAULT_BULLETIN_PERIOD, EMPTY_GRADE_VALUES, injectBulletinData,
   isSixthGradeBulletin, type BulletinGradeInput, type BulletinGradeValues,
 } from '../lib/bulletins';
 
@@ -48,7 +48,8 @@ test('6e : la note unique de PCT/EPS remplit trois cases sans modifier la saisie
 test('bulletin imprimé : même moyenne et même rang que les données, avec en-tête complet', () => {
   const { rows, bulletins } = fixture();
   // Français 12×2 + PCT 10×1 + EPS 5×1 + maths 6×1 = 45 / 5.
-  assert.equal(rows[0].moyenne, 9);
+  assert.equal(rows[0].moyenne, 7.8);
+  assert.equal(fixture('5e A').rows[0].moyenne, 9);
   assert.equal(rows[0].rang, '1er');
 
   const template = readFileSync('data/bulletins/bulletin-modele.html', 'utf8');
@@ -59,12 +60,22 @@ test('bulletin imprimé : même moyenne et même rang que les données, avec en-
   runInNewContext(script, { window: {}, document: { getElementById: () => root } });
   const output = root.innerHTML.replace(/<img\b[^>]*>/g, '');
   assert.equal((output.match(/<section class="page">/g) || []).length, 2);
-  assert.match(output, /PCT\)<\/span>.*?<\/td>\s*<td>2,00<\/td><td>2,00<\/td><td>2,00<\/td><td>10,00<\/td><td>6,00<\/td><td>14,00<\/td>/);
-  assert.match(output, /<b>9,00<\/b><span>MOYENNE \/20/);
+  assert.match(output, /PCT\)<\/span>.*?<\/td>\s*<td>2,00<\/td><td>2,00<\/td><td>2,00<\/td><td>10,00<\/td><td>4,00<\/td><td>14,00<\/td>/);
+  assert.match(output, /<b>7,80<\/b><span>MOYENNE \/20/);
   assert.match(output, /MINISTÈRE DE L’ÉDUCATION NATIONALE/);
   assert.match(output, /Grand Lomé/);
   assert.match(output, /Adresse : Aflao Gakli/);
   const cardContact = readFileSync('scripts/verso-contact-draw.ps1', 'utf8').match(/\$text = '.*(\+233 [\d ]+)'/)?.[1];
   assert.ok(cardContact);
   assert.ok(output.includes('Tél. : ' + cardContact));
+});
+
+test('6e : quatre poids egaux, cases vides distinctes des zeros', () => {
+  const grades = { inter1: 12, inter2: 14, inter3: 16, dev: 10, compo: 15 };
+  assert.deepEqual(computeBulletinSubject(grades, true), { inter: 14, mcl: 13, note: 14 });
+  assert.equal(computeBulletinSubject(grades).note, 13.5);
+  assert.equal(computeBulletinSubject({ inter1: 8, dev: 12, compo: 10 }, true).note, 7.5);
+  assert.equal(computeBulletinSubject({ inter1: 0 }, true).mcl, 0);
+  assert.equal(computeBulletinSubject({}, true).mcl, null);
+  assert.equal(computeBulletinSubject({}, true).note, null);
 });

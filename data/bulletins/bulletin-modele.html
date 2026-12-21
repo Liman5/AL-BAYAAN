@@ -170,11 +170,14 @@ const CONFIG = {
 };
 
 /* Règle de calcul (modifiable) :
-   Moy. interros = moyenne de Int.1, Int.2, Int.3
+   En 6e, M.Clas = somme de Int.1, Int.2, Int.3, Dev / 4. Sinon :
    M.Clas = (Moy. interros + Dev) / 2 ;  Note/20 = (M.Clas + Compo) / 2 ;  Note coef = Note/20 × Coef */
-function computeNote(g){
+function computeNote(g, fourEqualScores){
+  const available = [g.inter1, g.inter2, g.inter3, g.dev].map(num).filter(v=>v!==null);
   const inter = avg([g.inter1, g.inter2, g.inter3]);
-  const mcl = avg([inter, g.dev]);
+  const mcl = fourEqualScores
+    ? (available.length ? available.reduce((s,v)=>s+v,0)/4 : null)
+    : avg([inter, g.dev]);
   const note = avg([mcl, g.compo]);
   return { mcl, note };
 }
@@ -200,7 +203,7 @@ function appr(v){ if(v===null) return ""; for(const [min,t] of CONFIG.appreciati
 
 function rowFor(s, data){
   const g = data.grades[s.id] || {};
-  const {mcl, note} = computeNote(g);
+  const {mcl, note} = computeNote(g, data.fourEqualScores === true);
   const opt = s.group==="opt";
   const nc = (note!==null && !opt) ? note*s.coef : null;
   const low = note!==null && note<10 ? " low":"";

@@ -13,7 +13,7 @@
 //
 // Les formules reproduisent EXACTEMENT celles du gabarit :
 //   Moy. interros = moyenne(Int.1, Int.2, Int.3)
-//   M.Clas        = moyenne(Moy. interros, Dev)
+//   M.Clas        = en 6e, somme(Int.1, Int.2, Int.3, Dev) / 4 ; ailleurs, moyenne(Moy. interros, Dev)
 //   Note /20      = moyenne(M.Clas, Compo)
 //   Note coef.    = Note /20 × Coef (matières facultatives exclues)
 // ============================================================
@@ -268,10 +268,17 @@ function bulletinDisplayGrades(className: string, subjectId: string, values: Bul
 }
 
 /** M.Clas et note /20 — formule identique à computeNote() du gabarit. */
-export function computeBulletinSubject(values: Partial<BulletinGradeValues> | null | undefined) {
+export function computeBulletinSubject(
+  values: Partial<BulletinGradeValues> | null | undefined,
+  fourEqualScores = false,
+) {
   const grade = values ?? {};
   const inter = average([grade.inter1 ?? null, grade.inter2 ?? null, grade.inter3 ?? null]);
-  const mcl = average([inter, grade.dev ?? null]);
+  const classScores = [grade.inter1, grade.inter2, grade.inter3, grade.dev];
+  const available = classScores.filter((value): value is number => typeof value === 'number' && Number.isFinite(value));
+  const mcl = fourEqualScores
+    ? (available.length ? available.reduce((sum, value) => sum + value, 0) / 4 : null)
+    : average([inter, grade.dev ?? null]);
   const note = average([mcl, grade.compo ?? null]);
   return { inter, mcl, note };
 }
@@ -279,12 +286,13 @@ export function computeBulletinSubject(values: Partial<BulletinGradeValues> | nu
 /** Moyenne générale pondérée (matières facultatives exclues). */
 export function computeBulletinAverage(
   gradesBySubject: Record<string, Partial<BulletinGradeValues> | undefined>,
+  fourEqualScores = false,
 ): number | null {
   let totalPoints = 0;
   let totalCoef = 0;
   for (const subject of BULLETIN_SUBJECTS) {
     if (subject.group === 'opt') continue;
-    const { note } = computeBulletinSubject(gradesBySubject[subject.id]);
+    const { note } = computeBulletinSubject(gradesBySubject[subject.id], fourEqualScores);
     if (note === null) continue;
     totalPoints += note * subject.coef;
     totalCoef += subject.coef;
@@ -423,6 +431,7 @@ export interface BulletinGradePayload {
 }
 
 export interface BulletinPayload {
+  fourEqualScores?: boolean;
   student: {
     nom: string;
     classe: string;
@@ -499,6 +508,7 @@ export function buildBulletinData(options: BuildBulletinsOptions): BuildBulletin
   const { students, className, academicYearName, period, professorsBySubject = {} } = options;
   const config: BulletinConfig = options.config ?? DEFAULT_BULLETIN_CONFIG;
   const periodLabel = BULLETIN_PERIODS[period].label;
+  const fourEqualScores = isSixthGradeBulletin(className);
 
   const gradeMap = new Map<string, Record<string, BulletinGradeValues>>();
   for (const student of students) {
@@ -538,7 +548,7 @@ export function buildBulletinData(options: BuildBulletinsOptions): BuildBulletin
     const perStudent = printGradeMap.get(student.id)!;
     const notes: Record<string, number | null> = {};
     for (const subject of BULLETIN_SUBJECTS) {
-      notes[subject.id] = computeBulletinSubject(perStudent[subject.id]).note;
+      notes[subject.id] = computeBulletinSubject(perStudent[subject.id], fourEqualScores).note;
     }
     subjectNotes.set(student.id, notes);
   }
@@ -557,7 +567,7 @@ export function buildBulletinData(options: BuildBulletinsOptions): BuildBulletin
 
   // Moyennes générales et rang général.
   const averages = students.map((student) =>
-    computeBulletinAverage(printGradeMap.get(student.id)!),
+    computeBulletinAverage(printGradeMap.get(student.id)!, fourEqualScores),
   );
   const generalRanks = competitionRanks(averages);
 
@@ -649,6 +659,7 @@ export function buildBulletinData(options: BuildBulletinsOptions): BuildBulletin
     const dateEdition = summary?.dateEdition || config.dateEdition || '';
 
     bulletins.push({
+      fourEqualScores,
       student: {
         nom: bulletinStudentName(student),
         classe: className,
