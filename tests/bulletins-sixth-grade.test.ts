@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import {
   buildBulletinData, computeBulletinSubject, DEFAULT_BULLETIN_PERIOD, EMPTY_GRADE_VALUES, injectBulletinData,
-  isSixthGradeBulletin, type BulletinGradeInput, type BulletinGradeValues,
+  isSixthGradeBulletin, type BulletinGradeInput, type BulletinGradeValues, type BulletinPayload,
 } from '../lib/bulletins';
 
 function fixture(className = '6ème A') {
@@ -82,7 +82,8 @@ test('6e : quatre poids egaux, cases vides distinctes des zeros', () => {
 
 test('le bulletin imprime les appreciations aux bornes de la moyenne affichee', () => {
   const cases = [
-    [7.99, 'Insuffisant'], [8, 'Passable'], [9.99, 'Passable'],
+    [7.99, 'Insuffisant'], [8, '\u00c0 renforcer'], [9.50, '\u00c0 renforcer'], [9.69, '\u00c0 renforcer'],
+    [9.70, 'Passable'], [9.99, 'Passable'],
     [10, 'Passable'], [10.99, 'Passable'], [11.99, 'Passable'],
     [12, 'Assez bien'], [13.99, 'Assez bien'], [14, 'Bien'], [14.99, 'Bien'],
     [15, 'Très bien'], [15.99, 'Très bien'], [16, 'Excellent'], [19, 'Excellent'], [20, 'Excellent'],
@@ -90,8 +91,9 @@ test('le bulletin imprime les appreciations aux bornes de la moyenne affichee', 
   ] as const;
   const template = readFileSync('data/bulletins/bulletin-modele.html', 'utf8');
   const root = { innerHTML: '' };
-  const pages = cases.map(([note]) => ({ student: {}, grades: { fr: { compo: note } }, summary: {} }));
-  pages.push({ student: {}, grades: { fr: { compo: 16, appreciation: 'Observation manuelle' } } as any, summary: {} });
+  const example = fixture().bulletins[0];
+  const pages: BulletinPayload[] = cases.map(([note]) => ({ ...example, grades: { fr: { compo: note } } }));
+  pages.push({ ...example, grades: { fr: { compo: 16, appreciation: 'Observation manuelle' } } });
   const script = injectBulletinData(template, pages).match(/<script>([\s\S]*?)<\/script>/)?.[1];
   assert.ok(script);
   runInNewContext(script, { window: {}, document: { getElementById: () => root } });
