@@ -146,3 +146,16 @@ test('les ex æquo partagent la première place, le suivant est troisième et un
   assert.ok(pages[2].includes('3e<i>'));
   assert.ok(pages[3].includes('Non classé'));
 });
+
+test('les deux logos du bulletin utilisent le même écusson sans la mention rouge', () => {
+  const template = readFileSync('data/bulletins/bulletin-modele.html', 'utf8');
+  const root = { innerHTML: '' };
+  const script = injectBulletinData(template, fixture().bulletins.slice(0, 1)).match(/<script>([\s\S]*?)<\/script>/)?.[1];
+  assert.ok(script);
+  runInNewContext(script, { window: {}, document: { getElementById: () => root } });
+  const watermark = root.innerHTML.match(/class="wm" src="([^"]+)"/)?.[1];
+  const headerLogo = root.innerHTML.match(/class="logo"><img src="([^"]+)"/)?.[1];
+  assert.ok(watermark);
+  assert.equal(headerLogo, watermark);
+  assert.ok(decodeURIComponent(watermark).includes('M244 64h124v24H244z'));
+});
