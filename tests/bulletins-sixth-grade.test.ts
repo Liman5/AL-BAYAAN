@@ -159,3 +159,19 @@ test('les deux logos du bulletin utilisent le même écusson sans la mention rou
   assert.equal(headerLogo, watermark);
   assert.ok(decodeURIComponent(watermark).includes('M244 64h124v24H244z'));
 });
+
+test('bulletin affiche le sexe, la naissance et le lieu renseignes sans inventer les champs manquants', () => {
+  const result = buildBulletinData({
+    className: '6ème A', academicYearName: '2026-2027', period: DEFAULT_BULLETIN_PERIOD, summaries: [],
+    students: [
+      { id:'A', firstName:'Élève', lastName:'Fictif', matricule:null, gender:'F', dateOfBirth:'2013-04-12', lieuNaissance:'Lomé', status:null },
+      { id:'B', firstName:'Élève', lastName:'Sans données', matricule:null, gender:null, dateOfBirth:null, status:null },
+    ],
+    grades: [],
+  });
+  const a=result.bulletins[0].student, b=result.bulletins[1].student;
+  assert.equal(a.sexe,'F');
+  assert.equal(a.lieu,'Lomé');
+  assert.match(a.naissance,/12\/04\/2013/);
+  assert.equal(b.sexe,''); assert.equal(b.lieu,''); assert.equal(b.naissance,'');
+});

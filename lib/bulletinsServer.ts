@@ -299,13 +299,20 @@ export async function loadBulletinData(
   if (!academicYear) return fail(400, 'Année scolaire introuvable.');
 
   // --- Élèves inscrits dans la classe pour l'année ---
-  const { data: enrollmentRows, error: enrollmentError } = await supabase
+  const fetchEnrollments = (includeBirthPlace: boolean) => supabase
     .from('student_enrollments')
     .select(
-      'student_id, status, students ( id, matricule, gender, date_of_birth, status, users ( first_name, last_name ) )',
+      'student_id, status, students ( id, matricule, gender, date_of_birth, ' +
+        (includeBirthPlace ? 'birth_place, ' : '') + 'status, users ( first_name, last_name ) )',
     )
     .eq('class_id', classId)
     .eq('academic_year_id', academicYear.id);
+  let { data: enrollmentRows, error: enrollmentError } = await fetchEnrollments(true);
+  // Keep the existing bulletin available while the additive migration is pending.
+  if (enrollmentError && /birth_place/i.test(enrollmentError.message) &&
+      ['42703', 'PGRST204'].includes(enrollmentError.code)) {
+    ({ data: enrollmentRows, error: enrollmentError } = await fetchEnrollments(false));
+  }
 
   if (enrollmentError) return fail(400, enrollmentError.message);
 
@@ -326,7 +333,7 @@ export async function loadBulletinData(
       gender: student.gender ? String(student.gender) : null,
       dateOfBirth: student.date_of_birth ? String(student.date_of_birth) : null,
       status: student.status ? String(student.status) : null,
-      lieuNaissance: null,
+      lieuNaissance: student.birth_place ? String(student.birth_place) : null,
     });
   }
   students.sort((a, b) =>
