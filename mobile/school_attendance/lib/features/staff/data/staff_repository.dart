@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/sync/sync_models.dart';
@@ -9,13 +10,24 @@ class StaffRepository {
 
   final AppDatabase _db;
 
-  Future<StaffMember?> findByQrToken(String token) {
-    return (_db.select(_db.staffMembers)..where((t) => t.qrToken.equals(token)))
-        .getSingleOrNull();
+  Future<StaffMember?> findByQrToken(String token) async {
+    final matches = await (_db.select(_db.staffMembers)
+          ..where((t) => t.qrToken.equals(token)))
+        .get();
+    if (matches.length <= 1) return matches.firstOrNull;
+    final active = matches.where((row) => row.isActive && !row.badgeRevoked);
+    // Never arbitrarily pick between two active identities.
+    if (active.length == 1 &&
+        active.single.staffUuid != null &&
+        matches.every((row) => row.staffUuid == active.single.staffUuid)) {
+      return active.single;
+    }
+    throw const AmbiguousStaffBadgeException();
   }
 
   Future<StaffMember?> findByCode(String code) {
-    return (_db.select(_db.staffMembers)..where((t) => t.staffCode.equals(code)))
+    return (_db.select(_db.staffMembers)
+          ..where((t) => t.staffCode.equals(code)))
         .getSingleOrNull();
   }
 
@@ -42,21 +54,97 @@ class StaffRepository {
     List<StaffSyncDto> staff, {
     required DateTime syncedAt,
   }) async {
-    final rows = <StaffMembersCompanion>[];
-    final revokedCodes = <String>[];
-
-    for (final dto in staff) {
-      if (dto.staffCode.isEmpty) continue;
-      final existing = await findByCode(dto.staffCode);
-
-      if (dto.qrToken.isEmpty) {
-        revokedCodes.add(dto.staffCode);
-        continue;
+    return _db.transaction(() async {
+      final rows = <StaffMembersCompanion>[];
+      final revokedCodes = <String>[];
+      final usable = staff.where((dto) => dto.staffCode.isNotEmpty).toList();
+      final codeCounts = <String, int>{};
+      final uuidCounts = <String, int>{};
+      final tokenCounts = <String, int>{};
+      for (final dto in usable) {
+        codeCounts.update(dto.staffCode, (n) => n + 1, ifAbsent: () => 1);
+        final uuid = dto.staffUuid;
+        if (uuid != null && uuid.isNotEmpty) {
+          uuidCounts.update(uuid, (n) => n + 1, ifAbsent: () => 1);
+        }
+        if (dto.qrToken.isNotEmpty) {
+          tokenCounts.update(dto.qrToken, (n) => n + 1, ifAbsent: () => 1);
+        }
       }
 
-      rows.add(
-        StaffMembersCompanion.insert(
-          id: existing?.id ?? 'staff-${dto.staffCode}',
+      for (final dto in usable) {
+        // Duplicate keys within the response must never assign a badge
+        // arbitrarily. A valid server snapshot has distinct codes and tokens.
+        if (codeCounts[dto.staffCode] != 1 ||
+            (dto.qrToken.isNotEmpty && tokenCounts[dto.qrToken] != 1)) {
+          throw const AmbiguousStaffBadgeException();
+        }
+        final uuid = dto.staffUuid;
+        final sameIdentity =
+            uuid != null && uuid.isNotEmpty && uuidCounts[uuid] == 1;
+        final exact = await (_db.select(_db.staffMembers)
+              ..where((t) => t.staffCode.equals(dto.staffCode)))
+            .get();
+        if (exact.any((row) =>
+            row.staffUuid != null && uuid != null && row.staffUuid != uuid)) {
+          throw const AmbiguousStaffBadgeException();
+        }
+
+        if (dto.qrToken.isEmpty) {
+          revokedCodes.add(dto.staffCode);
+          if (sameIdentity) {
+            // Revocation applies to the immutable user, including old aliases.
+            await (_db.update(_db.staffMembers)
+                  ..where((t) => t.staffUuid.equals(uuid!)))
+                .write(StaffMembersCompanion(
+              isActive: const Value(false),
+              badgeRevoked: const Value(true),
+              updatedAt: Value(syncedAt),
+            ));
+          }
+          continue;
+        }
+
+        // Older versions created staff_members without unique indexes. They
+        // may have kept an old matricule for this same immutable server user.
+        // Update the canonical row, quarantine only aliases with proven same
+        // identity, and preserve all attendance and unsent queue entries.
+        final aliases = sameIdentity
+            ? await (_db.select(_db.staffMembers)
+                  ..where((t) => t.staffUuid.equals(uuid!)))
+                .get()
+            : const <StaffMember>[];
+        if (exact.length > 1 && !sameIdentity) {
+          throw const AmbiguousStaffBadgeException();
+        }
+        if (exact.length > 1 && exact.any((row) => row.staffUuid != uuid)) {
+          throw const AmbiguousStaffBadgeException();
+        }
+        final existing = exact.isNotEmpty ? exact.first : null;
+        for (final alias in aliases) {
+          if (alias.id == existing?.id) continue;
+          // A former alias is retained for safety, but its badge cannot scan.
+          // The reserved prefix is outside the valid QR token alphabet.
+          final retiredCode = alias.staffCode == dto.staffCode
+              ? '!retired:${alias.id}'
+              : alias.staffCode;
+          await (_db.update(_db.staffMembers)
+                ..where((t) => t.id.equals(alias.id)))
+              .write(StaffMembersCompanion(
+            staffCode: Value(retiredCode),
+            qrToken: Value('!retired:${alias.id}'),
+            isActive: const Value(false),
+            badgeRevoked: const Value(true),
+            updatedAt: Value(syncedAt),
+          ));
+        }
+        final naturalId = 'staff-${dto.staffCode}';
+        final occupied = await (_db.select(_db.staffMembers)
+              ..where((t) => t.id.equals(naturalId)))
+            .getSingleOrNull();
+        rows.add(StaffMembersCompanion.insert(
+          id: existing?.id ??
+              (occupied == null ? naturalId : 'staff-${const Uuid().v4()}'),
           staffUuid: Value(dto.staffUuid),
           staffCode: dto.staffCode,
           firstName: Value(dto.firstName),
@@ -69,20 +157,20 @@ class StaffRepository {
           badgeRevoked: Value(dto.badgeRevoked),
           updatedAt: syncedAt,
           lastSyncedAt: Value(syncedAt),
-        ),
-      );
-    }
+        ));
+      }
 
-    if (rows.isNotEmpty) {
-      await _db.batch((batch) {
-        batch.insertAllOnConflictUpdate(_db.staffMembers, rows);
-      });
-    }
-
-    if (revokedCodes.isNotEmpty) {
-      await deactivateStaffByCodes(revokedCodes, badgeRevoked: true);
-    }
-    return rows.length;
+      if (rows.isNotEmpty) {
+        await _db.batch((batch) {
+          batch.insertAllOnConflictUpdate(_db.staffMembers, rows);
+        });
+      }
+      if (revokedCodes.isNotEmpty) {
+        await deactivateStaffByCodes(revokedCodes, badgeRevoked: true);
+      }
+      await _db.ensureStaffIndexes();
+      return rows.length;
+    });
   }
 
   /// Désactive des membres du personnel (sortie, badge révoqué).
@@ -116,4 +204,9 @@ class StaffRepository {
     await (_db.update(_db.staffMembers)..where((t) => t.id.equals(id)))
         .write(StaffMembersCompanion(photoLocalPath: Value(path)));
   }
+}
+
+/// Ambiguous local identity or server roster: never guess which person scanned.
+class AmbiguousStaffBadgeException implements Exception {
+  const AmbiguousStaffBadgeException();
 }

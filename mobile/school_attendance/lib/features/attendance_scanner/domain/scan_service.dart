@@ -189,6 +189,12 @@ class ScanService {
           record: record,
         );
       });
+    } on AmbiguousStaffBadgeException {
+      await _logs.error('scan.staff_badge_ambiguous');
+      return const ScanOutcome.databaseError(
+        'Plusieurs fiches locales correspondent à ce badge. '
+        'Synchronisez le terminal et contactez l’administration si le problème persiste.',
+      );
     } catch (error) {
       final message = error.toString();
       final isUniqueViolation = message.contains('UNIQUE constraint failed') ||
@@ -224,7 +230,7 @@ class ScanService {
         return const ScanOutcome(ScanResultType.alreadyRegistered);
       }
 
-      await _logs.error('scan.db_error', details: message);
+      await _logs.error('scan.db_error', details: error.runtimeType.toString());
       return const ScanOutcome.databaseError();
     }
   }

@@ -30,7 +30,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration {
@@ -75,6 +75,12 @@ class AppDatabase extends _$AppDatabase {
           await m.addColumn(settings, settings.sessionSchedules);
           await m.addColumn(settings, settings.legacySession);
         }
+        // v8: v6 created the table but omitted its separate indexes.
+        // Repair non-conflicting indexes; an old duplicate must not prevent
+        // opening the database or make existing attendance inaccessible.
+        if (from < 8) {
+          await ensureStaffIndexes();
+        }
       },
       beforeOpen: (OpeningDetails details) async {
         await customStatement('PRAGMA foreign_keys = ON');
@@ -82,6 +88,30 @@ class AppDatabase extends _$AppDatabase {
         await customStatement('PRAGMA synchronous = NORMAL');
         await customStatement('PRAGMA busy_timeout = 5000');
       },
+    );
+  }
+
+  /// Restore indexes after migration or authoritative staff reconciliation.
+  /// Unique indexes are only installed once their corresponding keys are clean.
+  Future<void> ensureStaffIndexes() async {
+    for (final entry in const {
+      'idx_staff_qr_token': 'qr_token',
+      'idx_staff_code': 'staff_code',
+    }.entries) {
+      final duplicate = await customSelect(
+        'SELECT 1 AS duplicate FROM staff_members '
+        'GROUP BY ${entry.value} HAVING COUNT(*) > 1 LIMIT 1',
+      ).getSingleOrNull();
+      if (duplicate == null) {
+        await customStatement(
+          'CREATE UNIQUE INDEX IF NOT EXISTS ${entry.key} '
+          'ON staff_members (${entry.value})',
+        );
+      }
+    }
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_staff_name '
+      'ON staff_members (last_name, first_name)',
     );
   }
 
